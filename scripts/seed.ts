@@ -1,0 +1,440 @@
+/**
+ * Stream NextFaster's Postgres dump into bun:sqlite and mirror unique image blobs.
+ *
+ * Local default source: ../NextFaster/data/data.sql
+ * Docker/Coolify fallback: download data.zip and stream via `unzip -p`.
+ */
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, mkdirSync, unlinkSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { join, resolve } from "node:path";
+import { Database } from "bun:sqlite";
+
+const ROOT = resolve(import.meta.dir, "..");
+const DATABASE_PATH = process.env.DATABASE_PATH ?? join(ROOT, "data/starmaster.db");
+const ORIGINALS_DIR =
+  process.env.ORIGINALS_DIR ?? join(ROOT, "data/originals");
+const PRODUCT_LIMIT = process.env.SEED_PRODUCT_LIMIT
+  ? Number(process.env.SEED_PRODUCT_LIMIT)
+  : Infinity;
+const LOCAL_SQL =
+  process.env.SEED_SQL_PATH ??
+  resolve(ROOT, "../NextFaster/data/data.sql");
+const DATA_ZIP_URL =
+  process.env.SEED_ZIP_URL ??
+  "https://media.githubusercontent.com/media/ethanniser/NextFaster/main/data/data.zip";
+const DATA_ZIP_PATH =
+  process.env.SEED_ZIP_PATH ?? join(ROOT, "data/data.zip");
+
+mkdirSync(dirnameSafe(DATABASE_PATH), { recursive: true });
+mkdirSync(ORIGINALS_DIR, { recursive: true });
+
+function dirnameSafe(p: string) {
+  return p.includes("/") ? p.slice(0, p.lastIndexOf("/")) || "." : ".";
+}
+
+function log(msg: string) {
+  console.log(`[seed] ${msg}`);
+}
+
+async function openSqlLines(): Promise<AsyncIterable<string>> {
+  if (existsSync(LOCAL_SQL)) {
+    log(`reading local SQL: ${LOCAL_SQL}`);
+    return createInterface({
+      input: createReadStream(LOCAL_SQL, { encoding: "utf8" }),
+      crlfDelay: Infinity,
+    });
+  }
+
+  if (!existsSync(DATA_ZIP_PATH)) {
+    log(`downloading dataset zip → ${DATA_ZIP_PATH}`);
+    const res = await fetch(DATA_ZIP_URL);
+    if (!res.ok) throw new Error(`Failed to download data.zip: ${res.status}`);
+    await Bun.write(DATA_ZIP_PATH, res);
+  }
+
+  log(`streaming SQL from zip: ${DATA_ZIP_PATH}`);
+  // Materialize to a temp SQL file so we can use Node readline over a file stream.
+  const extracted = join(ROOT, "data/_extracted_data.sql");
+  const proc = Bun.spawn(
+    ["unzip", "-p", DATA_ZIP_PATH, "data.sql"],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  await Bun.write(extracted, proc.stdout);
+  const code = await proc.exited;
+  if (code !== 0) {
+    const err = await new Response(proc.stderr).text();
+    throw new Error(`unzip failed (${code}): ${err}`);
+  }
+  return createInterface({
+    input: createReadStream(extracted, { encoding: "utf8" }),
+    crlfDelay: Infinity,
+  });
+}
+
+function unescapePg(value: string): string | null {
+  if (value === "\\N") return null;
+  return value
+    .replace(/\\t/g, "\t")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r")
+    .replace(/\\\\/g, "\\");
+}
+
+function imageKey(url: string): string {
+  return `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.jpg`;
+}
+
+async function mapPool<T>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+) {
+  let i = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      const item = items[idx];
+      if (item !== undefined) await worker(item, idx);
+    }
+  });
+  await Promise.all(runners);
+}
+
+const db = new Database(DATABASE_PATH, { create: true });
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = OFF;
+  PRAGMA temp_store = MEMORY;
+  PRAGMA foreign_keys = OFF;
+`);
+
+// Ensure schema exists (same as migrate, without FKs during load).
+db.exec(`
+  CREATE TABLE IF NOT EXISTS collections (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE
+  );
+  CREATE TABLE IF NOT EXISTS categories (
+    slug TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    collection_id INTEGER NOT NULL,
+    image_url TEXT,
+    product_count INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS subcollections (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    category_slug TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS subcategories (
+    slug TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    subcollection_id INTEGER NOT NULL,
+    image_url TEXT,
+    product_count INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS products (
+    slug TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price REAL NOT NULL,
+    subcategory_slug TEXT NOT NULL,
+    category_slug TEXT,
+    image_url TEXT
+  );
+  CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+`);
+
+type TableName =
+  | "collections"
+  | "categories"
+  | "subcollections"
+  | "subcategories"
+  | "products";
+
+const COPY_RE =
+  /^COPY public\.(collections|categories|subcollections|subcategories|products) /;
+
+const insertSql: Record<TableName, string> = {
+  collections: `INSERT OR REPLACE INTO collections(id, name, slug) VALUES (?, ?, ?)`,
+  categories: `INSERT OR REPLACE INTO categories(slug, name, collection_id, image_url, product_count) VALUES (?, ?, ?, ?, 0)`,
+  subcollections: `INSERT OR REPLACE INTO subcollections(id, name, category_slug) VALUES (?, ?, ?)`,
+  subcategories: `INSERT OR REPLACE INTO subcategories(slug, name, subcollection_id, image_url, product_count) VALUES (?, ?, ?, ?, 0)`,
+  products: `INSERT OR REPLACE INTO products(slug, name, description, price, subcategory_slug, category_slug, image_url) VALUES (?, ?, ?, ?, ?, NULL, ?)`,
+};
+
+async function importSql() {
+  const existing = db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM products").get()?.c ?? 0;
+  if (existing > 0 && process.env.FORCE_RESEED !== "1") {
+    log(`products already present (${existing}); skip SQL import (FORCE_RESEED=1 to override)`);
+    return;
+  }
+
+  if (process.env.FORCE_RESEED === "1") {
+    log("FORCE_RESEED=1 — clearing catalog tables");
+    db.exec(`
+      DELETE FROM products;
+      DELETE FROM subcategories;
+      DELETE FROM subcollections;
+      DELETE FROM categories;
+      DELETE FROM collections;
+    `);
+  }
+
+  const lines = await openSqlLines();
+  let current: TableName | null = null;
+  let batch: unknown[][] = [];
+  let counts: Record<TableName, number> = {
+    collections: 0,
+    categories: 0,
+    subcollections: 0,
+    subcategories: 0,
+    products: 0,
+  };
+
+  const flush = db.transaction((table: TableName, rows: unknown[][]) => {
+    const stmt = db.prepare(insertSql[table]);
+    for (const row of rows) stmt.run(...(row as never[]));
+  });
+
+  const pushRow = (table: TableName, row: unknown[]) => {
+    batch.push(row);
+    counts[table]++;
+    if (batch.length >= 10_000) {
+      flush(table, batch);
+      batch = [];
+      if (table === "products" && counts.products % 100_000 === 0) {
+        log(`products imported: ${counts.products.toLocaleString()}`);
+      }
+    }
+  };
+
+  for await (const line of lines) {
+    if (!current) {
+      const m = line.match(COPY_RE);
+      if (m) {
+        current = m[1] as TableName;
+        batch = [];
+        log(`copy start: ${current}`);
+      }
+      continue;
+    }
+
+    if (line === "\\.") {
+      if (batch.length) flush(current, batch);
+      batch = [];
+      log(`copy done: ${current} (${counts[current].toLocaleString()} rows)`);
+      current = null;
+      continue;
+    }
+
+    const cols = line.split("\t").map(unescapePg);
+
+    switch (current) {
+      case "collections": {
+        // id, name, slug
+        pushRow(current, [Number(cols[0]), cols[1], cols[2]]);
+        break;
+      }
+      case "categories": {
+        // slug, name, collection_id, image_url
+        pushRow(current, [cols[0], cols[1], Number(cols[2]), cols[3]]);
+        break;
+      }
+      case "subcollections": {
+        // id, name, category_slug
+        pushRow(current, [Number(cols[0]), cols[1], cols[2]]);
+        break;
+      }
+      case "subcategories": {
+        // slug, name, subcollection_id, image_url
+        pushRow(current, [cols[0], cols[1], Number(cols[2]), cols[3]]);
+        break;
+      }
+      case "products": {
+        if (counts.products >= PRODUCT_LIMIT) break;
+        // slug, name, description, price, subcategory_slug, image_url
+        pushRow(current, [
+          cols[0],
+          cols[1],
+          cols[2],
+          Number(cols[3]),
+          cols[4],
+          cols[5],
+        ]);
+        break;
+      }
+    }
+
+    if (current === "products" && counts.products >= PRODUCT_LIMIT && batch.length) {
+      flush(current, batch);
+      batch = [];
+      log(`hit SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; stopping product import`);
+      // Keep reading until end of this COPY block so the parser stays sane.
+      // But skip further inserts.
+    }
+  }
+
+  log(
+    `import complete — collections=${counts.collections}, categories=${counts.categories}, subcollections=${counts.subcollections}, subcategories=${counts.subcategories}, products=${counts.products}`,
+  );
+}
+
+async function mirrorImages() {
+  const urls = db
+    .query<{ image_url: string }, []>(
+      `
+      SELECT DISTINCT image_url FROM (
+        SELECT image_url FROM categories WHERE image_url IS NOT NULL AND image_url != ''
+        UNION
+        SELECT image_url FROM subcategories WHERE image_url IS NOT NULL AND image_url != ''
+        UNION
+        SELECT image_url FROM products WHERE image_url IS NOT NULL AND image_url != ''
+      )
+      `,
+    )
+    .all()
+    .map((r) => r.image_url)
+    .filter((u) => u.startsWith("http"));
+
+  log(`unique remote image urls: ${urls.length}`);
+
+  const urlToKey = new Map<string, string>();
+  for (const url of urls) urlToKey.set(url, imageKey(url));
+
+  let downloaded = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  await mapPool(urls, 16, async (url) => {
+    const key = urlToKey.get(url)!;
+    const dest = join(ORIGINALS_DIR, key);
+    if (existsSync(dest) && Bun.file(dest).size > 0) {
+      skipped++;
+      return;
+    }
+
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const tmp = `${dest}.tmp`;
+      await Bun.write(tmp, bytes);
+      await Bun.write(dest, Bun.file(tmp));
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // ignore
+      }
+      downloaded++;
+      if ((downloaded + skipped) % 100 === 0) {
+        log(`images progress: ${downloaded + skipped}/${urls.length}`);
+      }
+    } catch (err) {
+      failed++;
+      if (failed <= 5) {
+        log(`image download failed: ${url} (${String(err)})`);
+      }
+    }
+  });
+
+  log(`images done — downloaded=${downloaded}, skipped=${skipped}, failed=${failed}`);
+
+  // Rewrite image_url columns to local keys.
+  const rewrite = db.transaction(() => {
+    for (const [url, key] of urlToKey) {
+      db.query(`UPDATE categories SET image_url = ? WHERE image_url = ?`).run(key, url);
+      db.query(`UPDATE subcategories SET image_url = ? WHERE image_url = ?`).run(key, url);
+      db.query(`UPDATE products SET image_url = ? WHERE image_url = ?`).run(key, url);
+    }
+  });
+  rewrite();
+  log("rewrote image_url columns to local keys");
+}
+
+function backfillAndIndex() {
+  log("backfilling products.category_slug");
+  db.exec(`
+    UPDATE products
+    SET category_slug = (
+      SELECT sc.category_slug
+      FROM subcategories s
+      JOIN subcollections sc ON sc.id = s.subcollection_id
+      WHERE s.slug = products.subcategory_slug
+    )
+    WHERE category_slug IS NULL OR category_slug = '';
+  `);
+
+  log("computing subcategory product counts");
+  db.exec(`
+    UPDATE subcategories
+    SET product_count = (
+      SELECT COUNT(*) FROM products p WHERE p.subcategory_slug = subcategories.slug
+    );
+  `);
+
+  log("computing category product counts");
+  db.exec(`
+    UPDATE categories
+    SET product_count = (
+      SELECT COUNT(*)
+      FROM products p
+      WHERE p.category_slug = categories.slug
+    );
+  `);
+
+  log("creating indexes");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS categories_collection_id_idx ON categories(collection_id);
+    CREATE INDEX IF NOT EXISTS subcollections_category_slug_idx ON subcollections(category_slug);
+    CREATE INDEX IF NOT EXISTS subcategories_subcollection_id_idx ON subcategories(subcollection_id);
+    CREATE INDEX IF NOT EXISTS products_subcategory_slug_idx ON products(subcategory_slug);
+    CREATE INDEX IF NOT EXISTS products_category_slug_idx ON products(category_slug);
+    CREATE INDEX IF NOT EXISTS products_name_prefix_idx ON products(name COLLATE NOCASE);
+  `);
+
+  log("building FTS5 index (this can take a few minutes on full dataset)");
+  db.exec(`DROP TABLE IF EXISTS products_fts`);
+  db.exec(`
+    CREATE VIRTUAL TABLE products_fts USING fts5(
+      name,
+      content='products',
+      content_rowid='rowid',
+      tokenize='unicode61 remove_diacritics 2'
+    );
+  `);
+  db.exec(`INSERT INTO products_fts(rowid, name) SELECT rowid, name FROM products`);
+
+  db.exec(`ANALYZE;`);
+  db.exec(`PRAGMA optimize;`);
+  db.exec(`PRAGMA foreign_keys = ON;`);
+  db.exec(`PRAGMA synchronous = NORMAL;`);
+
+  db.query(
+    `INSERT INTO meta(key, value) VALUES('seeded_at', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(new Date().toISOString());
+
+  const productCount =
+    db.query<{ c: number }, []>(`SELECT COUNT(*) AS c FROM products`).get()?.c ?? 0;
+  log(`ready — ${productCount.toLocaleString()} products indexed`);
+}
+
+async function main() {
+  const started = Date.now();
+  log(`database: ${DATABASE_PATH}`);
+  await importSql();
+  await mirrorImages();
+  backfillAndIndex();
+  log(`finished in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -1,0 +1,456 @@
+import { db } from "./client";
+
+export type Collection = {
+  id: number;
+  name: string;
+  slug: string;
+};
+
+export type Category = {
+  slug: string;
+  name: string;
+  collection_id: number;
+  image_url: string | null;
+  product_count: number;
+};
+
+export type Subcollection = {
+  id: number;
+  name: string;
+  category_slug: string;
+};
+
+export type Subcategory = {
+  slug: string;
+  name: string;
+  subcollection_id: number;
+  image_url: string | null;
+  product_count: number;
+};
+
+export type Product = {
+  slug: string;
+  name: string;
+  description: string;
+  price: number;
+  subcategory_slug: string;
+  category_slug: string | null;
+  image_url: string | null;
+};
+
+export type User = {
+  id: number;
+  username: string;
+  password_hash: string;
+  created_at: string;
+};
+
+export type CartLine = Product & {
+  quantity: number;
+};
+
+export type OrderRow = {
+  id: number;
+  po_number: string;
+  user_id: number;
+  total_cents: number;
+  created_at: string;
+};
+
+export type OrderItemRow = {
+  id: number;
+  order_id: number;
+  product_slug: string;
+  product_name: string;
+  category_slug: string;
+  subcategory_slug: string;
+  image_url: string | null;
+  unit_price_cents: number;
+  quantity: number;
+};
+
+export type OrderHistoryRow = OrderItemRow & {
+  po_number: string;
+  created_at: string;
+};
+
+const qCollections = db.query<Collection, []>(
+  `SELECT id, name, slug FROM collections ORDER BY name ASC`,
+);
+
+const qCategoriesByCollection = db.query<Category, [number]>(
+  `SELECT slug, name, collection_id, image_url, product_count
+   FROM categories WHERE collection_id = ? ORDER BY name ASC`,
+);
+
+const qAllCollectionsWithCategories = db.query<
+  Category & { collection_name: string; collection_slug: string },
+  []
+>(
+  `SELECT c.slug, c.name, c.collection_id, c.image_url, c.product_count,
+          col.name AS collection_name, col.slug AS collection_slug
+   FROM categories c
+   JOIN collections col ON col.id = c.collection_id
+   ORDER BY col.name ASC, c.name ASC`,
+);
+
+const qCollectionBySlug = db.query<Collection, [string]>(
+  `SELECT id, name, slug FROM collections WHERE slug = ?`,
+);
+
+const qCategoryBySlug = db.query<Category, [string]>(
+  `SELECT slug, name, collection_id, image_url, product_count
+   FROM categories WHERE slug = ?`,
+);
+
+const qSubcollectionsByCategory = db.query<Subcollection, [string]>(
+  `SELECT id, name, category_slug FROM subcollections
+   WHERE category_slug = ? ORDER BY name ASC`,
+);
+
+const qSubcategoriesBySubcollection = db.query<Subcategory, [number]>(
+  `SELECT slug, name, subcollection_id, image_url, product_count
+   FROM subcategories WHERE subcollection_id = ? ORDER BY name ASC`,
+);
+
+const qSubcategoryBySlug = db.query<Subcategory, [string]>(
+  `SELECT slug, name, subcollection_id, image_url, product_count
+   FROM subcategories WHERE slug = ?`,
+);
+
+const qProductsBySubcategory = db.query<Product, [string]>(
+  `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
+   FROM products WHERE subcategory_slug = ? ORDER BY slug ASC`,
+);
+
+const qProductBySlug = db.query<Product, [string]>(
+  `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
+   FROM products WHERE slug = ?`,
+);
+
+const qProductCount = db.query<{ count: number }, []>(
+  `SELECT COUNT(*) AS count FROM products`,
+);
+
+const qSearchPrefix = db.query<Product, [string]>(
+  `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
+   FROM products
+   WHERE name LIKE ? COLLATE NOCASE
+   ORDER BY name ASC
+   LIMIT 10`,
+);
+
+const qSearchFts = db.query<Product, [string]>(
+  `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug, p.image_url
+   FROM products_fts f
+   JOIN products p ON p.rowid = f.rowid
+   WHERE products_fts MATCH ?
+   LIMIT 10`,
+);
+
+const qUserByUsername = db.query<User, [string]>(
+  `SELECT id, username, password_hash, created_at FROM users WHERE username = ?`,
+);
+
+const qUserById = db.query<User, [number]>(
+  `SELECT id, username, password_hash, created_at FROM users WHERE id = ?`,
+);
+
+const qInsertUser = db.query<User, [string, string]>(
+  `INSERT INTO users(username, password_hash) VALUES(?, ?)
+   RETURNING id, username, password_hash, created_at`,
+);
+
+const qCreateSession = db.query(
+  `INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?, ?, ?, ?)`,
+);
+
+const qDeleteSession = db.query(`DELETE FROM sessions WHERE token_hash = ?`);
+
+const qSessionUser = db.query<{ user_id: number }, [string, number]>(
+  `SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?`,
+);
+
+const qCartCount = db.query<{ total: number }, [number]>(
+  `SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE user_id = ?`,
+);
+
+const qCartDetailed = db.query<CartLine, [number]>(
+  `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug,
+          p.image_url, c.quantity
+   FROM cart_items c
+   JOIN products p ON p.slug = c.product_slug
+   WHERE c.user_id = ?
+   ORDER BY c.updated_at DESC`,
+);
+
+const qUpsertCartItem = db.query(
+  `INSERT INTO cart_items(user_id, product_slug, quantity, updated_at)
+   VALUES(?, ?, ?, ?)
+   ON CONFLICT(user_id, product_slug) DO UPDATE SET
+     quantity = cart_items.quantity + excluded.quantity,
+     updated_at = excluded.updated_at`,
+);
+
+const qRemoveCartItem = db.query(
+  `DELETE FROM cart_items WHERE user_id = ? AND product_slug = ?`,
+);
+
+const qClearCart = db.query(`DELETE FROM cart_items WHERE user_id = ?`);
+
+const qInsertOrder = db.query<{ id: number }, [string, number, number]>(
+  `INSERT INTO orders(po_number, user_id, total_cents) VALUES(?, ?, ?)
+   RETURNING id`,
+);
+
+const qInsertOrderItem = db.query(
+  `INSERT INTO order_items(
+     order_id, product_slug, product_name, category_slug, subcategory_slug,
+     image_url, unit_price_cents, quantity
+   ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+);
+
+const qOrderHistory = db.query<OrderHistoryRow, [number]>(
+  `SELECT oi.id, oi.order_id, oi.product_slug, oi.product_name, oi.category_slug,
+          oi.subcategory_slug, oi.image_url, oi.unit_price_cents, oi.quantity,
+          o.po_number, o.created_at
+   FROM order_items oi
+   JOIN orders o ON o.id = oi.order_id
+   WHERE o.user_id = ?
+   ORDER BY o.created_at DESC, oi.id ASC`,
+);
+
+export function getCollections(): Collection[] {
+  return qCollections.all();
+}
+
+export function getHomeCatalog(): {
+  collections: Array<{
+    name: string;
+    slug: string;
+    categories: Category[];
+  }>;
+  productCount: number;
+} {
+  const rows = qAllCollectionsWithCategories.all();
+  const map = new Map<
+    string,
+    { name: string; slug: string; categories: Category[] }
+  >();
+
+  for (const row of rows) {
+    let entry = map.get(row.collection_slug);
+    if (!entry) {
+      entry = {
+        name: row.collection_name,
+        slug: row.collection_slug,
+        categories: [],
+      };
+      map.set(row.collection_slug, entry);
+    }
+    entry.categories.push({
+      slug: row.slug,
+      name: row.name,
+      collection_id: row.collection_id,
+      image_url: row.image_url,
+      product_count: row.product_count,
+    });
+  }
+
+  return {
+    collections: [...map.values()],
+    productCount: qProductCount.get()?.count ?? 0,
+  };
+}
+
+export function getCollectionDetails(slug: string) {
+  const collection = qCollectionBySlug.get(slug);
+  if (!collection) return null;
+  return {
+    collection,
+    categories: qCategoriesByCollection.all(collection.id),
+  };
+}
+
+export function getCategoryDetails(slug: string) {
+  const category = qCategoryBySlug.get(slug);
+  if (!category) return null;
+
+  const subcollections = qSubcollectionsBySubcollectionSafe(category.slug);
+  return { category, subcollections };
+}
+
+function qSubcollectionsBySubcollectionSafe(categorySlug: string) {
+  const subs = qSubcollectionsByCategory.all(categorySlug);
+  return subs.map((sub) => ({
+    ...sub,
+    subcategories: qSubcategoriesBySubcollection.all(sub.id),
+  }));
+}
+
+export function getSubcategoryDetails(slug: string) {
+  const subcategory = qSubcategoryBySlug.get(slug);
+  if (!subcategory) return null;
+  return {
+    subcategory,
+    products: qProductsBySubcategory.all(slug),
+  };
+}
+
+export function getProductDetails(slug: string) {
+  return qProductBySlug.get(slug) ?? null;
+}
+
+export function getRelatedProducts(subcategorySlug: string, excludeSlug: string) {
+  const products = qProductsBySubcategory.all(subcategorySlug);
+  const idx = products.findIndex((p) => p.slug === excludeSlug);
+  if (idx < 0) return products;
+  return [...products.slice(idx + 1), ...products.slice(0, idx)];
+}
+
+export function searchProducts(term: string): Product[] {
+  const q = term.trim();
+  if (!q) return [];
+
+  if (q.length <= 2) {
+    return qSearchPrefix.all(`${q}%`);
+  }
+
+  const ftsQuery = q
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => `"${token.replace(/"/g, "")}"*`)
+    .join(" ");
+
+  if (!ftsQuery) return [];
+
+  try {
+    return qSearchFts.all(ftsQuery);
+  } catch {
+    return qSearchPrefix.all(`${q}%`);
+  }
+}
+
+export function findUserByUsername(username: string) {
+  return qUserByUsername.get(username) ?? null;
+}
+
+export function findUserById(id: number) {
+  return qUserById.get(id) ?? null;
+}
+
+export function insertUser(username: string, passwordHash: string): User {
+  const user = qInsertUser.get(username, passwordHash);
+  if (!user) throw new Error("Failed to create user");
+  return user;
+}
+
+export function createSession(
+  tokenHash: string,
+  userId: number,
+  expiresAt: number,
+  createdAt: number,
+) {
+  qCreateSession.run(tokenHash, userId, expiresAt, createdAt);
+}
+
+export function deleteSession(tokenHash: string) {
+  qDeleteSession.run(tokenHash);
+}
+
+export function getSessionUserId(tokenHash: string, now: number) {
+  return qSessionUser.get(tokenHash, now)?.user_id ?? null;
+}
+
+export function getCartCount(userId: number): number {
+  return qCartCount.get(userId)?.total ?? 0;
+}
+
+export function getDetailedCart(userId: number): CartLine[] {
+  return qCartDetailed.all(userId);
+}
+
+export function addToCart(userId: number, productSlug: string, qty = 1) {
+  qUpsertCartItem.run(userId, productSlug, qty, Date.now());
+}
+
+export function removeFromCart(userId: number, productSlug: string) {
+  qRemoveCartItem.run(userId, productSlug);
+}
+
+export function clearCart(userId: number) {
+  qClearCart.run(userId);
+}
+
+export function mergeAnonCart(
+  userId: number,
+  anonCart: Record<string, number>,
+) {
+  const now = Date.now();
+  const tx = db.transaction(() => {
+    for (const [slug, qty] of Object.entries(anonCart)) {
+      if (!qProductBySlug.get(slug)) continue;
+      qUpsertCartItem.run(userId, slug, qty, now);
+    }
+  });
+  tx();
+}
+
+export function getProductsBySlugs(slugs: string[]): Product[] {
+  if (slugs.length === 0) return [];
+  const placeholders = slugs.map(() => "?").join(",");
+  return db
+    .query<Product, string[]>(
+      `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
+       FROM products WHERE slug IN (${placeholders})`,
+    )
+    .all(...slugs);
+}
+
+export function placeOrder(userId: number): {
+  poNumber: string;
+  orderId: number;
+} {
+  const cart = getDetailedCart(userId);
+  if (cart.length === 0) {
+    throw new Error("Cart is empty");
+  }
+
+  const totalCents = cart.reduce(
+    (sum, item) => sum + Math.round(item.price * 100) * item.quantity,
+    0,
+  );
+
+  const date = new Date();
+  const ymd = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const poNumber = `PO-${ymd}-${suffix}`;
+
+  const tx = db.transaction(() => {
+    const order = qInsertOrder.get(poNumber, userId, totalCents);
+    if (!order) throw new Error("Failed to create order");
+
+    for (const item of cart) {
+      qInsertOrderItem.run(
+        order.id,
+        item.slug,
+        item.name,
+        item.category_slug ?? "",
+        item.subcategory_slug,
+        item.image_url,
+        Math.round(item.price * 100),
+        item.quantity,
+      );
+    }
+
+    qClearCart.run(userId);
+    return order.id;
+  });
+
+  const orderId = tx();
+  return { poNumber, orderId };
+}
+
+export function getOrderHistory(userId: number): OrderHistoryRow[] {
+  return qOrderHistory.all(userId);
+}

@@ -1,0 +1,11 @@
+node_modules/
+data/*.db
+data/*.db-*
+data/originals/
+data/img-cache/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+dist/

@@ -1,0 +1,25 @@
+services:
+  starmaster:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      DATABASE_PATH: /data/starmaster.db
+      ORIGINALS_DIR: /data/originals
+      IMAGE_CACHE_DIR: /data/img-cache
+      AUTO_SEED: "true"
+      IMAGE_CDN_BASE_URL: ""
+      NODE_ENV: production
+    volumes:
+      - starmaster_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  starmaster_data:

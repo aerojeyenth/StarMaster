@@ -1,0 +1,29 @@
+FROM oven/bun:1.4.4-slim
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --production
+
+COPY . .
+
+RUN chmod +x docker-entrypoint.sh \
+  && mkdir -p /data/originals /data/img-cache
+
+ENV PORT=3000 \
+    DATABASE_PATH=/data/starmaster.db \
+    ORIGINALS_DIR=/data/originals \
+    IMAGE_CACHE_DIR=/data/img-cache \
+    AUTO_SEED=true \
+    NODE_ENV=production
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:3000/healthz || exit 1
+
+ENTRYPOINT ["./docker-entrypoint.sh"]
