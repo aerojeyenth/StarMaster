@@ -127,7 +127,7 @@ export function layout(opts: LayoutOpts) {
     })();
   </script>
   <link rel="stylesheet" href="/styles.css" />
-  <script type="module" src="/datastar.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"></script>
   <script src="/theme.js" defer></script>
 </head>
 <body
