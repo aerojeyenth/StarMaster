@@ -1,0 +1,11 @@
+node_modules
+.pnpm-store
+.git
+.agents
+.claude
+data
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
