@@ -88,6 +88,7 @@ pages.get("/order", (c) => {
       ...ctx,
       title: "Order",
       withSidebar: false,
+      cartSseChannel: "order-cart",
       body: OrderPage(items, ctx.user),
     }),
   );

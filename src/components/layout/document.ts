@@ -15,6 +15,12 @@ export type LayoutOpts = {
   collections: Collection[];
   body: ReturnType<typeof html> | string;
   withSidebar?: boolean;
+  /**
+   * Cart SSE channel. Omit for badge-only (default on every page).
+   * Pass `"order-cart"` on /order so one body-level stream also receives
+   * order-cart patches.
+   */
+  cartSseChannel?: "order-cart";
 };
 
 export function layout(opts: LayoutOpts) {
@@ -25,6 +31,15 @@ export function layout(opts: LayoutOpts) {
   // Subsequent navigations keep the signal (and tab_id cookie); no DB involved.
   const tabIdAttr = raw(
     `data-signals:tab-id__ifmissing="'${opts.tabId}'"`,
+  );
+  // Single body-level cart SSE. Query param only when the page needs
+  // order-cart patches in addition to the badge.
+  const cartSsePath =
+    opts.cartSseChannel === "order-cart"
+      ? "/api/sse/cart?channel=order-cart"
+      : "/api/sse/cart";
+  const cartSseAttr = raw(
+    `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
   );
 
   return html`<!doctype html>
@@ -74,7 +89,7 @@ export function layout(opts: LayoutOpts) {
 </head>
 <body
   ${tabIdAttr}
-  ${raw(`data-init="@get('/api/sse/cart', { openWhenHidden: false, requestCancellation: window.sseController() })"`)}
+  ${cartSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount)}

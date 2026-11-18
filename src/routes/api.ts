@@ -106,14 +106,16 @@ api.get("/api/sse/cart", async (c) => {
   if (!identity) return c.text("Unauthorized", 401);
   const user = findCartUser(identity);
 
-  const channel =
-    c.req.query("channel") === "order-cart" ? "order-cart" : "badge";
+  // order-cart also includes badge so /order can use a single SSE connection.
+  const wantsOrderCart = c.req.query("channel") === "order-cart";
+  const channels = wantsOrderCart
+    ? (["badge", "order-cart"] as const)
+    : (["badge"] as const);
 
-  return openSse(c, identity.streamKey, [channel], async (stream) => {
-    if (channel === "badge") {
-      await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
-      return;
-    }
+  return openSse(c, identity.streamKey, [...channels], async (stream) => {
+    await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
+
+    if (!wantsOrderCart) return;
 
     await writePatch(
       stream,
