@@ -6,6 +6,7 @@ import { cartBadgeHtml } from "./cart-orders";
 export type LayoutOpts = {
   title?: string;
   user: AuthUser | null;
+  tabId: string;
   cartCount: number;
   collections: Collection[];
   body: ReturnType<typeof html> | string;
@@ -103,10 +104,11 @@ function sidebar(collections: Collection[]) {
 export function layout(opts: LayoutOpts) {
   const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
   const withSidebar = opts.withSidebar !== false;
-  const tabId = opts.user?.tab_id;
-  const tabIdAttr = tabId
-    ? raw(`data-signals:tab-id__ifmissing="'${tabId}'"`)
-    : raw("");
+  // Server supplies a fallback only when the client has no $tabId yet.
+  // Subsequent navigations keep the signal (and tab_id cookie); no DB involved.
+  const tabIdAttr = raw(
+    `data-signals:tab-id__ifmissing="'${opts.tabId}'"`,
+  );
 
   return html`<!doctype html>
 <html lang="en">
@@ -125,6 +127,24 @@ export function layout(opts: LayoutOpts) {
             : "light";
       document.documentElement.setAttribute("data-theme", theme);
     })();
+    // Long-lived SSE fetches must not outlive the page: Chrome caps HTTP/1.1
+    // at 6 connections per host, and streams kept alive by pages in the
+    // back/forward cache would otherwise block navigation after ~6 pages.
+    (() => {
+      const controllers = new Set();
+      window.sseController = () => {
+        const controller = new AbortController();
+        controllers.add(controller);
+        return controller;
+      };
+      addEventListener("pagehide", () => {
+        for (const controller of controllers) controller.abort();
+        controllers.clear();
+      });
+      addEventListener("pageshow", (event) => {
+        if (event.persisted) location.reload();
+      });
+    })();
   </script>
   <link rel="stylesheet" href="/styles.css" />
   <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"></script>
@@ -132,7 +152,7 @@ export function layout(opts: LayoutOpts) {
 </head>
 <body
   ${tabIdAttr}
-  ${raw(`data-init="@get('/api/sse/cart', { openWhenHidden: true })"`)}
+  ${raw(`data-init="@get('/api/sse/cart', { openWhenHidden: true, requestCancellation: window.sseController() })"`)}
 >
   <header class="site-header">
     <div class="header-top">

@@ -1,15 +1,22 @@
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
-import { authMiddleware, type AppVariables } from "./lib/auth";
+import {
+  authMiddleware,
+  startGuestCleanup,
+  type AppVariables,
+} from "./lib/auth";
 import { ensureDataDirs } from "./lib/paths";
 import "./db/client";
+import { requestTimingMiddleware } from "./db/timing";
 import { api } from "./routes/api";
 import { pages } from "./routes/pages";
 
 ensureDataDirs();
+startGuestCleanup();
 
 const app = new Hono<{ Variables: AppVariables }>();
 
+app.use("*", requestTimingMiddleware); // TEMP: DB timing logs
 app.use("*", authMiddleware);
 
 app.use("/styles.css", serveStatic({ path: "./public/styles.css" }));

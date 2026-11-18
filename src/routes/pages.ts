@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import {
-  ensureGuestSession,
+  ensureTabId,
   isRegisteredUser,
   type AppVariables,
 } from "../lib/auth";
@@ -31,20 +31,24 @@ import { orderHistoryPage, orderPage } from "../views/cart-orders";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
 
-// Create the guest + session cookie on the HTML response so cart SSE
-// already has a session when data-init runs (no separate ensure race).
+// HTML only mints/reuses tabId (cookie). No guest DB row or session write.
 pages.use("*", async (c, next) => {
-  if (!c.get("user")) {
-    await ensureGuestSession(c);
-  }
+  ensureTabId(c);
   await next();
 });
 
-function pageContext(c: { get: (k: "user") => AppVariables["user"] }) {
+function pageContext(c: {
+  get: {
+    (k: "user"): AppVariables["user"];
+    (k: "tabId"): AppVariables["tabId"];
+  };
+}) {
   const user = c.get("user");
+  // Guests are tabId-keyed; badge is filled by SSE. Only registered SSR count.
   return {
-    user,
-    cartCount: user ? getCartCount(user.id) : 0,
+    user: isRegisteredUser(user) ? user : null,
+    tabId: c.get("tabId"),
+    cartCount: isRegisteredUser(user) ? getCartCount(user.id) : 0,
     collections: getCollections(),
   };
 }
@@ -71,28 +75,30 @@ pages.get("/", (c) => {
 });
 
 pages.get("/order", (c) => {
-  const user = c.get("user");
+  const ctx = pageContext(c);
+  // Guests: empty SSR shell; order-cart SSE hydrates from tabId-backed guest.
+  const items =
+    ctx.user ? getDetailedCart(ctx.user.id) : [];
 
   return c.html(
     layout({
-      ...pageContext(c),
+      ...ctx,
       title: "Order",
       withSidebar: false,
-      body: orderPage(user ? getDetailedCart(user.id) : [], user),
+      body: orderPage(items, ctx.user),
     }),
   );
 });
 
 pages.get("/order-history", (c) => {
-  const user = c.get("user");
-  const rows =
-    isRegisteredUser(user) ? getOrderHistory(user.id) : [];
+  const ctx = pageContext(c);
+  const rows = ctx.user ? getOrderHistory(ctx.user.id) : [];
   return c.html(
     layout({
-      ...pageContext(c),
+      ...ctx,
       title: "Order History",
       withSidebar: false,
-      body: orderHistoryPage(user, rows),
+      body: orderHistoryPage(ctx.user, rows),
     }),
   );
 });

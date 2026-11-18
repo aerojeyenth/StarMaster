@@ -190,9 +190,20 @@ const qInsertUser = db.query<UserRow, [string, string]>(
    RETURNING ${USER_COLS}`,
 );
 
-const qInsertGuestUser = db.query<UserRow, [string, string, string]>(
-  `INSERT INTO users(username, password_hash, is_guest, tab_id) VALUES(?, ?, 1, ?)
+const qInsertGuestUser = db.query<UserRow, [string, string, string, number]>(
+  `INSERT INTO users(username, password_hash, is_guest, tab_id, last_seen_at)
+   VALUES(?, ?, 1, ?, ?)
    RETURNING ${USER_COLS}`,
+);
+
+const qTouchGuest = db.query<never, [number, number, number]>(
+  `UPDATE users SET last_seen_at = ?1
+   WHERE id = ?2 AND is_guest = 1
+     AND (last_seen_at IS NULL OR last_seen_at < ?1 - ?3)`,
+);
+
+const qDeleteStaleGuests = db.query<never, [number]>(
+  `DELETE FROM users WHERE is_guest = 1 AND last_seen_at < ?`,
 );
 
 const qPromoteGuest = db.query<UserRow, [string, string, number]>(
@@ -400,10 +411,38 @@ export function insertUser(username: string, passwordHash: string): User {
   return mapUser(row);
 }
 
-export function createGuestUser(tabId: string, passwordHash: string): User {
-  const row = qInsertGuestUser.get(`guest_${tabId}`, passwordHash, tabId);
+export function createGuestUser(tabId: string): User {
+  // Guests never sign in with a password; promote/signup sets a real hash later.
+  const row = qInsertGuestUser.get(`guest_${tabId}`, "", tabId, Date.now());
   if (!row) throw new Error("Failed to create guest user");
   return mapUser(row);
+}
+
+const GUEST_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
+
+/** Bump guest activity, at most once per hour so reads stay write-free. */
+export function touchGuestUser(userId: number) {
+  qTouchGuest.run(Date.now(), userId, GUEST_TOUCH_INTERVAL_MS);
+}
+
+/** Delete guests idle since `cutoff`; carts go via ON DELETE CASCADE. */
+export function deleteStaleGuests(cutoff: number): number {
+  return qDeleteStaleGuests.run(cutoff).changes;
+}
+
+/** Lazy guest identity keyed by client tabId — create once, reuse forever. */
+export function findOrCreateGuestByTabId(tabId: string): User {
+  const existing = findUserByTabId(tabId);
+  if (existing) return existing;
+
+  try {
+    return createGuestUser(tabId);
+  } catch {
+    // Concurrent first cart/SSE: unique tab_id raced; re-read winner.
+    const raced = findUserByTabId(tabId);
+    if (raced) return raced;
+    throw new Error("Failed to create guest user");
+  }
 }
 
 export function promoteGuestUser(

@@ -9,8 +9,17 @@ type TrackedStream = {
   channels: Set<SseChannel>;
 };
 
-/** Open SSE writers keyed by authenticated user id. */
-export const userStreams = new Map<number, Set<TrackedStream>>();
+/**
+ * Cart identity for SSE fan-out. Guests are keyed by tabId so a tab can
+ * subscribe before its guest row exists (row is created on first add).
+ */
+export type StreamKey = `user:${number}` | `tab:${string}`;
+
+export const userStreamKey = (userId: number): StreamKey => `user:${userId}`;
+export const tabStreamKey = (tabId: string): StreamKey => `tab:${tabId}`;
+
+/** Open SSE writers keyed by cart identity. */
+export const userStreams = new Map<StreamKey, Set<TrackedStream>>();
 
 export function writePatch(stream: SSEStreamingApi, html: string) {
   // Hono's writeSSE already prefixes each line with `data: `.
@@ -45,8 +54,11 @@ function normalizeFragment(fragment: PatchFragment): {
   return fragment;
 }
 
-export async function pushToUser(userId: number, htmlFragments: PatchFragment[]) {
-  const streams = userStreams.get(userId);
+export async function pushToStreams(
+  key: StreamKey,
+  htmlFragments: PatchFragment[],
+) {
+  const streams = userStreams.get(key);
   if (!streams || streams.size === 0) return;
 
   const patches = htmlFragments.map(normalizeFragment);
@@ -63,17 +75,23 @@ export async function pushToUser(userId: number, htmlFragments: PatchFragment[])
   }
 
   if (streams.size === 0) {
-    userStreams.delete(userId);
+    userStreams.delete(key);
   }
 }
+
+export function pushToUser(userId: number, htmlFragments: PatchFragment[]) {
+  return pushToStreams(userStreamKey(userId), htmlFragments);
+}
+
+let openStreamCount = 0; // TEMP: SSE lifecycle logs
 
 type BunServer = {
   timeout?: (req: Request, seconds: number) => void;
 };
 
-export function openUserSse(
+export function openSse(
   c: Context,
-  userId: number,
+  key: StreamKey,
   channels: SseChannel[],
   onOpen: (stream: SSEStreamingApi) => Promise<void> | void,
 ) {
@@ -82,10 +100,10 @@ export function openUserSse(
   server?.timeout?.(c.req.raw, 0);
 
   return streamSSE(c, async (stream) => {
-    let set = userStreams.get(userId);
+    let set = userStreams.get(key);
     if (!set) {
       set = new Set();
-      userStreams.set(userId, set);
+      userStreams.set(key, set);
     }
 
     const tracked: TrackedStream = {
@@ -93,12 +111,16 @@ export function openUserSse(
       channels: new Set(channels),
     };
     set.add(tracked);
+    openStreamCount += 1; // TEMP: SSE lifecycle logs
+    console.log(`[sse] open ${key} ${channels.join(",")} (open=${openStreamCount})`);
 
     await new Promise<void>(async (resolve) => {
       stream.onAbort(() => {
+        openStreamCount -= 1; // TEMP: SSE lifecycle logs
+        console.log(`[sse] close ${key} (open=${openStreamCount})`);
         set?.delete(tracked);
         if (set && set.size === 0) {
-          userStreams.delete(userId);
+          userStreams.delete(key);
         }
         resolve();
       });

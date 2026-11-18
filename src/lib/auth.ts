@@ -2,28 +2,39 @@ import type { Context, Next } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { createHash, randomBytes } from "node:crypto";
 import {
-  createGuestUser,
   createSession,
   deleteSession,
+  deleteStaleGuests,
+  findOrCreateGuestByTabId,
   findUserById,
+  findUserByTabId,
   findUserByUsername,
   getSessionUserId,
   insertUser,
+  touchGuestUser,
   type User,
 } from "../db/queries";
+import { tabStreamKey, userStreamKey, type StreamKey } from "./datastar";
 
 export type AuthUser = User;
 
 const SESSION_COOKIE = "session";
+const TAB_COOKIE = "tab_id";
 const SESSION_DAYS = 7;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
+const TAB_ID_RE = /^[a-f0-9]{32}$/;
 
 export type AppVariables = {
   user: AuthUser | null;
+  tabId: string;
 };
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+export function isValidTabId(value: string | null | undefined): value is string {
+  return typeof value === "string" && TAB_ID_RE.test(value);
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -51,6 +62,16 @@ export function clearSessionCookie(c: Context) {
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
 }
 
+export function setTabCookie(c: Context, tabId: string) {
+  setCookie(c, TAB_COOKIE, tabId, {
+    httpOnly: false,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+    secure: process.env.NODE_ENV === "production",
+  });
+}
+
 export function createUserSession(userId: number): string {
   const token = randomBytes(32).toString("hex");
   const now = Date.now();
@@ -76,21 +97,121 @@ export function getUserFromRequest(c: Context): AuthUser | null {
   return findUserById(userId);
 }
 
-export async function ensureGuestSession(c: Context): Promise<AuthUser> {
-  const existing = getUserFromRequest(c);
-  if (existing) return existing;
+/** Read $tabId from a Datastar request (query for GET, JSON body for POST). */
+export async function readDatastarTabId(c: Context): Promise<string | null> {
+  const fromQuery = c.req.query("datastar");
+  if (fromQuery) {
+    try {
+      const signals = JSON.parse(fromQuery) as Record<string, unknown>;
+      const id = signals.tabId;
+      if (typeof id === "string" && isValidTabId(id)) return id;
+    } catch {
+      // ignore malformed datastar payload
+    }
+  }
+
+  const contentType = c.req.header("Content-Type") ?? "";
+  if (
+    c.req.header("Datastar-Request") &&
+    contentType.includes("application/json") &&
+    c.req.method !== "GET" &&
+    c.req.method !== "HEAD"
+  ) {
+    try {
+      const signals = (await c.req.json()) as Record<string, unknown>;
+      const id = signals.tabId;
+      if (typeof id === "string" && isValidTabId(id)) return id;
+    } catch {
+      // body may already be consumed or empty
+    }
+  }
+
+  return null;
+}
+
+/**
+ * HTML identity: reuse tab cookie / generate once. No DB reads or writes.
+ * Datastar $tabId is hydrated from this via data-signals:tab-id__ifmissing.
+ */
+export function ensureTabId(c: Context): string {
+  const existing = getCookie(c, TAB_COOKIE);
+  if (isValidTabId(existing)) {
+    c.set("tabId", existing);
+    return existing;
+  }
 
   const tabId = randomBytes(16).toString("hex");
-  const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
-  const guest = createGuestUser(tabId, passwordHash);
-  const token = createUserSession(guest.id);
-  setSessionCookie(c, token);
-  c.set("user", guest);
+  setTabCookie(c, tabId);
+  c.set("tabId", tabId);
+  return tabId;
+}
+
+async function readRequestTabId(c: Context): Promise<string | null> {
+  const cookie = getCookie(c, TAB_COOKIE);
+  return (await readDatastarTabId(c)) ?? (isValidTabId(cookie) ? cookie : null);
+}
+
+export type CartIdentity =
+  | { kind: "user"; user: AuthUser; streamKey: StreamKey }
+  | { kind: "guest"; tabId: string; streamKey: StreamKey };
+
+/**
+ * Cart / SSE identity: registered session (from authMiddleware), else the
+ * request's tabId. Never touches the guest row — callers decide whether to
+ * look it up (read paths) or create it (first add).
+ */
+export async function resolveCartIdentity(
+  c: Context<{ Variables: AppVariables }>,
+): Promise<CartIdentity | null> {
+  const user = c.get("user");
+  if (isRegisteredUser(user)) {
+    return { kind: "user", user, streamKey: userStreamKey(user.id) };
+  }
+
+  const tabId = await readRequestTabId(c);
+  if (!tabId) return null;
+
+  // Re-set on every cart/SSE call so the cookie expiry slides with activity.
+  setTabCookie(c, tabId);
+  return { kind: "guest", tabId, streamKey: tabStreamKey(tabId) };
+}
+
+/** Existing cart owner for this identity, or null for a guest with no row yet. */
+export function findCartUser(identity: CartIdentity): AuthUser | null {
+  if (identity.kind === "user") return identity.user;
+  const guest = findUserByTabId(identity.tabId);
+  if (guest) touchGuestUser(guest.id);
   return guest;
+}
+
+/** Cart owner for this identity, creating the guest row on first write. */
+export function findOrCreateCartUser(identity: CartIdentity): AuthUser {
+  if (identity.kind === "user") return identity.user;
+  const guest = findOrCreateGuestByTabId(identity.tabId);
+  touchGuestUser(guest.id);
+  return guest;
+}
+
+/** Guest currently tied to this tab (no create). Used for login/signup merge. */
+export async function findGuestForRequest(
+  c: Context,
+): Promise<AuthUser | null> {
+  const tabId = await readRequestTabId(c);
+  return tabId ? findUserByTabId(tabId) : null;
+}
+
+const STALE_GUEST_SWEEP_MS = 60 * 60 * 1000;
+
+/** Purge guests idle longer than the tab cookie lifetime, now and hourly. */
+export function startGuestCleanup() {
+  const sweep = () => deleteStaleGuests(Date.now() - SESSION_MS);
+  sweep();
+  setInterval(sweep, STALE_GUEST_SWEEP_MS).unref?.();
 }
 
 export async function authMiddleware(c: Context, next: Next) {
   c.set("user", getUserFromRequest(c));
+  c.set("tabId", isValidTabId(getCookie(c, TAB_COOKIE)) ? getCookie(c, TAB_COOKIE)! : "");
   await next();
 }
 

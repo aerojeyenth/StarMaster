@@ -175,7 +175,7 @@ export function orderPage(items: CartLine[], user: AuthUser | null) {
         <h1>Order</h1>
       </div>
       <div
-        data-init="@get('/api/sse/cart?channel=order-cart', { openWhenHidden: true })"
+        data-init="@get('/api/sse/cart?channel=order-cart', { openWhenHidden: true, requestCancellation: window.sseController() })"
       >
         ${orderCartRegion(items, user)}
       </div>

@@ -1,12 +1,14 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { instrumentDatabase } from "./timing";
 
 const databasePath = process.env.DATABASE_PATH ?? "./data/starmaster.db";
 
 mkdirSync(dirname(databasePath), { recursive: true });
 
 export const db = new Database(databasePath, { create: true });
+instrumentDatabase(db); // TEMP: DB timing logs
 
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -88,6 +90,7 @@ export function migrate() {
       password_hash TEXT NOT NULL,
       is_guest INTEGER NOT NULL DEFAULT 0,
       tab_id TEXT UNIQUE,
+      last_seen_at INTEGER,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -155,6 +158,17 @@ export function migrate() {
       `CREATE UNIQUE INDEX IF NOT EXISTS users_tab_id_uidx ON users(tab_id)`,
     );
   }
+  if (!userCols.includes("last_seen_at")) {
+    db.exec(`ALTER TABLE users ADD COLUMN last_seen_at INTEGER`);
+    // Existing guests get a fresh grace period instead of being purged at once.
+    db.query(`UPDATE users SET last_seen_at = ? WHERE is_guest = 1`).run(
+      Date.now(),
+    );
+  }
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS users_guest_last_seen_idx
+     ON users(last_seen_at) WHERE is_guest = 1`,
+  );
 }
 
 export function getMeta(key: string): string | null {

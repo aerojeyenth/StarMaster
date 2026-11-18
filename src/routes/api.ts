@@ -1,15 +1,24 @@
 import { Hono, type Context } from "hono";
-import type { AppVariables } from "../lib/auth";
 import {
   authenticateUser,
   createUserSession,
   destroySession,
+  findCartUser,
+  findGuestForRequest,
+  findOrCreateCartUser,
   hashPassword,
   isRegisteredUser,
   registerUser,
+  resolveCartIdentity,
   setSessionCookie,
+  type AppVariables,
 } from "../lib/auth";
-import { openUserSse, pushToUser, writePatch } from "../lib/datastar";
+import {
+  openSse,
+  pushToStreams,
+  pushToUser,
+  writePatch,
+} from "../lib/datastar";
 import { PLACEHOLDER_SVG, serveOptimizedImage } from "../lib/images";
 import {
   addToCart,
@@ -72,49 +81,48 @@ api.get("/api/search", async (c) => {
     href: `/products/${p.category_slug ?? "unknown"}/${p.subcategory_slug}/${p.slug}`,
   }));
 
-  // Datastar accepts text/html and patches elements from the body.
   return c.body(searchResultsHtml(results), 200, {
     "Content-Type": "text/html; charset=utf-8",
   });
 });
 
-api.get("/api/sse/cart", (c) => {
-  const user = c.get("user");
-  if (!user) return c.text("Unauthorized", 401);
+api.get("/api/sse/cart", async (c) => {
+  const identity = await resolveCartIdentity(c);
+  if (!identity) return c.text("Unauthorized", 401);
+  const user = findCartUser(identity);
 
-  // Layout subscribes to badge; /order also opens channel=order-cart.
-  // Never push #order-cart-region to pages that don't have it.
   const channel =
     c.req.query("channel") === "order-cart" ? "order-cart" : "badge";
 
-  return openUserSse(c, user.id, [channel], async (stream) => {
+  return openSse(c, identity.streamKey, [channel], async (stream) => {
     if (channel === "badge") {
-      await writePatch(stream, cartBadgeHtml(getCartCount(user.id)));
+      await writePatch(stream, cartBadgeHtml(user ? getCartCount(user.id) : 0));
       return;
     }
 
     await writePatch(
       stream,
-      htmlString(orderCartRegionString(getDetailedCart(user.id), user)),
+      htmlString(
+        orderCartRegionString(user ? getDetailedCart(user.id) : [], user),
+      ),
     );
   });
 });
 
 api.post("/api/cart/add", async (c) => {
-  const user = c.get("user");
-  if (!user) return c.text("Unauthorized", 401);
+  const identity = await resolveCartIdentity(c);
+  if (!identity) return c.text("Unauthorized", 401);
 
-  const productSlug = String(
-    c.req.query("productSlug") ?? (await c.req.parseBody()).productSlug ?? "",
-  );
+  const productSlug = String(c.req.query("productSlug") ?? "");
   if (!productSlug) return c.text("Bad Request", 400);
 
+  const user = findOrCreateCartUser(identity);
   addToCart(user.id, productSlug, 1);
   const count = getCartCount(user.id);
   const cart = getDetailedCart(user.id);
 
   const orderCart = htmlString(orderCartRegionString(cart, user));
-  await pushToUser(user.id, [
+  await pushToStreams(identity.streamKey, [
     cartBadgeHtml(count),
     { channel: "order-cart", html: orderCart },
   ]);
@@ -125,19 +133,25 @@ api.post("/api/cart/add", async (c) => {
 });
 
 api.post("/api/cart/remove", async (c) => {
-  const user = c.get("user");
-  if (!user) return c.text("Unauthorized", 401);
+  const identity = await resolveCartIdentity(c);
+  if (!identity) return c.text("Unauthorized", 401);
 
-  const body = await c.req.parseBody();
-  const productSlug = String(body.productSlug ?? "");
-  if (!productSlug) return c.text("Bad Request", 400);
+  let productSlug = String(c.req.query("productSlug") ?? "");
+  if (!productSlug) {
+    // Fallback for form-encoded callers.
+    const body = await c.req.parseBody();
+    productSlug = String(body.productSlug ?? "");
+    if (!productSlug) return c.text("Bad Request", 400);
+  }
 
-  removeFromCart(user.id, productSlug);
-  const count = getCartCount(user.id);
-  const cart = getDetailedCart(user.id);
+  const user = findCartUser(identity);
+  if (user) removeFromCart(user.id, productSlug);
+
+  const count = user ? getCartCount(user.id) : 0;
+  const cart = user ? getDetailedCart(user.id) : [];
   const orderCart = htmlString(orderCartRegionString(cart, user));
 
-  await pushToUser(user.id, [
+  await pushToStreams(identity.streamKey, [
     cartBadgeHtml(count),
     { channel: "order-cart", html: orderCart },
   ]);
@@ -154,8 +168,7 @@ async function handleAuth(
   const body = await c.req.parseBody();
   const username = String(body.username ?? "");
   const password = String(body.password ?? "");
-  const current = c.get("user");
-  const guest = current?.is_guest ? current : null;
+  const guest = await findGuestForRequest(c);
 
   if (mode === "signup" && guest) {
     const trimmed = username.trim();
@@ -180,6 +193,8 @@ async function handleAuth(
 
     const passwordHash = await hashPassword(password);
     const user = promoteGuestUser(guest.id, trimmed, passwordHash);
+    const token = createUserSession(user.id);
+    setSessionCookie(c, token);
     c.set("user", user);
 
     await pushToUser(user.id, [cartBadgeHtml(getCartCount(user.id))]);
