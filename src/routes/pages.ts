@@ -203,6 +203,7 @@ pages.get("/:collection", (c) => {
     slug === "styles.css" ||
     slug === "datastar.js" ||
     slug === "theme.js" ||
+    slug === "cart-feedback.js" ||
     slug === "popover.min.js" ||
     slug === "placeholder.svg" ||
     slug === "healthz"

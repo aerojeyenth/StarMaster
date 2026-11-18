@@ -6,7 +6,7 @@ export function CartBadgeHtml(count: number): string {
 }
 
 export function AddToCartMsgHtml(message: string): string {
-  return `<p id="add-to-cart-msg" class="form-msg" role="status" aria-live="polite">${escapeHtml(message)}</p>`;
+  return `<p id="add-to-cart-msg" class="form-msg add-to-cart-msg form-msg-success" role="status" aria-live="polite">${escapeHtml(message)}</p>`;
 }
 
 function escapeHtml(s: string): string {

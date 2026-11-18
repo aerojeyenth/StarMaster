@@ -504,6 +504,63 @@ input {
   font-size: 0.875rem;
   padding: 0.4rem 1.25rem;
   min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-primary:disabled,
+.btn-primary.is-loading {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+.btn-spinner {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border: 2px solid color-mix(in srgb, var(--btn-on-accent) 35%, transparent);
+  border-block-start-color: var(--btn-on-accent);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Stack idle + busy labels so width stays max(both) — no loading jerk. */
+.add-to-cart-btn .btn-label-slot {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+}
+
+.add-to-cart-btn .btn-label-slot > * {
+  grid-area: 1 / 1;
+}
+
+.add-to-cart-btn .btn-label-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  visibility: hidden;
+}
+
+.add-to-cart-btn.is-loading .btn-label-idle {
+  visibility: hidden;
+}
+
+.add-to-cart-btn.is-loading .btn-label-busy {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .add-to-cart-btn.is-loading .btn-spinner {
+    animation: btn-spin 0.7s linear infinite;
+  }
+}
+
+@keyframes btn-spin {
+  to {
+    rotate: 1turn;
+  }
 }
 
 .btn-outline {
@@ -735,10 +792,41 @@ input {
   font-weight: 700;
 }
 
+.add-to-cart {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .form-msg {
   margin: 0;
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+/* Out of flow so the success line does not shift related products (CLS).
+   Entry motion is driven by WAAPI after each add (see product page click). */
+.add-to-cart-msg {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(100% + 0.35rem);
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.add-to-cart-msg:not(:empty) {
+  opacity: 1;
+}
+
+.add-to-cart:has(.is-loading) .add-to-cart-msg {
+  opacity: 0;
+}
+
+.form-msg-success {
+  color: var(--accent1);
 }
 
 .form-error {

@@ -74,7 +74,7 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
   <script type="module" src="/datastar.js"></script>
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
@@ -82,6 +82,7 @@ export function layout(opts: LayoutOpts) {
     }
   </script>
   <script src="/theme.js" defer></script>
+  <script src="/cart-feedback.js" defer></script>
 </head>
 <body
   ${tabIdAttr}

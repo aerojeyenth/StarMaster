@@ -94,6 +94,15 @@ app.use(
   }),
 );
 app.use(
+  "/cart-feedback.js",
+  serveStatic({
+    path: "./public/cart-feedback.js",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", CACHE_DAY);
+    },
+  }),
+);
+app.use(
   "/popover.min.js",
   serveStatic({
     path: "./public/popover.min.js",

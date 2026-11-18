@@ -26,19 +26,32 @@ export function ProductPage(
         <p class="product-description">${product.description}</p>
       </div>
       <p class="product-price">$${Number(product.price).toFixed(2)}</p>
-      <button
-        type="button"
-        class="btn-primary"
-        data-on:click="@post('/api/cart/add?productSlug=${encodeURIComponent(product.slug)}')"
-      >
-        Add to cart
-      </button>
-      <p
-        id="add-to-cart-msg"
-        class="form-msg"
-        role="status"
-        aria-live="polite"
-      ></p>
+      <div class="add-to-cart">
+        <button
+          type="button"
+          class="btn-primary add-to-cart-btn"
+          data-indicator="_addingToCart"
+          data-attr:aria-busy="$_addingToCart"
+          data-attr:disabled="$_addingToCart"
+          data-attr:aria-label="$_addingToCart ? 'Adding…' : 'Add to cart'"
+          data-class:is-loading="$_addingToCart"
+          data-on:click="document.getElementById('add-to-cart-msg')?.replaceChildren(); @post('/api/cart/add?productSlug=${encodeURIComponent(product.slug)}')"
+        >
+          <span class="btn-label-slot" aria-hidden="true">
+            <span class="btn-label-idle">Add to cart</span>
+            <span class="btn-label-busy">
+              <span class="btn-spinner"></span>
+              Adding…
+            </span>
+          </span>
+        </button>
+        <p
+          id="add-to-cart-msg"
+          class="form-msg add-to-cart-msg"
+          role="status"
+          aria-live="polite"
+        ></p>
+      </div>
       ${
         related.length > 0
           ? html`
