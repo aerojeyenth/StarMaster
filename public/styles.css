@@ -248,12 +248,16 @@ input {
 }
 
 .header-main {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(12rem, 375px) 1fr;
+  grid-template-areas: "logo search links";
   align-items: center;
   gap: 1rem;
 }
 
 .logo {
+  grid-area: logo;
+  justify-self: start;
   font-size: 2rem;
   font-weight: 700;
   color: var(--accent1);
@@ -261,15 +265,9 @@ input {
   white-space: nowrap;
 }
 
-.header-tools {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
 .header-links {
+  grid-area: links;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -302,9 +300,10 @@ input {
 }
 
 .search-form {
+  grid-area: search;
   position: relative;
-  flex: 1;
-  max-width: 375px;
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .search-form form {
@@ -708,7 +707,6 @@ input {
 .product-detail h1 {
   margin: 0;
   padding-top: 0.25rem;
-  border-top: 2px solid var(--border);
   color: var(--accent1);
   font-size: 1.25rem;
 }
@@ -1057,12 +1055,14 @@ input {
   }
 
   .header-main {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "logo logo"
+      "search links";
   }
 
-  .header-tools {
-    width: 100%;
+  .header-links {
+    justify-self: end;
   }
 
   .site-footer {
