@@ -70,7 +70,8 @@ app.use(
   serveStatic({
     path: "./public/styles.css",
     onFound: (_path, c) => {
-      c.header("Cache-Control", CACHE_DAY);
+      // Short cache + revalidate so CSS edits show up without fingerprinting.
+      c.header("Cache-Control", "public, max-age=60, must-revalidate");
     },
   }),
 );

@@ -74,7 +74,7 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=2" />
   <script type="module" src="/datastar.js"></script>
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {

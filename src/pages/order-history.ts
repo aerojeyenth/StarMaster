@@ -1,4 +1,5 @@
 import { html } from "hono/html";
+import { LoginFormFragment } from "../components/auth/login-forms";
 import type { OrderHistoryRow } from "../db/queries";
 import { type AuthUser, isRegisteredUser } from "../lib/auth";
 import { imgSrc } from "../lib/images";
@@ -10,7 +11,13 @@ export function OrderHistoryPage(user: AuthUser | null, rows: OrderHistoryRow[])
         <div class="page-heading">
           <h1 id="main-heading" tabindex="-1">Order History</h1>
         </div>
-        <p class="accent strong">Log in to view order history</p>
+        <div class="history-login">
+          ${LoginFormFragment({
+            idPrefix: "history",
+            loginTitle: "Log in to view order history",
+            modeSignal: "_historyAuthMode",
+          })}
+        </div>
       </div>
     `;
   }

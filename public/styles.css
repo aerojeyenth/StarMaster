@@ -853,6 +853,11 @@ input {
   gap: 0.75rem;
 }
 
+.history-login {
+  inline-size: min(100%, 20rem);
+  margin-inline: auto;
+}
+
 .history-table-wrap {
   border-top: 1px solid var(--border);
   padding-top: 1rem;
