@@ -1,6 +1,6 @@
 import { html } from "hono/html";
 import { isRegisteredUser, type AuthUser } from "../../lib/auth";
-import { PasswordField, UsernameField } from "../auth/fields";
+import { LoginFormFragment } from "../auth/login-forms";
 
 export function AuthPopover(user: AuthUser | null) {
   if (isRegisteredUser(user)) {
@@ -44,28 +44,11 @@ export function AuthPopover(user: AuthUser | null) {
         popover="auto"
         style="position-anchor: --auth-trigger"
       >
-        <p class="auth-title" id="auth-panel-title">Log in</p>
-        <form
-          method="post"
-          action="/auth/login"
-          class="auth-form"
-          aria-labelledby="auth-panel-title"
-        >
-          ${UsernameField("auth-login-username")}
-          ${PasswordField("auth-login-password", "current-password")}
-          <button type="submit" class="btn-primary">Log in</button>
-        </form>
-        <p class="auth-title" id="auth-signup-title">Create login</p>
-        <form
-          method="post"
-          action="/auth/signup"
-          class="auth-form"
-          aria-labelledby="auth-signup-title"
-        >
-          ${UsernameField("auth-signup-username")}
-          ${PasswordField("auth-signup-password", "new-password")}
-          <button type="submit" class="btn-outline">Create login</button>
-        </form>
+        ${LoginFormFragment({
+          idPrefix: "auth",
+          loginTitle: "Log in",
+          modeSignal: "_headerAuthMode",
+        })}
       </div>
     </div>
   `;
