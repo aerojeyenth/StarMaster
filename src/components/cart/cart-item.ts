@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import { imgSrc } from "../../lib/images";
 import type { CartLine } from "../../db/queries";
+import { imgSrc } from "../../lib/images";
 
 export function CartItem(item: CartLine) {
   const cost = (Number(item.price) * item.quantity).toFixed(2);

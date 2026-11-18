@@ -37,12 +37,12 @@ Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster'
 
 ## Scripts
 
-| Command | Description |
-|---|---|
-| `bun run dev` | Watch mode |
-| `bun run start` | Production server |
-| `bun run seed` | Import catalog + mirror images |
-| `bun run typecheck` | `tsc --noEmit` |
+| Command             | Description                    |
+| ------------------- | ------------------------------ |
+| `bun run dev`       | Watch mode                     |
+| `bun run start`     | Production server              |
+| `bun run seed`      | Import catalog + mirror images |
+| `bun run typecheck` | `tsc --noEmit`                 |
 
 ## Docker / Coolify
 

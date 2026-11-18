@@ -1,5 +1,5 @@
 import { html } from "hono/html";
-import { isRegisteredUser, type AuthUser } from "../../lib/auth";
+import { type AuthUser, isRegisteredUser } from "../../lib/auth";
 import { LoginFormFragment } from "../auth/login-forms";
 
 export function AuthPopover(user: AuthUser | null) {

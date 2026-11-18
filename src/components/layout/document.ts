@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
-import type { AuthUser } from "../../lib/auth";
 import type { Collection } from "../../db/queries";
+import type { AuthUser } from "../../lib/auth";
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
@@ -29,15 +29,11 @@ export function layout(opts: LayoutOpts) {
   const nonce = opts.nonce;
   // Server supplies a fallback only when the client has no $tabId yet.
   // Subsequent navigations keep the signal (and tab_id cookie); no DB involved.
-  const tabIdAttr = raw(
-    `data-signals:tab-id__ifmissing="'${opts.tabId}'"`,
-  );
+  const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
   // Single body-level cart SSE. Query param only when the page needs
   // order-cart patches in addition to the badge.
   const cartSsePath =
-    opts.cartSseChannel === "order-cart"
-      ? "/api/sse/cart?channel=order-cart"
-      : "/api/sse/cart";
+    opts.cartSseChannel === "order-cart" ? "/api/sse/cart?channel=order-cart" : "/api/sse/cart";
   const cartSseAttr = raw(
     `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
   );

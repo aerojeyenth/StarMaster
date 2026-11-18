@@ -1,13 +1,9 @@
-import { Hono } from "hono";
 import { serveStatic } from "@hono/bun";
+import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
-import {
-  authMiddleware,
-  startGuestCleanup,
-  type AppVariables,
-} from "./lib/auth";
+import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth";
 import { bunCompress } from "./lib/compress";
 import { ensureDataDirs } from "./lib/paths";
 import "./db/client";
@@ -58,10 +54,7 @@ const appOrigins = (process.env.APP_ORIGIN ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
-app.use(
-  "*",
-  appOrigins.length > 0 ? csrf({ origin: appOrigins }) : csrf(),
-);
+app.use("*", appOrigins.length > 0 ? csrf({ origin: appOrigins }) : csrf());
 
 if (!isProd) {
   app.use("*", requestTimingMiddleware);
@@ -69,8 +62,7 @@ if (!isProd) {
 
 app.use("*", authMiddleware);
 
-const CACHE_DAY =
-  "public, max-age=86400, stale-while-revalidate=604800";
+const CACHE_DAY = "public, max-age=86400, stale-while-revalidate=604800";
 const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
 
 app.use(

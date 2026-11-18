@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { streamSSE, type SSEStreamingApi } from "hono/streaming";
+import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 
 /** Channels a cart SSE connection can subscribe to. */
 export type SseChannel = "badge" | "order-cart";
@@ -54,10 +54,7 @@ function normalizeFragment(fragment: PatchFragment): {
   return fragment;
 }
 
-export async function pushToStreams(
-  key: StreamKey,
-  htmlFragments: PatchFragment[],
-) {
+export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment[]) {
   const streams = userStreams.get(key);
   if (!streams || streams.size === 0) return;
 
@@ -114,7 +111,7 @@ export function openSse(
     openStreamCount += 1; // TEMP: SSE lifecycle logs
     console.log(`[sse] open ${key} ${channels.join(",")} (open=${openStreamCount})`);
 
-    await new Promise<void>(async (resolve) => {
+    await new Promise<void>((resolve) => {
       stream.onAbort(() => {
         openStreamCount -= 1; // TEMP: SSE lifecycle logs
         console.log(`[sse] close ${key} (open=${openStreamCount})`);
@@ -125,11 +122,9 @@ export function openSse(
         resolve();
       });
 
-      try {
-        await onOpen(stream);
-      } catch {
+      void Promise.resolve(onOpen(stream)).catch(() => {
         resolve();
-      }
+      });
     });
   });
 }

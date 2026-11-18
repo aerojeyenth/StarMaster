@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
-import { imgSrc } from "../../lib/images";
 import type { Product } from "../../db/queries";
+import { imgSrc } from "../../lib/images";
 
 export function ProductCard(
   product: Product,

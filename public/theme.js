@@ -4,9 +4,7 @@
   let memoryOverride = null;
 
   function systemTheme() {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
   function readOverride() {
@@ -57,11 +55,9 @@
     applyTheme();
   });
 
-  window
-    .matchMedia("(prefers-color-scheme: dark)")
-    .addEventListener("change", () => {
-      applyTheme();
-    });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    applyTheme();
+  });
 
   window.addEventListener("storage", (event) => {
     if (event.key === KEY) applyTheme();

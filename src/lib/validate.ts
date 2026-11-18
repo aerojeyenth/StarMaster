@@ -1,7 +1,5 @@
 /** Product slugs are client-supplied on cart mutations; reject path/control junk. */
-export function isValidProductSlug(
-  value: string | null | undefined,
-): value is string {
+export function isValidProductSlug(value: string | null | undefined): value is string {
   if (typeof value !== "string") return false;
   if (value.length < 1 || value.length > 200) return false;
   if (/[\\/\x00-\x1f]/.test(value)) return false;

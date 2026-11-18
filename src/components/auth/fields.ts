@@ -20,10 +20,7 @@ export function UsernameField(id: string) {
   `;
 }
 
-export function PasswordField(
-  id: string,
-  autocomplete: "current-password" | "new-password",
-) {
+export function PasswordField(id: string, autocomplete: "current-password" | "new-password") {
   return html`
     <div class="field">
       <label for="${id}">Password</label>

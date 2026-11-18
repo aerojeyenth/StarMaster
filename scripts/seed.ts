@@ -4,27 +4,24 @@
  * Local default source: ../NextFaster/data/data.sql
  * Docker/Coolify fallback: download data.zip and stream via `unzip -p`.
  */
+
+import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, unlinkSync } from "node:fs";
-import { createInterface } from "node:readline";
 import { join, resolve } from "node:path";
-import { Database } from "bun:sqlite";
+import { createInterface } from "node:readline";
 
 const ROOT = resolve(import.meta.dir, "..");
 const DATABASE_PATH = process.env.DATABASE_PATH ?? join(ROOT, "data/starmaster.db");
-const ORIGINALS_DIR =
-  process.env.ORIGINALS_DIR ?? join(ROOT, "data/originals");
+const ORIGINALS_DIR = process.env.ORIGINALS_DIR ?? join(ROOT, "data/originals");
 const PRODUCT_LIMIT = process.env.SEED_PRODUCT_LIMIT
   ? Number(process.env.SEED_PRODUCT_LIMIT)
   : Infinity;
-const LOCAL_SQL =
-  process.env.SEED_SQL_PATH ??
-  resolve(ROOT, "../NextFaster/data/data.sql");
+const LOCAL_SQL = process.env.SEED_SQL_PATH ?? resolve(ROOT, "../NextFaster/data/data.sql");
 const DATA_ZIP_URL =
   process.env.SEED_ZIP_URL ??
   "https://media.githubusercontent.com/media/ethanniser/NextFaster/main/data/data.zip";
-const DATA_ZIP_PATH =
-  process.env.SEED_ZIP_PATH ?? join(ROOT, "data/data.zip");
+const DATA_ZIP_PATH = process.env.SEED_ZIP_PATH ?? join(ROOT, "data/data.zip");
 
 mkdirSync(dirnameSafe(DATABASE_PATH), { recursive: true });
 mkdirSync(ORIGINALS_DIR, { recursive: true });
@@ -56,10 +53,10 @@ async function openSqlLines(): Promise<AsyncIterable<string>> {
   log(`streaming SQL from zip: ${DATA_ZIP_PATH}`);
   // Materialize to a temp SQL file so we can use Node readline over a file stream.
   const extracted = join(ROOT, "data/_extracted_data.sql");
-  const proc = Bun.spawn(
-    ["unzip", "-p", DATA_ZIP_PATH, "data.sql"],
-    { stdout: "pipe", stderr: "pipe" },
-  );
+  const proc = Bun.spawn(["unzip", "-p", DATA_ZIP_PATH, "data.sql"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   await Bun.write(extracted, proc.stdout);
   const code = await proc.exited;
   if (code !== 0) {
@@ -150,15 +147,9 @@ db.exec(`
   );
 `);
 
-type TableName =
-  | "collections"
-  | "categories"
-  | "subcollections"
-  | "subcategories"
-  | "products";
+type TableName = "collections" | "categories" | "subcollections" | "subcategories" | "products";
 
-const COPY_RE =
-  /^COPY public\.(collections|categories|subcollections|subcategories|products) /;
+const COPY_RE = /^COPY public\.(collections|categories|subcollections|subcategories|products) /;
 
 const insertSql: Record<TableName, string> = {
   collections: `INSERT OR REPLACE INTO collections(id, name, slug) VALUES (?, ?, ?)`,
@@ -275,9 +266,7 @@ async function importSql() {
                 flush(current, batch);
                 batch = [];
               }
-              log(
-                `hit SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; skipping remaining products`,
-              );
+              log(`hit SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; skipping remaining products`);
               limitedStopLogged = true;
             }
             break;
@@ -286,14 +275,7 @@ async function importSql() {
           if (!subcategorySlug) break;
           const taken = productsPerSub.get(subcategorySlug) ?? 0;
           if (taken >= maxPerSubcategory) break;
-          pushRow(current, [
-            cols[0],
-            cols[1],
-            cols[2],
-            Number(cols[3]),
-            subcategorySlug,
-            cols[5],
-          ]);
+          pushRow(current, [cols[0], cols[1], cols[2], Number(cols[3]), subcategorySlug, cols[5]]);
           productsPerSub.set(subcategorySlug, taken + 1);
           break;
         }
@@ -310,10 +292,7 @@ async function importSql() {
 
   if (Number.isFinite(PRODUCT_LIMIT)) {
     await streamTables(taxonomy);
-    maxPerSubcategory = Math.max(
-      1,
-      Math.ceil(PRODUCT_LIMIT / Math.max(1, counts.subcategories)),
-    );
+    maxPerSubcategory = Math.max(1, Math.ceil(PRODUCT_LIMIT / Math.max(1, counts.subcategories)));
     log(
       `SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; sampling ≤${maxPerSubcategory} product(s) per subcategory across ${counts.subcategories.toLocaleString()} subcategories`,
     );

@@ -148,22 +148,16 @@ export function migrate() {
     .all()
     .map((c) => c.name);
   if (!userCols.includes("is_guest")) {
-    db.exec(
-      `ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0`,
-    );
+    db.exec(`ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0`);
   }
   if (!userCols.includes("tab_id")) {
     db.exec(`ALTER TABLE users ADD COLUMN tab_id TEXT`);
-    db.exec(
-      `CREATE UNIQUE INDEX IF NOT EXISTS users_tab_id_uidx ON users(tab_id)`,
-    );
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS users_tab_id_uidx ON users(tab_id)`);
   }
   if (!userCols.includes("last_seen_at")) {
     db.exec(`ALTER TABLE users ADD COLUMN last_seen_at INTEGER`);
     // Existing guests get a fresh grace period instead of being purged at once.
-    db.query(`UPDATE users SET last_seen_at = ? WHERE is_guest = 1`).run(
-      Date.now(),
-    );
+    db.query(`UPDATE users SET last_seen_at = ? WHERE is_guest = 1`).run(Date.now());
   }
   db.exec(
     `CREATE INDEX IF NOT EXISTS users_guest_last_seen_idx
@@ -191,9 +185,7 @@ export function isCatalogReady(): boolean {
     return Number.isFinite(n) && n > 0;
   }
   // Pre-meta DBs / mid-seed: fall back to a cheap existence probe.
-  const row = db
-    .query<{ ok: number }, []>("SELECT 1 AS ok FROM products LIMIT 1")
-    .get();
+  const row = db.query<{ ok: number }, []>("SELECT 1 AS ok FROM products LIMIT 1").get();
   return row != null;
 }
 

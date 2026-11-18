@@ -1,7 +1,7 @@
-import type { Context, Next } from "hono";
-import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import type { SecureHeadersVariables } from "hono/secure-headers";
 import { createHash, randomBytes } from "node:crypto";
+import type { Context, Next } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import type { SecureHeadersVariables } from "hono/secure-headers";
 import {
   createSession,
   deleteSession,
@@ -14,7 +14,7 @@ import {
   touchGuestUser,
   type User,
 } from "../db/queries";
-import { tabStreamKey, userStreamKey, type StreamKey } from "./datastar";
+import { type StreamKey, tabStreamKey, userStreamKey } from "./datastar";
 
 export type AuthUser = User;
 
@@ -44,10 +44,7 @@ export async function hashPassword(password: string): Promise<string> {
   return Bun.password.hash(password, { algorithm: "bcrypt", cost: 10 });
 }
 
-export async function verifyPassword(
-  password: string,
-  hash: string,
-): Promise<boolean> {
+export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   return Bun.password.verify(password, hash);
 }
 
@@ -194,9 +191,7 @@ export function findOrCreateCartUser(identity: CartIdentity): AuthUser {
 }
 
 /** Guest currently tied to this tab (no create). Used for login/signup merge. */
-export async function findGuestForRequest(
-  c: Context,
-): Promise<AuthUser | null> {
+export async function findGuestForRequest(c: Context): Promise<AuthUser | null> {
   const tabId = await readRequestTabId(c);
   return tabId ? findUserByTabId(tabId) : null;
 }
@@ -223,16 +218,13 @@ export function validateUsername(
   if (!USERNAME_RE.test(trimmed)) {
     return {
       ok: false,
-      error:
-        "Username must be 2–50 characters (letters, numbers, ., _, -).",
+      error: "Username must be 2–50 characters (letters, numbers, ., _, -).",
     };
   }
   return { ok: true, username: trimmed };
 }
 
-export function validatePassword(
-  password: string,
-): { ok: true } | { ok: false; error: string } {
+export function validatePassword(password: string): { ok: true } | { ok: false; error: string } {
   if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
     return {
       ok: false,
@@ -274,8 +266,6 @@ export async function authenticateUser(
   return { ok: true, user };
 }
 
-export function isRegisteredUser(
-  user: AuthUser | null | undefined,
-): user is AuthUser {
+export function isRegisteredUser(user: AuthUser | null | undefined): user is AuthUser {
   return !!user && !user.is_guest;
 }

@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
-import { imgSrc } from "../../lib/images";
 import type { Category } from "../../db/queries";
+import { imgSrc } from "../../lib/images";
 
 export function CategoryTile(
   category: Category,

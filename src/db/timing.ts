@@ -28,9 +28,7 @@ function record(sql: string, method: string, ms: number, result: unknown) {
     stats.dbMs += ms;
   }
   if (ms >= MIN_MS) {
-    console.log(
-      `[db] ${ms.toFixed(2)}ms ${method} ${rowCount(result)} ${shortSql(sql)}`,
-    );
+    console.log(`[db] ${ms.toFixed(2)}ms ${method} ${rowCount(result)} ${shortSql(sql)}`);
   }
 }
 

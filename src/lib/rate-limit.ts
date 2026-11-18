@@ -6,11 +6,7 @@ type Bucket = { count: number; resetAt: number };
  * Simple in-memory sliding-window rate limiter keyed by client IP.
  * Suitable for single-process Bun; not shared across replicas.
  */
-export function createRateLimiter(opts: {
-  windowMs: number;
-  limit: number;
-  message?: string;
-}) {
+export function createRateLimiter(opts: { windowMs: number; limit: number; message?: string }) {
   const buckets = new Map<string, Bucket>();
   const message = opts.message ?? "Too many requests. Please try again later.";
 
@@ -27,9 +23,7 @@ export function createRateLimiter(opts: {
 
     const forwarded = c.req.header("x-forwarded-for");
     const ip =
-      (forwarded ? forwarded.split(",")[0]?.trim() : "") ||
-      c.req.header("x-real-ip") ||
-      "unknown";
+      (forwarded ? forwarded.split(",")[0]?.trim() : "") || c.req.header("x-real-ip") || "unknown";
 
     const now = Date.now();
     let bucket = buckets.get(ip);

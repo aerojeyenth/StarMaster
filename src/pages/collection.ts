@@ -1,11 +1,8 @@
 import { html } from "hono/html";
-import type { Category, Collection } from "../db/queries";
 import { CategoryTile } from "../components/catalog/category-tile";
+import type { Category, Collection } from "../db/queries";
 
-export function CollectionPage(
-  collection: Collection,
-  categories: Category[],
-) {
+export function CollectionPage(collection: Collection, categories: Category[]) {
   let imageCount = 0;
   return html`
     <div class="catalog-page">

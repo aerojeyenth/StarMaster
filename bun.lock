@@ -9,12 +9,35 @@
         "hono": "^4.7.2",
       },
       "devDependencies": {
+        "@biomejs/biome": "^2.6.8",
         "@types/bun": "latest",
         "typescript": "^5.8.2",
       },
     },
   },
   "packages": {
+    "@biomejs/biome": ["@biomejs/biome@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/biome/-/biome-2.6.8.tgz", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.8", "@biomejs/cli-android-x64": "2.6.8", "@biomejs/cli-darwin-arm64": "2.6.8", "@biomejs/cli-darwin-x64": "2.6.8", "@biomejs/cli-linux-arm64": "2.6.8", "@biomejs/cli-linux-arm64-musl": "2.6.8", "@biomejs/cli-linux-x64": "2.6.8", "@biomejs/cli-linux-x64-musl": "2.6.8", "@biomejs/cli-win32-arm64": "2.6.8", "@biomejs/cli-win32-x64": "2.6.8" }, "bin": { "biome": "bin/biome" } }, "sha512-kqZUFvX6/aYQOmzfRN5ANcfNS9wLH4aHLWWP/dQKyhRZVoA6rdWszA7DGugFcxPbMiznUyVYyukVl+ExZN4PQA=="],
+
+    "@biomejs/cli-android-arm64": ["@biomejs/cli-android-arm64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-android-arm64/-/cli-android-arm64-2.6.8.tgz", {}, "sha512-X4JKPLK85kfUTwuuaORFplnBfGjKkp62PsFhhcL7F/Tpltc7pyUofjlkkMnlZZLWsifFl7LNB8ngVrwJg1uo1Q=="],
+
+    "@biomejs/cli-android-x64": ["@biomejs/cli-android-x64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-android-x64/-/cli-android-x64-2.6.8.tgz", {}, "sha512-C3Hk485vl+deEj53K08+SYYelPIPkdSZL3qHuD31Xi+qydVa4q2ze+aCYo1k3iJGWtvWtjHaGkDh7S2sX6wk8w=="],
+
+    "@biomejs/cli-darwin-arm64": ["@biomejs/cli-darwin-arm64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-darwin-arm64/-/cli-darwin-arm64-2.6.8.tgz", {}, "sha512-DHyj+JnRHcn4YdvpiqgTFZMYKSPELMCfFpNNlEuu1L8DKTGXhzW7raIwdsbo2Ie9nCljQLAQkVWQk/mwM0ueiA=="],
+
+    "@biomejs/cli-darwin-x64": ["@biomejs/cli-darwin-x64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-darwin-x64/-/cli-darwin-x64-2.6.8.tgz", {}, "sha512-QWWUPjlA0RnkkgYnFLUHZu+RrDc0FdK0A+wEPA+dENQJwsuSHMH89lspnAw2QUWWc9VHyfluGx1Xmp6Y2GZi8Q=="],
+
+    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-linux-arm64/-/cli-linux-arm64-2.6.8.tgz", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-0Bjim8lKwnrvXUHoI4k3Tb51BjoiLEwDnovCI8nSzkk6wj3dShiuAjrx6+X0Hjf4ejR1sRZgTQiSDHlpy9vB7w=="],
+
+    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-linux-arm64-musl/-/cli-linux-arm64-musl-2.6.8.tgz", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-WB9PhOitX+bRc0G3+GNJGlvbKoWn3JoB9z4E04JQizIC9aPCQyIvwvWG7QZHxw6k20Fi+dHLmZ2fSEmBa9HqiA=="],
+
+    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-linux-x64/-/cli-linux-x64-2.6.8.tgz", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-XIk3pLQT56I6Tti+u0DF8FtSNXjCMTPbxVTzfJ9cS2t1ImVKvrqV5b52GuEaJg6/wuiXvz0sjfb5saB4TPRjzA=="],
+
+    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-linux-x64-musl/-/cli-linux-x64-musl-2.6.8.tgz", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-64Yzo+J4fEk7Kf9SMnVdVxC+Y2A2e/L86QTP9JjGQ57lsddyELLpbBcNMxSJggre2T1AvISwwSrOApkBAHDqNA=="],
+
+    "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-win32-arm64/-/cli-win32-arm64-2.6.8.tgz", {}, "sha512-ezjCEZzHIWE2pdh83a7zLVcAAcDaERcTcvfA7uWlxqz/1CuDxgtfO19pDg9B6YY4wKYIDvYBw2QCMnqIshSwmw=="],
+
+    "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.8", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@biomejs/cli-win32-x64/-/cli-win32-x64-2.6.8.tgz", {}, "sha512-cD6HvGczZUiAYsY8s2TxxXj2AHFzEdMomvVJfEjzOjBM45nGqIDfBpbtvwGQzDCN8X2yKKk9u1jnDZisT2nxIg=="],
+
     "@hono/bun": ["@hono/bun@1.0.1", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@hono/bun/-/bun-1.0.1.tgz", { "peerDependencies": { "hono": ">=4.13.9 || ^5.0.0-0" } }, "sha512-74m9j/JY6sPhjOnZZSSPFDRWWRVqO8jI7cDTrcjXP+qnlCMOu0BCLnjq31LrKsWGWW7SsRWDzqrf9vDfnwtStA=="],
 
     "@types/bun": ["@types/bun@1.4.4", "https://cicd-281943176985.d.codeartifact.us-east-1.amazonaws.com/npm/cicd-public-repo/@types/bun/-/bun-1.4.4.tgz", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],

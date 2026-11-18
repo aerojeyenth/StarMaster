@@ -1,30 +1,7 @@
-import { Hono, type Context } from "hono";
-import {
-  authenticateUser,
-  createUserSession,
-  destroySession,
-  findCartUser,
-  findGuestForRequest,
-  findOrCreateCartUser,
-  hashPassword,
-  isRegisteredUser,
-  registerUser,
-  resolveCartIdentity,
-  setSessionCookie,
-  validatePassword,
-  validateUsername,
-  type AppVariables,
-} from "../lib/auth";
-import {
-  openSse,
-  pushToStreams,
-  pushToUser,
-  writePatch,
-} from "../lib/datastar";
-import { escapeHtml } from "../lib/html";
-import { serveOptimizedImage } from "../lib/images";
-import { createRateLimiter } from "../lib/rate-limit";
-import { isValidProductSlug, safeRedirectPath } from "../lib/validate";
+import { type Context, Hono } from "hono";
+import { AddToCartMsgHtml, CartBadgeHtml } from "../components/cart/cart-badge";
+import { OrderCartRegionString } from "../components/cart/order-cart-region";
+import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
   addToCart,
   deleteUser,
@@ -39,14 +16,26 @@ import {
   searchProducts,
 } from "../db/queries";
 import {
-  AddToCartMsgHtml,
-  CartBadgeHtml,
-} from "../components/cart/cart-badge";
-import { OrderCartRegionString } from "../components/cart/order-cart-region";
-import {
-  EmptySearchResultsHtml,
-  SearchResultsHtml,
-} from "../components/search/search-results";
+  type AppVariables,
+  authenticateUser,
+  createUserSession,
+  destroySession,
+  findCartUser,
+  findGuestForRequest,
+  findOrCreateCartUser,
+  hashPassword,
+  isRegisteredUser,
+  registerUser,
+  resolveCartIdentity,
+  setSessionCookie,
+  validatePassword,
+  validateUsername,
+} from "../lib/auth";
+import { openSse, pushToStreams, pushToUser, writePatch } from "../lib/datastar";
+import { escapeHtml } from "../lib/html";
+import { serveOptimizedImage } from "../lib/images";
+import { createRateLimiter } from "../lib/rate-limit";
+import { isValidProductSlug, safeRedirectPath } from "../lib/validate";
 
 export const api = new Hono<{ Variables: AppVariables }>();
 
@@ -67,16 +56,10 @@ const authRateLimit = createRateLimiter({
   message: "Too many login attempts. Please try again later.",
 });
 
-api.get("/healthz", (c) =>
-  c.text("ok", 200, { "Cache-Control": "no-store" }),
-);
+api.get("/healthz", (c) => c.text("ok", 200, { "Cache-Control": "no-store" }));
 
 api.get("/img/:key", async (c) => {
-  return serveOptimizedImage(
-    c.req.param("key"),
-    c.req.query("w"),
-    c.req.query("q"),
-  );
+  return serveOptimizedImage(c.req.param("key"), c.req.query("w"), c.req.query("q"));
 });
 
 api.get("/api/search", async (c) => {
@@ -108,9 +91,7 @@ api.get("/api/sse/cart", async (c) => {
 
   // order-cart also includes badge so /order can use a single SSE connection.
   const wantsOrderCart = c.req.query("channel") === "order-cart";
-  const channels = wantsOrderCart
-    ? (["badge", "order-cart"] as const)
-    : (["badge"] as const);
+  const channels = wantsOrderCart ? (["badge", "order-cart"] as const) : (["badge"] as const);
 
   return openSse(c, identity.streamKey, [...channels], async (stream) => {
     await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
@@ -119,9 +100,7 @@ api.get("/api/sse/cart", async (c) => {
 
     await writePatch(
       stream,
-      htmlString(
-        OrderCartRegionString(user ? getDetailedCart(user.id) : [], user),
-      ),
+      htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
     );
   });
 });
@@ -167,9 +146,7 @@ api.post("/api/cart/remove", async (c) => {
   const user = findCartUser(identity);
   if (user) removeFromCart(user.id, productSlug);
 
-  const { count, lines: cart } = user
-    ? getCartSummary(user.id)
-    : { count: 0, lines: [] };
+  const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
   const orderCart = htmlString(OrderCartRegionString(cart, user));
 
   await pushToStreams(identity.streamKey, [
@@ -182,10 +159,7 @@ api.post("/api/cart/remove", async (c) => {
   });
 });
 
-async function handleAuth(
-  c: Context<{ Variables: AppVariables }>,
-  mode: "login" | "signup",
-) {
+async function handleAuth(c: Context<{ Variables: AppVariables }>, mode: "login" | "signup") {
   const body = await c.req.parseBody();
   const username = String(body.username ?? "");
   const password = String(body.password ?? "");
@@ -228,9 +202,7 @@ async function handleAuth(
   const token = createUserSession(result.user.id);
   setSessionCookie(c, token);
 
-  await pushToUser(result.user.id, [
-    CartBadgeHtml(getCartCount(result.user.id)),
-  ]);
+  await pushToUser(result.user.id, [CartBadgeHtml(getCartCount(result.user.id))]);
 
   return c.redirect(safeRedirectPath(c.req.header("referer")), 303);
 }

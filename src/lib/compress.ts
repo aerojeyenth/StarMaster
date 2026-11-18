@@ -82,10 +82,7 @@ export function bunCompress(options?: BunCompressOptions): MiddlewareHandler {
 
     // DOM lib typings omit Bun's format names + `level`; runtime supports both.
     const Compression = CompressionStream as unknown as {
-      new (
-        format: string,
-        strategy?: { level?: number },
-      ): CompressionStream;
+      new (format: string, strategy?: { level?: number }): CompressionStream;
     };
     const stream = new Compression(encoding.stream, { level: encoding.level });
     ctx.res = new Response(ctx.res.body.pipeThrough(stream), ctx.res);

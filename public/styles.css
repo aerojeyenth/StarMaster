@@ -81,28 +81,13 @@
     --muted: light-dark(var(--muted-light), var(--muted-dark));
     --border: light-dark(var(--border-light), var(--border-dark));
     --surface: light-dark(var(--surface-light), var(--surface-dark));
-    --surface-muted: light-dark(
-      var(--surface-muted-light),
-      var(--surface-muted-dark)
-    );
-    --text-secondary: light-dark(
-      var(--text-secondary-light),
-      var(--text-secondary-dark)
-    );
-    --text-strong: light-dark(
-      var(--text-strong-light),
-      var(--text-strong-dark)
-    );
-    --footer-border: light-dark(
-      var(--footer-border-light),
-      var(--footer-border-dark)
-    );
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --text-strong: light-dark(var(--text-strong-light), var(--text-strong-dark));
+    --footer-border: light-dark(var(--footer-border-light), var(--footer-border-dark));
     --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
     --error: light-dark(var(--error-light), var(--error-dark));
-    --btn-on-accent: light-dark(
-      var(--btn-on-accent-light),
-      var(--btn-on-accent-dark)
-    );
+    --btn-on-accent: light-dark(var(--btn-on-accent-light), var(--btn-on-accent-dark));
     --icon: light-dark(var(--icon-light), var(--icon-dark));
   }
 }
@@ -155,28 +140,13 @@
     --muted: light-dark(var(--muted-light), var(--muted-dark));
     --border: light-dark(var(--border-light), var(--border-dark));
     --surface: light-dark(var(--surface-light), var(--surface-dark));
-    --surface-muted: light-dark(
-      var(--surface-muted-light),
-      var(--surface-muted-dark)
-    );
-    --text-secondary: light-dark(
-      var(--text-secondary-light),
-      var(--text-secondary-dark)
-    );
-    --text-strong: light-dark(
-      var(--text-strong-light),
-      var(--text-strong-dark)
-    );
-    --footer-border: light-dark(
-      var(--footer-border-light),
-      var(--footer-border-dark)
-    );
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --text-strong: light-dark(var(--text-strong-light), var(--text-strong-dark));
+    --footer-border: light-dark(var(--footer-border-light), var(--footer-border-dark));
     --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
     --error: light-dark(var(--error-light), var(--error-dark));
-    --btn-on-accent: light-dark(
-      var(--btn-on-accent-light),
-      var(--btn-on-accent-dark)
-    );
+    --btn-on-accent: light-dark(var(--btn-on-accent-light), var(--btn-on-accent-dark));
     --icon: light-dark(var(--icon-light), var(--icon-dark));
   }
 }
@@ -441,7 +411,10 @@ input {
     inset: auto;
     margin: 0;
     position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
   }
 }
 

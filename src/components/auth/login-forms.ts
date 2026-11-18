@@ -16,8 +16,7 @@ function signalKebab(name: string): string {
 
 export function LoginFormFragment(opts: LoginFormOptions | string = {}) {
   // Back-compat: callers that passed `error` as a string still work.
-  const options: LoginFormOptions =
-    typeof opts === "string" ? { error: opts } : opts;
+  const options: LoginFormOptions = typeof opts === "string" ? { error: opts } : opts;
 
   const idPrefix = options.idPrefix ?? "order";
   const loginTitle = options.loginTitle ?? "Log in to place an order";

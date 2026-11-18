@@ -1,7 +1,7 @@
 import { html } from "hono/html";
-import type { AuthUser } from "../lib/auth";
-import type { CartLine } from "../db/queries";
 import { OrderCartRegion } from "../components/cart/order-cart-region";
+import type { CartLine } from "../db/queries";
+import type { AuthUser } from "../lib/auth";
 
 export function OrderPage(items: CartLine[], user: AuthUser | null) {
   return html`

@@ -1,15 +1,11 @@
 import { Hono } from "hono";
-import {
-  ensureTabId,
-  isRegisteredUser,
-  type AppVariables,
-} from "../lib/auth";
+import { layout } from "../components/layout/document";
 import { isCatalogReady } from "../db/client";
 import {
   getCartCount,
+  getCategoryDetails,
   getCollectionDetails,
   getCollections,
-  getCategoryDetails,
   getDetailedCart,
   getHomeCatalog,
   getOrderHistory,
@@ -17,16 +13,16 @@ import {
   getRelatedProducts,
   getSubcategoryDetails,
 } from "../db/queries";
-import { layout } from "../components/layout/document";
-import { HomePage } from "../pages/home";
-import { CollectionPage } from "../pages/collection";
+import { type AppVariables, ensureTabId, isRegisteredUser } from "../lib/auth";
 import { CategoryPage } from "../pages/category";
-import { SubcategoryPage } from "../pages/subcategory";
-import { ProductPage } from "../pages/product";
+import { CollectionPage } from "../pages/collection";
+import { HomePage } from "../pages/home";
 import { NotFoundPage } from "../pages/not-found";
-import { SeedingPage } from "../pages/seeding";
 import { OrderPage } from "../pages/order";
 import { OrderHistoryPage } from "../pages/order-history";
+import { ProductPage } from "../pages/product";
+import { SeedingPage } from "../pages/seeding";
+import { SubcategoryPage } from "../pages/subcategory";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
 
@@ -80,8 +76,7 @@ pages.get("/", (c) => {
 pages.get("/order", (c) => {
   const ctx = pageContext(c);
   // Guests: empty SSR shell; order-cart SSE hydrates from tabId-backed guest.
-  const items =
-    ctx.user ? getDetailedCart(ctx.user.id) : [];
+  const items = ctx.user ? getDetailedCart(ctx.user.id) : [];
 
   return c.html(
     layout({

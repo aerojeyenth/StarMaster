@@ -1,7 +1,7 @@
 import { html } from "hono/html";
-import { imgSrc } from "../lib/images";
-import type { Product } from "../db/queries";
 import { ProductCard } from "../components/catalog/product-card";
+import type { Product } from "../db/queries";
+import { imgSrc } from "../lib/images";
 
 export function ProductPage(
   categorySlug: string,
@@ -39,18 +39,18 @@ export function ProductPage(
         role="status"
         aria-live="polite"
       ></p>
-      ${related.length > 0
-        ? html`
+      ${
+        related.length > 0
+          ? html`
             <div class="related-products">
               <h2>Explore more products</h2>
               <div class="product-grid">
-                ${related.map((p) =>
-                  ProductCard(p, categorySlug, subcategorySlug, "lazy"),
-                )}
+                ${related.map((p) => ProductCard(p, categorySlug, subcategorySlug, "lazy"))}
               </div>
             </div>
           `
-        : html``}
+          : html``
+      }
     </div>
   `;
 }

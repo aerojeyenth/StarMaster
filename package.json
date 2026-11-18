@@ -7,13 +7,17 @@
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "seed": "bun scripts/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "format": "biome format --write .",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write ."
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",
     "hono": "^4.7.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
     "@types/bun": "latest",
     "typescript": "^5.8.2"
   }

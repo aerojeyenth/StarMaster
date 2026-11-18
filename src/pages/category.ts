@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import { imgSrc } from "../lib/images";
 import type { Category, Subcategory } from "../db/queries";
+import { imgSrc } from "../lib/images";
 
 export function CategoryPage(
   category: Category,
@@ -13,10 +13,12 @@ export function CategoryPage(
   return html`
     <div class="catalog-page">
       <h1 id="main-heading" class="count-heading" tabindex="-1">
-        ${category.product_count > 0
-          ? html`${category.product_count.toLocaleString()}
+        ${
+          category.product_count > 0
+            ? html`${category.product_count.toLocaleString()}
             ${category.product_count === 1 ? "Product" : "Products"}`
-          : html`${category.name}`}
+            : html`${category.name}`
+        }
       </h1>
       ${subcollections.map(
         (sub) => html`

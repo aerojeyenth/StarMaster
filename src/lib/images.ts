@@ -1,6 +1,6 @@
 import { unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { IMAGE_CACHE_DIR, ORIGINALS_DIR, ensureDataDirs } from "./paths";
+import { ensureDataDirs, IMAGE_CACHE_DIR, ORIGINALS_DIR } from "./paths";
 
 const KEY_RE = /^[a-f0-9]{16}\.jpg$/;
 const ALLOWED_WIDTHS = [40, 48, 96, 128, 256, 512] as const;

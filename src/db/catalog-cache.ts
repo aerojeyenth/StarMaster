@@ -1,10 +1,5 @@
 import { db, getMeta, setMeta } from "./client";
-import type {
-  Category,
-  Collection,
-  Subcategory,
-  Subcollection,
-} from "./types";
+import type { Category, Collection, Subcategory, Subcollection } from "./types";
 
 type CatalogCacheHooks = {
   onInvalidate?: () => void;
@@ -68,13 +63,9 @@ function loadSnapshot(seededAt: string | null): CatalogSnapshot {
   const subcollections = qAllSubcollections.all();
   const subcategories = qAllSubcategories.all();
 
-  const collectionsBySlug = new Map(
-    collections.map((c) => [c.slug, c] as const),
-  );
+  const collectionsBySlug = new Map(collections.map((c) => [c.slug, c] as const));
   const categoriesBySlug = new Map(categories.map((c) => [c.slug, c] as const));
-  const subcategoriesBySlug = new Map(
-    subcategories.map((s) => [s.slug, s] as const),
-  );
+  const subcategoriesBySlug = new Map(subcategories.map((s) => [s.slug, s] as const));
 
   const categoriesByCollectionId = new Map<number, Category[]>();
   for (const category of categories) {
@@ -115,9 +106,7 @@ function loadSnapshot(seededAt: string | null): CatalogSnapshot {
   let productCount = metaCount != null ? Number(metaCount) : NaN;
   if (!Number.isFinite(productCount)) {
     productCount =
-      db
-        .query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM products`)
-        .get()?.count ?? 0;
+      db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM products`).get()?.count ?? 0;
     // Backfill meta for DBs seeded before product_count was written.
     setMeta("product_count", String(productCount));
   }

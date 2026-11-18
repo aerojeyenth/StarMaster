@@ -1,12 +1,9 @@
 import { html } from "hono/html";
-import { imgSrc } from "../lib/images";
-import { isRegisteredUser, type AuthUser } from "../lib/auth";
 import type { OrderHistoryRow } from "../db/queries";
+import { type AuthUser, isRegisteredUser } from "../lib/auth";
+import { imgSrc } from "../lib/images";
 
-export function OrderHistoryPage(
-  user: AuthUser | null,
-  rows: OrderHistoryRow[],
-) {
+export function OrderHistoryPage(user: AuthUser | null, rows: OrderHistoryRow[]) {
   if (!isRegisteredUser(user)) {
     return html`
       <div class="order-page">
@@ -42,8 +39,9 @@ export function OrderHistoryPage(
             </tr>
           </thead>
           <tbody>
-            ${rows.length === 0
-              ? html`
+            ${
+              rows.length === 0
+                ? html`
                   <tr>
                     <td colspan="4" class="empty-history">
                       You have no previous orders.<br />
@@ -51,13 +49,10 @@ export function OrderHistoryPage(
                     </td>
                   </tr>
                 `
-              : rows.map((row) => {
-                  const total = (
-                    (row.unit_price_cents * row.quantity) /
-                    100
-                  ).toFixed(2);
-                  const href = `/products/${row.category_slug}/${row.subcategory_slug}/${row.product_slug}`;
-                  return html`
+                : rows.map((row) => {
+                    const total = ((row.unit_price_cents * row.quantity) / 100).toFixed(2);
+                    const href = `/products/${row.category_slug}/${row.subcategory_slug}/${row.product_slug}`;
+                    return html`
                     <tr>
                       <th scope="row">
                         <a class="history-product" href="${href}">
@@ -82,7 +77,8 @@ export function OrderHistoryPage(
                       <td data-label="Qty / Total">${row.quantity} / $${total}</td>
                     </tr>
                   `;
-                })}
+                  })
+            }
           </tbody>
         </table>
       </div>

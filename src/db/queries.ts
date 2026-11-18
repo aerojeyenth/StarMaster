@@ -1,16 +1,7 @@
+import { getCatalogSnapshot, invalidateCatalogCache, onCatalogInvalidate } from "./catalog-cache";
 import { db } from "./client";
-import {
-  getCatalogSnapshot,
-  invalidateCatalogCache,
-  onCatalogInvalidate,
-} from "./catalog-cache";
 import { LruCache } from "./lru";
-import type {
-  CartLine,
-  OrderHistoryRow,
-  Product,
-  User,
-} from "./types";
+import type { CartLine, OrderHistoryRow, Product, User } from "./types";
 
 export type {
   CartLine,
@@ -53,15 +44,11 @@ const PRODUCT_CACHE_MAX = 2000;
 const SESSION_CACHE_MAX = 2000;
 const TAB_USER_CACHE_MAX = 2000;
 
-const productBySlugCache = new LruCache<string, Product | null>(
-  PRODUCT_CACHE_MAX,
-);
+const productBySlugCache = new LruCache<string, Product | null>(PRODUCT_CACHE_MAX);
 const searchCache = new LruCache<string, Product[]>(SEARCH_CACHE_MAX);
 
 type SessionCacheEntry = { user: User; expiresAt: number };
-const sessionUserCache = new LruCache<string, SessionCacheEntry>(
-  SESSION_CACHE_MAX,
-);
+const sessionUserCache = new LruCache<string, SessionCacheEntry>(SESSION_CACHE_MAX);
 const tabUserCache = new LruCache<string, User>(TAB_USER_CACHE_MAX);
 
 onCatalogInvalidate(() => {
@@ -103,20 +90,15 @@ const qSearchFts = db.query<Product, [string]>(
    LIMIT 10`,
 );
 
-const USER_COLS =
-  `id, username, password_hash, created_at, is_guest, tab_id` as const;
+const USER_COLS = `id, username, password_hash, created_at, is_guest, tab_id` as const;
 
 const qUserByUsername = db.query<UserRow, [string]>(
   `SELECT ${USER_COLS} FROM users WHERE username = ?`,
 );
 
-const qUserById = db.query<UserRow, [number]>(
-  `SELECT ${USER_COLS} FROM users WHERE id = ?`,
-);
+const qUserById = db.query<UserRow, [number]>(`SELECT ${USER_COLS} FROM users WHERE id = ?`);
 
-const qUserByTabId = db.query<UserRow, [string]>(
-  `SELECT ${USER_COLS} FROM users WHERE tab_id = ?`,
-);
+const qUserByTabId = db.query<UserRow, [string]>(`SELECT ${USER_COLS} FROM users WHERE tab_id = ?`);
 
 const qInsertUser = db.query<UserRow, [string, string]>(
   `INSERT INTO users(username, password_hash, is_guest, tab_id) VALUES(?, ?, 0, NULL)
@@ -148,10 +130,9 @@ const qPromoteGuest = db.query<UserRow, [string, string, number]>(
 
 const qDeleteUser = db.query(`DELETE FROM users WHERE id = ?`);
 
-const qCartLinesForUser = db.query<
-  { product_slug: string; quantity: number },
-  [number]
->(`SELECT product_slug, quantity FROM cart_items WHERE user_id = ?`);
+const qCartLinesForUser = db.query<{ product_slug: string; quantity: number }, [number]>(
+  `SELECT product_slug, quantity FROM cart_items WHERE user_id = ?`,
+);
 
 const qCreateSession = db.query(
   `INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?, ?, ?, ?)`,
@@ -163,10 +144,7 @@ const qSessionUser = db.query<{ user_id: number }, [string, number]>(
   `SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?`,
 );
 
-const qSessionWithUser = db.query<
-  UserRow & { expires_at: number },
-  [string, number]
->(
+const qSessionWithUser = db.query<UserRow & { expires_at: number }, [string, number]>(
   `SELECT u.id, u.username, u.password_hash, u.created_at, u.is_guest, u.tab_id,
           s.expires_at
    FROM sessions s
@@ -195,9 +173,7 @@ const qUpsertCartItem = db.query(
      updated_at = excluded.updated_at`,
 );
 
-const qRemoveCartItem = db.query(
-  `DELETE FROM cart_items WHERE user_id = ? AND product_slug = ?`,
-);
+const qRemoveCartItem = db.query(`DELETE FROM cart_items WHERE user_id = ? AND product_slug = ?`);
 
 const qClearCart = db.query(`DELETE FROM cart_items WHERE user_id = ?`);
 
@@ -276,12 +252,7 @@ export function getProductDetails(slug: string) {
 
 /** Related products in the same subcategory, rotated after `excludeSlug`, capped. */
 export function getRelatedProducts(subcategorySlug: string, excludeSlug: string) {
-  return qRelatedProducts.all(
-    subcategorySlug,
-    excludeSlug,
-    excludeSlug,
-    RELATED_PRODUCT_LIMIT,
-  );
+  return qRelatedProducts.all(subcategorySlug, excludeSlug, excludeSlug, RELATED_PRODUCT_LIMIT);
 }
 
 export function searchProducts(term: string): Product[] {
@@ -386,11 +357,7 @@ export function findOrCreateGuestByTabId(tabId: string): User {
   }
 }
 
-export function promoteGuestUser(
-  userId: number,
-  username: string,
-  passwordHash: string,
-): User {
+export function promoteGuestUser(userId: number, username: string, passwordHash: string): User {
   const prior = findUserById(userId);
   if (prior?.tab_id) tabUserCache.delete(prior.tab_id);
 
