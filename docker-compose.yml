@@ -13,9 +13,8 @@ services:
       ORIGINALS_DIR: /data/originals
       IMAGE_CACHE_DIR: /data/img-cache
       SEED_ZIP_PATH: /data/data.zip
-      # Full NextFaster dump is ~1M products; keep Coolify deploys bounded.
-      # Raise or unset for a fuller catalog (needs disk + time for image mirror).
-      SEED_PRODUCT_LIMIT: "${SEED_PRODUCT_LIMIT:-5000}"
+      # Omit SEED_PRODUCT_LIMIT for the full ~1M catalog (needs disk + time).
+      # Optional cap: set SEED_PRODUCT_LIMIT in Coolify if you want a smaller seed.
       AUTO_SEED: "true"
       IMAGE_CDN_BASE_URL: ""
       NODE_ENV: production

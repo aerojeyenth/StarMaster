@@ -56,8 +56,9 @@ docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:
 ```
 
 In Coolify (Docker Compose resource):
-- Port / expose **3000**, persistent volume on `/data`
+- Port / expose **3000**, persistent volume on `/data` (give the volume enough disk — full seed + images is large)
 - Set `APP_ORIGIN=https://your-domain`
-- Default `SEED_PRODUCT_LIMIT=5000` (override in Coolify env if you want more)
-- First boot seeds in the background; watch `/data/seed.log` in the container if images stay placeholders
-- After a failed/partial seed, redeploy once — entrypoint force-reseeds when categories exist but products are 0
+- Full catalog (~1M products) seeds on **first successful boot only**; later deploys skip seed when `meta.seeded_at` exists
+- Optional: set `SEED_PRODUCT_LIMIT` in Coolify to cap product count
+- Watch progress: `tail -f /data/seed.log` inside the container
+- After a failed/partial seed, redeploy once — entrypoint force-reseeds when the finish marker is missing
