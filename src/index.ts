@@ -8,6 +8,7 @@ import {
   startGuestCleanup,
   type AppVariables,
 } from "./lib/auth";
+import { bunCompress } from "./lib/compress";
 import { ensureDataDirs } from "./lib/paths";
 import "./db/client";
 import { requestTimingMiddleware } from "./db/timing";
@@ -40,6 +41,9 @@ app.use(
     },
   }),
 );
+
+// After handlers: br → zstd → gzip for HTML/CSS/JS. Skips SSE + WebP.
+app.use("*", bunCompress({ threshold: 1024 }));
 
 app.use(
   "*",
