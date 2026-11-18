@@ -14,13 +14,18 @@ export function searchResultsHtml(
   results: Array<Product & { href: string }>,
 ): string {
   if (results.length === 0) {
-    return `<div id="search-dropdown-results"><div class="search-empty">No results found</div></div>`;
+    return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"><div class="search-empty" role="option" aria-disabled="true">No results found</div></div>`;
   }
 
   const items = results
     .map(
-      (item) => `
-      <a class="search-item" href="${item.href}">
+      (item, index) => `
+      <a
+        class="search-item"
+        id="search-option-${index}"
+        role="option"
+        href="${item.href}"
+      >
         <img
           src="${imgSrc(item.image_url, { width: 40, quality: 65 })}"
           alt=""
@@ -34,11 +39,11 @@ export function searchResultsHtml(
     )
     .join("");
 
-  return `<div id="search-dropdown-results">${items}</div>`;
+  return `<div id="search-dropdown-results" role="listbox" aria-label="Search results">${items}</div>`;
 }
 
 export function emptySearchResultsHtml(): string {
-  return `<div id="search-dropdown-results"></div>`;
+  return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"></div>`;
 }
 
 function escapeHtml(s: string): string {
@@ -49,34 +54,71 @@ function escapeHtml(s: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function usernameField(id: string) {
+  return html`
+    <div class="field">
+      <label for="${id}">Username</label>
+      <input
+        id="${id}"
+        type="text"
+        name="username"
+        autocomplete="username"
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+        enterkeyhint="next"
+        required
+        maxlength="50"
+      />
+    </div>
+  `;
+}
+
+function passwordField(
+  id: string,
+  autocomplete: "current-password" | "new-password",
+) {
+  return html`
+    <div class="field">
+      <label for="${id}">Password</label>
+      <input
+        id="${id}"
+        type="password"
+        name="password"
+        autocomplete="${autocomplete}"
+        enterkeyhint="done"
+        required
+        maxlength="100"
+      />
+    </div>
+  `;
+}
+
 export function loginFormFragment(error?: string) {
   return html`
     <div class="login-block">
-      <p class="auth-title">Log in to place an order</p>
-      ${error ? html`<p class="form-error">${error}</p>` : html``}
-      <form method="post" action="/auth/login" class="auth-form">
-        <input
-          type="text"
-          name="username"
-          placeholder="Username"
-          autocomplete="username"
-          required
-          maxlength="50"
-        />
-        <input
-          type="password"
-          name="password"
-          placeholder="Password"
-          autocomplete="current-password"
-          required
-          maxlength="100"
-        />
-        <button type="submit" class="btn-primary" formaction="/auth/login">
-          Log in
-        </button>
-        <button type="submit" class="btn-outline" formaction="/auth/signup">
-          Create login
-        </button>
+      <p class="auth-title" id="order-login-title">Log in to place an order</p>
+      ${error ? html`<p class="form-error" role="alert">${error}</p>` : html``}
+      <form
+        method="post"
+        action="/auth/login"
+        class="auth-form"
+        aria-labelledby="order-login-title"
+      >
+        ${usernameField("order-login-username")}
+        ${passwordField("order-login-password", "current-password")}
+        <button type="submit" class="btn-primary">Log in</button>
+      </form>
+      <p class="auth-title" id="order-signup-title">Create login</p>
+      <form
+        method="post"
+        action="/auth/signup"
+        class="auth-form"
+        aria-labelledby="order-signup-title"
+      >
+        ${usernameField("order-signup-username")}
+        ${passwordField("order-signup-password", "new-password")}
+        <button type="submit" class="btn-outline">Create login</button>
       </form>
     </div>
   `;
@@ -110,8 +152,12 @@ function cartItemRow(item: CartLine) {
           data-on:submit__prevent="@post('/api/cart/remove', { contentType: 'form' })"
         >
           <input type="hidden" name="productSlug" value="${item.slug}" />
-          <button type="submit" class="icon-btn" aria-label="Remove">
-            ×
+          <button
+            type="submit"
+            class="icon-btn"
+            aria-label="Remove ${item.name} from cart"
+          >
+            <span aria-hidden="true">×</span>
           </button>
         </form>
       </div>
@@ -172,7 +218,7 @@ export function orderPage(items: CartLine[], user: AuthUser | null) {
   return html`
     <div class="order-page">
       <div class="page-heading">
-        <h1>Order</h1>
+        <h1 id="main-heading" tabindex="-1">Order</h1>
       </div>
       <div
         data-init="@get('/api/sse/cart?channel=order-cart', { openWhenHidden: true, requestCancellation: window.sseController() })"
@@ -190,7 +236,9 @@ export function orderHistoryPage(
   if (!isRegisteredUser(user)) {
     return html`
       <div class="order-page">
-        <div class="page-heading"><h1>Order History</h1></div>
+        <div class="page-heading">
+          <h1 id="main-heading" tabindex="-1">Order History</h1>
+        </div>
         <p class="accent strong">Log in to view order history</p>
       </div>
     `;
@@ -198,15 +246,25 @@ export function orderHistoryPage(
 
   return html`
     <div class="order-page">
-      <div class="page-heading"><h1>Order History</h1></div>
-      <div class="history-table-wrap">
+      <div class="page-heading">
+        <h1 id="main-heading" tabindex="-1">Order History</h1>
+      </div>
+      <div
+        class="history-table-wrap"
+        tabindex="0"
+        role="region"
+        aria-labelledby="history-table-caption"
+      >
         <table class="history-table">
+          <caption id="history-table-caption" class="visually-hidden">
+            Previous orders
+          </caption>
           <thead>
             <tr>
-              <th>Product</th>
-              <th>Last Order Date</th>
-              <th>Purchase Order</th>
-              <th>Qty / Total</th>
+              <th scope="col">Product</th>
+              <th scope="col">Last Order Date</th>
+              <th scope="col">Purchase Order</th>
+              <th scope="col">Qty / Total</th>
             </tr>
           </thead>
           <tbody>
@@ -227,7 +285,7 @@ export function orderHistoryPage(
                   const href = `/products/${row.category_slug}/${row.subcategory_slug}/${row.product_slug}`;
                   return html`
                     <tr>
-                      <td>
+                      <th scope="row">
                         <a class="history-product" href="${href}">
                           <img
                             src="${imgSrc(row.image_url, {
@@ -237,13 +295,17 @@ export function orderHistoryPage(
                             alt=""
                             width="48"
                             height="48"
+                            loading="lazy"
+                            decoding="async"
                           />
                           <span>${row.product_name}</span>
                         </a>
+                      </th>
+                      <td data-label="Last Order Date">
+                        <time datetime="${row.created_at}">${row.created_at}</time>
                       </td>
-                      <td>${row.created_at}</td>
-                      <td>${row.po_number}</td>
-                      <td>${row.quantity} / $${total}</td>
+                      <td data-label="Purchase Order">${row.po_number}</td>
+                      <td data-label="Qty / Total">${row.quantity} / $${total}</td>
                     </tr>
                   `;
                 })}
@@ -264,5 +326,5 @@ export function orderCartRegionString(
 }
 
 export function addToCartMsgHtml(message: string): string {
-  return `<p id="add-to-cart-msg" class="form-msg">${escapeHtml(message)}</p>`;
+  return `<p id="add-to-cart-msg" class="form-msg" role="status" aria-live="polite">${escapeHtml(message)}</p>`;
 }
