@@ -17,17 +17,16 @@ import {
   getRelatedProducts,
   getSubcategoryDetails,
 } from "../db/queries";
-import { layout } from "../views/layout";
-import {
-  categoryView,
-  collectionView,
-  homeView,
-  notFoundView,
-  productDetailView,
-  seedingView,
-  subcategoryView,
-} from "../views/catalog";
-import { orderHistoryPage, orderPage } from "../views/cart-orders";
+import { layout } from "../components/layout/document";
+import { HomePage } from "../pages/home";
+import { CollectionPage } from "../pages/collection";
+import { CategoryPage } from "../pages/category";
+import { SubcategoryPage } from "../pages/subcategory";
+import { ProductPage } from "../pages/product";
+import { NotFoundPage } from "../pages/not-found";
+import { SeedingPage } from "../pages/seeding";
+import { OrderPage } from "../pages/order";
+import { OrderHistoryPage } from "../pages/order-history";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
 
@@ -60,7 +59,7 @@ pages.get("/", (c) => {
         ...pageContext(c),
         title: "Initializing",
         withSidebar: false,
-        body: seedingView(),
+        body: SeedingPage(),
       }),
     );
   }
@@ -69,7 +68,7 @@ pages.get("/", (c) => {
   return c.html(
     layout({
       ...pageContext(c),
-      body: homeView(collections, productCount),
+      body: HomePage(collections, productCount),
     }),
   );
 });
@@ -85,7 +84,7 @@ pages.get("/order", (c) => {
       ...ctx,
       title: "Order",
       withSidebar: false,
-      body: orderPage(items, ctx.user),
+      body: OrderPage(items, ctx.user),
     }),
   );
 });
@@ -98,7 +97,7 @@ pages.get("/order-history", (c) => {
       ...ctx,
       title: "Order History",
       withSidebar: false,
-      body: orderHistoryPage(ctx.user, rows),
+      body: OrderHistoryPage(ctx.user, rows),
     }),
   );
 });
@@ -114,7 +113,7 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
-        body: notFoundView("Product not found"),
+        body: NotFoundPage("Product not found"),
       }),
       404,
     );
@@ -126,7 +125,7 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
     layout({
       ...pageContext(c),
       title: product.name,
-      body: productDetailView(category, subcategory, product, related),
+      body: ProductPage(category, subcategory, product, related),
     }),
   );
 });
@@ -141,7 +140,7 @@ pages.get("/products/:category/:subcategory", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
-        body: notFoundView("Subcategory not found"),
+        body: NotFoundPage("Subcategory not found"),
       }),
       404,
     );
@@ -151,7 +150,7 @@ pages.get("/products/:category/:subcategory", (c) => {
     layout({
       ...pageContext(c),
       title: details.subcategory.name,
-      body: subcategoryView(category, details.subcategory, details.products),
+      body: SubcategoryPage(category, details.subcategory, details.products),
     }),
   );
 });
@@ -165,7 +164,7 @@ pages.get("/products/:category", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
-        body: notFoundView("Category not found"),
+        body: NotFoundPage("Category not found"),
       }),
       404,
     );
@@ -175,7 +174,7 @@ pages.get("/products/:category", (c) => {
     layout({
       ...pageContext(c),
       title: details.category.name,
-      body: categoryView(details.category, details.subcollections),
+      body: CategoryPage(details.category, details.subcollections),
     }),
   );
 });
@@ -203,7 +202,7 @@ pages.get("/:collection", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
-        body: notFoundView("Collection not found"),
+        body: NotFoundPage("Collection not found"),
       }),
       404,
     );
@@ -213,7 +212,7 @@ pages.get("/:collection", (c) => {
     layout({
       ...pageContext(c),
       title: details.collection.name,
-      body: collectionView(details.collection, details.categories),
+      body: CollectionPage(details.collection, details.categories),
     }),
   );
 });

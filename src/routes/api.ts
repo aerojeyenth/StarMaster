@@ -33,12 +33,14 @@ import {
   searchProducts,
 } from "../db/queries";
 import {
-  addToCartMsgHtml,
-  cartBadgeHtml,
-  emptySearchResultsHtml,
-  orderCartRegionString,
-  searchResultsHtml,
-} from "../views/cart-orders";
+  AddToCartMsgHtml,
+  CartBadgeHtml,
+} from "../components/cart/cart-badge";
+import { OrderCartRegionString } from "../components/cart/order-cart-region";
+import {
+  EmptySearchResultsHtml,
+  SearchResultsHtml,
+} from "../components/search/search-results";
 
 export const api = new Hono<{ Variables: AppVariables }>();
 
@@ -70,7 +72,7 @@ api.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
 
   if (!q) {
-    return c.body(emptySearchResultsHtml(), 200, {
+    return c.body(EmptySearchResultsHtml(), 200, {
       "Content-Type": "text/html; charset=utf-8",
       "datastar-selector": "#search-dropdown-results",
     });
@@ -81,7 +83,7 @@ api.get("/api/search", async (c) => {
     href: `/products/${p.category_slug ?? "unknown"}/${p.subcategory_slug}/${p.slug}`,
   }));
 
-  return c.body(searchResultsHtml(results), 200, {
+  return c.body(SearchResultsHtml(results), 200, {
     "Content-Type": "text/html; charset=utf-8",
   });
 });
@@ -96,14 +98,14 @@ api.get("/api/sse/cart", async (c) => {
 
   return openSse(c, identity.streamKey, [channel], async (stream) => {
     if (channel === "badge") {
-      await writePatch(stream, cartBadgeHtml(user ? getCartCount(user.id) : 0));
+      await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
       return;
     }
 
     await writePatch(
       stream,
       htmlString(
-        orderCartRegionString(user ? getDetailedCart(user.id) : [], user),
+        OrderCartRegionString(user ? getDetailedCart(user.id) : [], user),
       ),
     );
   });
@@ -121,13 +123,13 @@ api.post("/api/cart/add", async (c) => {
   const count = getCartCount(user.id);
   const cart = getDetailedCart(user.id);
 
-  const orderCart = htmlString(orderCartRegionString(cart, user));
+  const orderCart = htmlString(OrderCartRegionString(cart, user));
   await pushToStreams(identity.streamKey, [
-    cartBadgeHtml(count),
+    CartBadgeHtml(count),
     { channel: "order-cart", html: orderCart },
   ]);
 
-  return c.body(addToCartMsgHtml("Item added to cart"), 200, {
+  return c.body(AddToCartMsgHtml("Item added to cart"), 200, {
     "Content-Type": "text/html; charset=utf-8",
   });
 });
@@ -149,10 +151,10 @@ api.post("/api/cart/remove", async (c) => {
 
   const count = user ? getCartCount(user.id) : 0;
   const cart = user ? getDetailedCart(user.id) : [];
-  const orderCart = htmlString(orderCartRegionString(cart, user));
+  const orderCart = htmlString(OrderCartRegionString(cart, user));
 
   await pushToStreams(identity.streamKey, [
-    cartBadgeHtml(count),
+    CartBadgeHtml(count),
     { channel: "order-cart", html: orderCart },
   ]);
 
@@ -197,7 +199,7 @@ async function handleAuth(
     setSessionCookie(c, token);
     c.set("user", user);
 
-    await pushToUser(user.id, [cartBadgeHtml(getCartCount(user.id))]);
+    await pushToUser(user.id, [CartBadgeHtml(getCartCount(user.id))]);
 
     const referer = c.req.header("referer") as string | undefined;
     const redirectTo =
@@ -226,7 +228,7 @@ async function handleAuth(
   setSessionCookie(c, token);
 
   await pushToUser(result.user.id, [
-    cartBadgeHtml(getCartCount(result.user.id)),
+    CartBadgeHtml(getCartCount(result.user.id)),
   ]);
 
   const referer = c.req.header("referer") as string | undefined;
@@ -250,7 +252,7 @@ api.post("/api/orders/place", async (c) => {
 
   try {
     placeOrder(user.id);
-    await pushToUser(user.id, [cartBadgeHtml(0)]);
+    await pushToUser(user.id, [CartBadgeHtml(0)]);
     return c.redirect("/order-history", 303);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";

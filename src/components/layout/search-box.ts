@@ -1,0 +1,36 @@
+import { html } from "hono/html";
+
+export function SearchBox() {
+  return html`
+    <search class="search-form">
+      <form data-on:submit__prevent="0">
+        <label for="site-search">
+          <span class="visually-hidden">Search products</span>
+          <input
+            id="site-search"
+            type="search"
+            name="q"
+            placeholder="Search..."
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            enterkeyhint="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="search-dropdown-results"
+            aria-expanded="false"
+            aria-haspopup="listbox"
+            data-on:input__debounce.150ms="@get('/api/search', { contentType: 'form' })"
+            data-on:keydown="const list=document.getElementById('search-dropdown-results'); const items=[...list.querySelectorAll('[role=option]:not([aria-disabled])')]; if(!items.length) return; let i=items.findIndex(el=>el.id && el.id===evt.target.getAttribute('aria-activedescendant')); if(evt.key==='ArrowDown'){evt.preventDefault(); i=Math.min(items.length-1,i+1); items.forEach(el=>el.classList.remove('active')); items[i]?.classList.add('active'); if(items[i]) evt.target.setAttribute('aria-activedescendant', items[i].id);} else if(evt.key==='ArrowUp'){evt.preventDefault(); i=Math.max(0,i<0?0:i-1); items.forEach(el=>el.classList.remove('active')); items[i]?.classList.add('active'); if(items[i]) evt.target.setAttribute('aria-activedescendant', items[i].id);} else if(evt.key==='Enter' && i>=0){evt.preventDefault(); items[i]?.click();} else if(evt.key==='Escape'){list.innerHTML=''; evt.target.removeAttribute('aria-activedescendant'); evt.target.setAttribute('aria-expanded','false');}"
+          />
+        </label>
+        <div
+          id="search-dropdown-results"
+          role="listbox"
+          aria-label="Search results"
+        ></div>
+      </form>
+    </search>
+  `;
+}

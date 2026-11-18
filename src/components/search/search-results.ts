@@ -1,0 +1,46 @@
+import { imgSrc } from "../../lib/images";
+import type { Product } from "../../db/queries";
+
+export function SearchResultsHtml(
+  results: Array<Product & { href: string }>,
+): string {
+  if (results.length === 0) {
+    return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"><div class="search-empty" role="option" aria-disabled="true">No results found</div></div>`;
+  }
+
+  const items = results
+    .map(
+      (item, index) => `
+      <a
+        class="search-item"
+        id="search-option-${index}"
+        role="option"
+        href="${item.href}"
+      >
+        <img
+          src="${imgSrc(item.image_url, { width: 40, quality: 65 })}"
+          alt=""
+          width="40"
+          height="40"
+          loading="eager"
+          decoding="async"
+        />
+        <span>${escapeHtml(item.name)}</span>
+      </a>`,
+    )
+    .join("");
+
+  return `<div id="search-dropdown-results" role="listbox" aria-label="Search results">${items}</div>`;
+}
+
+export function EmptySearchResultsHtml(): string {
+  return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"></div>`;
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
