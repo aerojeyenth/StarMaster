@@ -1,5 +1,8 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/bun";
+import { bodyLimit } from "hono/body-limit";
+import { csrf } from "hono/csrf";
+import { NONCE, secureHeaders } from "hono/secure-headers";
 import {
   authMiddleware,
   startGuestCleanup,
@@ -16,13 +19,101 @@ startGuestCleanup();
 
 const app = new Hono<{ Variables: AppVariables }>();
 
-app.use("*", requestTimingMiddleware); // TEMP: DB timing logs
+const isProd = process.env.NODE_ENV === "production";
+
+app.use(
+  "*",
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      baseUri: ["'self'"],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'self'"],
+      imgSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      scriptSrc: ["'self'", NONCE],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      trustedTypes: ["datastar"],
+      requireTrustedTypesFor: ["'script'"],
+    },
+  }),
+);
+
+app.use(
+  "*",
+  bodyLimit({
+    maxSize: 64 * 1024,
+    onError: (c) => c.text("Request body too large", 413),
+  }),
+);
+
+const appOrigins = (process.env.APP_ORIGIN ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use(
+  "*",
+  appOrigins.length > 0 ? csrf({ origin: appOrigins }) : csrf(),
+);
+
+if (!isProd) {
+  app.use("*", requestTimingMiddleware);
+}
+
 app.use("*", authMiddleware);
 
-app.use("/styles.css", serveStatic({ path: "./public/styles.css" }));
-app.use("/datastar.js", serveStatic({ path: "./public/datastar.js" }));
-app.use("/theme.js", serveStatic({ path: "./public/theme.js" }));
-app.use("/placeholder.svg", serveStatic({ path: "./public/placeholder.svg" }));
+const CACHE_DAY =
+  "public, max-age=86400, stale-while-revalidate=604800";
+const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
+
+app.use(
+  "/styles.css",
+  serveStatic({
+    path: "./public/styles.css",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", CACHE_DAY);
+    },
+  }),
+);
+app.use(
+  "/datastar.js",
+  serveStatic({
+    path: "./public/datastar.js",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", CACHE_IMMUTABLE);
+    },
+  }),
+);
+app.use(
+  "/theme.js",
+  serveStatic({
+    path: "./public/theme.js",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", CACHE_DAY);
+    },
+  }),
+);
+app.use(
+  "/popover.min.js",
+  serveStatic({
+    path: "./public/popover.min.js",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", CACHE_IMMUTABLE);
+    },
+  }),
+);
+app.use(
+  "/placeholder.svg",
+  serveStatic({
+    path: "./public/placeholder.svg",
+    onFound: (_path, c) => {
+      c.header("Cache-Control", CACHE_IMMUTABLE);
+    },
+  }),
+);
 
 app.route("/", api);
 app.route("/", pages);

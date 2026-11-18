@@ -11,6 +11,8 @@ import {
   registerUser,
   resolveCartIdentity,
   setSessionCookie,
+  validatePassword,
+  validateUsername,
   type AppVariables,
 } from "../lib/auth";
 import {
@@ -19,7 +21,10 @@ import {
   pushToUser,
   writePatch,
 } from "../lib/datastar";
-import { PLACEHOLDER_SVG, serveOptimizedImage } from "../lib/images";
+import { escapeHtml } from "../lib/html";
+import { serveOptimizedImage } from "../lib/images";
+import { createRateLimiter } from "../lib/rate-limit";
+import { isValidProductSlug, safeRedirectPath } from "../lib/validate";
 import {
   addToCart,
   deleteUser,
@@ -51,13 +56,18 @@ function htmlString(node: unknown): string {
   return String(node);
 }
 
-api.get("/healthz", (c) => c.text("ok"));
+function authErrorPage(message: string) {
+  return `<!doctype html><html><body><p>${escapeHtml(message)}</p><a href="/order">Back</a></body></html>`;
+}
 
-api.get("/placeholder.svg", (c) =>
-  c.body(PLACEHOLDER_SVG, 200, {
-    "Content-Type": "image/svg+xml; charset=utf-8",
-    "Cache-Control": "public, max-age=86400",
-  }),
+const authRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  message: "Too many login attempts. Please try again later.",
+});
+
+api.get("/healthz", (c) =>
+  c.text("ok", 200, { "Cache-Control": "no-store" }),
 );
 
 api.get("/img/:key", async (c) => {
@@ -70,10 +80,14 @@ api.get("/img/:key", async (c) => {
 
 api.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
+  const cacheHeaders = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+  } as const;
 
   if (!q) {
     return c.body(EmptySearchResultsHtml(), 200, {
-      "Content-Type": "text/html; charset=utf-8",
+      ...cacheHeaders,
       "datastar-selector": "#search-dropdown-results",
     });
   }
@@ -83,9 +97,7 @@ api.get("/api/search", async (c) => {
     href: `/products/${p.category_slug ?? "unknown"}/${p.subcategory_slug}/${p.slug}`,
   }));
 
-  return c.body(SearchResultsHtml(results), 200, {
-    "Content-Type": "text/html; charset=utf-8",
-  });
+  return c.body(SearchResultsHtml(results), 200, cacheHeaders);
 });
 
 api.get("/api/sse/cart", async (c) => {
@@ -116,10 +128,14 @@ api.post("/api/cart/add", async (c) => {
   if (!identity) return c.text("Unauthorized", 401);
 
   const productSlug = String(c.req.query("productSlug") ?? "");
-  if (!productSlug) return c.text("Bad Request", 400);
+  if (!isValidProductSlug(productSlug)) return c.text("Bad Request", 400);
 
   const user = findOrCreateCartUser(identity);
-  addToCart(user.id, productSlug, 1);
+  try {
+    addToCart(user.id, productSlug, 1);
+  } catch {
+    return c.text("Bad Request", 400);
+  }
   const count = getCartCount(user.id);
   const cart = getDetailedCart(user.id);
 
@@ -143,8 +159,8 @@ api.post("/api/cart/remove", async (c) => {
     // Fallback for form-encoded callers.
     const body = await c.req.parseBody();
     productSlug = String(body.productSlug ?? "");
-    if (!productSlug) return c.text("Bad Request", 400);
   }
+  if (!isValidProductSlug(productSlug)) return c.text("Bad Request", 400);
 
   const user = findCartUser(identity);
   if (user) removeFromCart(user.id, productSlug);
@@ -173,38 +189,23 @@ async function handleAuth(
   const guest = await findGuestForRequest(c);
 
   if (mode === "signup" && guest) {
-    const trimmed = username.trim();
-    if (trimmed.length < 2 || trimmed.length > 50) {
-      return c.html(
-        `<!doctype html><html><body><p>Username must be 2–50 characters.</p><a href="/order">Back</a></body></html>`,
-        400,
-      );
-    }
-    if (password.length < 4 || password.length > 100) {
-      return c.html(
-        `<!doctype html><html><body><p>Password must be 4–100 characters.</p><a href="/order">Back</a></body></html>`,
-        400,
-      );
-    }
-    if (findUserByUsername(trimmed)) {
-      return c.html(
-        `<!doctype html><html><body><p>Username already taken.</p><a href="/order">Back</a></body></html>`,
-        400,
-      );
+    const name = validateUsername(username);
+    if (!name.ok) return c.html(authErrorPage(name.error), 400);
+    const pw = validatePassword(password);
+    if (!pw.ok) return c.html(authErrorPage(pw.error), 400);
+    if (findUserByUsername(name.username)) {
+      return c.html(authErrorPage("Username already taken."), 400);
     }
 
     const passwordHash = await hashPassword(password);
-    const user = promoteGuestUser(guest.id, trimmed, passwordHash);
+    const user = promoteGuestUser(guest.id, name.username, passwordHash);
     const token = createUserSession(user.id);
     setSessionCookie(c, token);
     c.set("user", user);
 
     await pushToUser(user.id, [CartBadgeHtml(getCartCount(user.id))]);
 
-    const referer = c.req.header("referer") as string | undefined;
-    const redirectTo =
-      referer && referer.includes("/order") ? "/order" : referer || "/";
-    return c.redirect(redirectTo, 303);
+    return c.redirect(safeRedirectPath(c.req.header("referer")), 303);
   }
 
   const result =
@@ -213,10 +214,7 @@ async function handleAuth(
       : await authenticateUser(username, password);
 
   if (!result.ok) {
-    return c.html(
-      `<!doctype html><html><body><p>${result.error}</p><a href="/order">Back</a></body></html>`,
-      400,
-    );
+    return c.html(authErrorPage(result.error), 400);
   }
 
   if (guest && guest.id !== result.user.id) {
@@ -231,15 +229,11 @@ async function handleAuth(
     CartBadgeHtml(getCartCount(result.user.id)),
   ]);
 
-  const referer = c.req.header("referer") as string | undefined;
-  const redirectTo =
-    referer && referer.includes("/order") ? "/order" : referer || "/";
-
-  return c.redirect(redirectTo, 303);
+  return c.redirect(safeRedirectPath(c.req.header("referer")), 303);
 }
 
-api.post("/auth/login", (c) => handleAuth(c, "login"));
-api.post("/auth/signup", (c) => handleAuth(c, "signup"));
+api.post("/auth/login", authRateLimit, (c) => handleAuth(c, "login"));
+api.post("/auth/signup", authRateLimit, (c) => handleAuth(c, "signup"));
 
 api.post("/auth/logout", (c) => {
   destroySession(c);
@@ -257,7 +251,7 @@ api.post("/api/orders/place", async (c) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";
     return c.html(
-      `<!doctype html><html><body><p>${message}</p><a href="/order">Back to order</a></body></html>`,
+      `<!doctype html><html><body><p>${escapeHtml(message)}</p><a href="/order">Back to order</a></body></html>`,
       400,
     );
   }

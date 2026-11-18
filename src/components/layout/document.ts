@@ -9,6 +9,8 @@ export type LayoutOpts = {
   title?: string;
   user: AuthUser | null;
   tabId: string;
+  /** CSP / Datastar CSP-mode nonce (new per full-page response). */
+  nonce: string;
   cartCount: number;
   collections: Collection[];
   body: ReturnType<typeof html> | string;
@@ -18,6 +20,7 @@ export type LayoutOpts = {
 export function layout(opts: LayoutOpts) {
   const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
   const withSidebar = opts.withSidebar !== false;
+  const nonce = opts.nonce;
   // Server supplies a fallback only when the client has no $tabId yet.
   // Subsequent navigations keep the signal (and tab_id cookie); no DB involved.
   const tabIdAttr = raw(
@@ -25,13 +28,13 @@ export function layout(opts: LayoutOpts) {
   );
 
   return html`<!doctype html>
-<html lang="en">
+<html lang="en" data-nonce="${nonce}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
   <title>${title}</title>
-  <script>
+  <script nonce="${nonce}">
     (() => {
       try {
         const stored = localStorage.getItem("starmaster_theme");
@@ -61,17 +64,17 @@ export function layout(opts: LayoutOpts) {
     })();
   </script>
   <link rel="stylesheet" href="/styles.css" />
-  <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"></script>
-  <script type="module">
+  <script type="module" src="/datastar.js"></script>
+  <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import("https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js");
+      import("/popover.min.js");
     }
   </script>
   <script src="/theme.js" defer></script>
 </head>
 <body
   ${tabIdAttr}
-  ${raw(`data-init="@get('/api/sse/cart', { openWhenHidden: true, requestCancellation: window.sseController() })"`)}
+  ${raw(`data-init="@get('/api/sse/cart', { openWhenHidden: false, requestCancellation: window.sseController() })"`)}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount)}

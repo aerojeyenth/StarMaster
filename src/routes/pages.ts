@@ -31,8 +31,10 @@ import { OrderHistoryPage } from "../pages/order-history";
 export const pages = new Hono<{ Variables: AppVariables }>();
 
 // HTML only mints/reuses tabId (cookie). No guest DB row or session write.
+// Personalized (auth/cart/tabId) — never shared-cache HTML.
 pages.use("*", async (c, next) => {
   ensureTabId(c);
+  c.header("Cache-Control", "private, no-cache");
   await next();
 });
 
@@ -40,6 +42,7 @@ function pageContext(c: {
   get: {
     (k: "user"): AppVariables["user"];
     (k: "tabId"): AppVariables["tabId"];
+    (k: "secureHeadersNonce"): AppVariables["secureHeadersNonce"];
   };
 }) {
   const user = c.get("user");
@@ -47,6 +50,7 @@ function pageContext(c: {
   return {
     user: isRegisteredUser(user) ? user : null,
     tabId: c.get("tabId"),
+    nonce: c.get("secureHeadersNonce") ?? "",
     cartCount: isRegisteredUser(user) ? getCartCount(user.id) : 0,
     collections: getCollections(),
   };
@@ -190,6 +194,7 @@ pages.get("/:collection", (c) => {
     slug === "styles.css" ||
     slug === "datastar.js" ||
     slug === "theme.js" ||
+    slug === "popover.min.js" ||
     slug === "placeholder.svg" ||
     slug === "healthz"
   ) {

@@ -1,5 +1,6 @@
 import type { Context, Next } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import type { SecureHeadersVariables } from "hono/secure-headers";
 import { createHash, randomBytes } from "node:crypto";
 import {
   createSession,
@@ -23,8 +24,11 @@ const TAB_COOKIE = "tab_id";
 const SESSION_DAYS = 7;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 const TAB_ID_RE = /^[a-f0-9]{32}$/;
+const USERNAME_RE = /^[a-zA-Z0-9._-]{2,50}$/;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 100;
 
-export type AppVariables = {
+export type AppVariables = SecureHeadersVariables & {
   user: AuthUser | null;
   tabId: string;
 };
@@ -148,7 +152,9 @@ export function ensureTabId(c: Context): string {
 
 async function readRequestTabId(c: Context): Promise<string | null> {
   const cookie = getCookie(c, TAB_COOKIE);
-  return (await readDatastarTabId(c)) ?? (isValidTabId(cookie) ? cookie : null);
+  // Cookie is authoritative when valid; ignore a mismatched client $tabId.
+  if (isValidTabId(cookie)) return cookie;
+  return readDatastarTabId(c);
 }
 
 export type CartIdentity =
@@ -215,23 +221,46 @@ export async function authMiddleware(c: Context, next: Next) {
   await next();
 }
 
+export function validateUsername(
+  username: string,
+): { ok: true; username: string } | { ok: false; error: string } {
+  const trimmed = username.trim();
+  if (!USERNAME_RE.test(trimmed)) {
+    return {
+      ok: false,
+      error:
+        "Username must be 2–50 characters (letters, numbers, ., _, -).",
+    };
+  }
+  return { ok: true, username: trimmed };
+}
+
+export function validatePassword(
+  password: string,
+): { ok: true } | { ok: false; error: string } {
+  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+    return {
+      ok: false,
+      error: `Password must be ${PASSWORD_MIN}–${PASSWORD_MAX} characters.`,
+    };
+  }
+  return { ok: true };
+}
+
 export async function registerUser(
   username: string,
   password: string,
 ): Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }> {
-  const trimmed = username.trim();
-  if (trimmed.length < 2 || trimmed.length > 50) {
-    return { ok: false, error: "Username must be 2–50 characters." };
-  }
-  if (password.length < 4 || password.length > 100) {
-    return { ok: false, error: "Password must be 4–100 characters." };
-  }
-  if (findUserByUsername(trimmed)) {
+  const name = validateUsername(username);
+  if (!name.ok) return name;
+  const pw = validatePassword(password);
+  if (!pw.ok) return pw;
+  if (findUserByUsername(name.username)) {
     return { ok: false, error: "Username already taken." };
   }
 
   const passwordHash = await hashPassword(password);
-  const user = insertUser(trimmed, passwordHash);
+  const user = insertUser(name.username, passwordHash);
   return { ok: true, user };
 }
 
