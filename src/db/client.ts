@@ -185,10 +185,16 @@ export function setMeta(key: string, value: string) {
 }
 
 export function isCatalogReady(): boolean {
+  const metaCount = getMeta("product_count");
+  if (metaCount != null) {
+    const n = Number(metaCount);
+    return Number.isFinite(n) && n > 0;
+  }
+  // Pre-meta DBs / mid-seed: fall back to a cheap existence probe.
   const row = db
-    .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM products")
+    .query<{ ok: number }, []>("SELECT 1 AS ok FROM products LIMIT 1")
     .get();
-  return (row?.count ?? 0) > 0;
+  return row != null;
 }
 
 // Ensure schema exists before any prepared statements in queries.ts are compiled.

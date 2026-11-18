@@ -1,51 +1,31 @@
 import { db } from "./client";
+import {
+  getCatalogSnapshot,
+  invalidateCatalogCache,
+  onCatalogInvalidate,
+} from "./catalog-cache";
+import { LruCache } from "./lru";
+import type {
+  CartLine,
+  OrderHistoryRow,
+  Product,
+  User,
+} from "./types";
 
-export type Collection = {
-  id: number;
-  name: string;
-  slug: string;
-};
+export type {
+  CartLine,
+  Category,
+  Collection,
+  OrderHistoryRow,
+  OrderItemRow,
+  OrderRow,
+  Product,
+  Subcategory,
+  Subcollection,
+  User,
+} from "./types";
 
-export type Category = {
-  slug: string;
-  name: string;
-  collection_id: number;
-  image_url: string | null;
-  product_count: number;
-};
-
-export type Subcollection = {
-  id: number;
-  name: string;
-  category_slug: string;
-};
-
-export type Subcategory = {
-  slug: string;
-  name: string;
-  subcollection_id: number;
-  image_url: string | null;
-  product_count: number;
-};
-
-export type Product = {
-  slug: string;
-  name: string;
-  description: string;
-  price: number;
-  subcategory_slug: string;
-  category_slug: string | null;
-  image_url: string | null;
-};
-
-export type User = {
-  id: number;
-  username: string;
-  password_hash: string;
-  created_at: string;
-  is_guest: boolean;
-  tab_id: string | null;
-};
+export { invalidateCatalogCache };
 
 type UserRow = {
   id: number;
@@ -67,91 +47,44 @@ function mapUser(row: UserRow): User {
   };
 }
 
-export type CartLine = Product & {
-  quantity: number;
-};
+const RELATED_PRODUCT_LIMIT = 24;
+const SEARCH_CACHE_MAX = 500;
+const PRODUCT_CACHE_MAX = 2000;
+const SESSION_CACHE_MAX = 2000;
+const TAB_USER_CACHE_MAX = 2000;
 
-export type OrderRow = {
-  id: number;
-  po_number: string;
-  user_id: number;
-  total_cents: number;
-  created_at: string;
-};
-
-export type OrderItemRow = {
-  id: number;
-  order_id: number;
-  product_slug: string;
-  product_name: string;
-  category_slug: string;
-  subcategory_slug: string;
-  image_url: string | null;
-  unit_price_cents: number;
-  quantity: number;
-};
-
-export type OrderHistoryRow = OrderItemRow & {
-  po_number: string;
-  created_at: string;
-};
-
-const qCollections = db.query<Collection, []>(
-  `SELECT id, name, slug FROM collections ORDER BY name ASC`,
+const productBySlugCache = new LruCache<string, Product | null>(
+  PRODUCT_CACHE_MAX,
 );
+const searchCache = new LruCache<string, Product[]>(SEARCH_CACHE_MAX);
 
-const qCategoriesByCollection = db.query<Category, [number]>(
-  `SELECT slug, name, collection_id, image_url, product_count
-   FROM categories WHERE collection_id = ? ORDER BY name ASC`,
+type SessionCacheEntry = { user: User; expiresAt: number };
+const sessionUserCache = new LruCache<string, SessionCacheEntry>(
+  SESSION_CACHE_MAX,
 );
+const tabUserCache = new LruCache<string, User>(TAB_USER_CACHE_MAX);
 
-const qAllCollectionsWithCategories = db.query<
-  Category & { collection_name: string; collection_slug: string },
-  []
->(
-  `SELECT c.slug, c.name, c.collection_id, c.image_url, c.product_count,
-          col.name AS collection_name, col.slug AS collection_slug
-   FROM categories c
-   JOIN collections col ON col.id = c.collection_id
-   ORDER BY col.name ASC, c.name ASC`,
-);
-
-const qCollectionBySlug = db.query<Collection, [string]>(
-  `SELECT id, name, slug FROM collections WHERE slug = ?`,
-);
-
-const qCategoryBySlug = db.query<Category, [string]>(
-  `SELECT slug, name, collection_id, image_url, product_count
-   FROM categories WHERE slug = ?`,
-);
-
-const qSubcollectionsByCategory = db.query<Subcollection, [string]>(
-  `SELECT id, name, category_slug FROM subcollections
-   WHERE category_slug = ? ORDER BY name ASC`,
-);
-
-const qSubcategoriesBySubcollection = db.query<Subcategory, [number]>(
-  `SELECT slug, name, subcollection_id, image_url, product_count
-   FROM subcategories WHERE subcollection_id = ? ORDER BY name ASC`,
-);
-
-const qSubcategoryBySlug = db.query<Subcategory, [string]>(
-  `SELECT slug, name, subcollection_id, image_url, product_count
-   FROM subcategories WHERE slug = ?`,
-);
+onCatalogInvalidate(() => {
+  productBySlugCache.clear();
+  searchCache.clear();
+});
 
 const qProductsBySubcategory = db.query<Product, [string]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products WHERE subcategory_slug = ? ORDER BY slug ASC`,
 );
 
+const qRelatedProducts = db.query<Product, [string, string, string, number]>(
+  `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
+   FROM products
+   WHERE subcategory_slug = ?1 AND slug != ?2
+   ORDER BY (slug > ?3) DESC, slug ASC
+   LIMIT ?4`,
+);
+
 const qProductBySlug = db.query<Product, [string]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products WHERE slug = ?`,
-);
-
-const qProductCount = db.query<{ count: number }, []>(
-  `SELECT COUNT(*) AS count FROM products`,
 );
 
 const qSearchPrefix = db.query<Product, [string]>(
@@ -230,6 +163,17 @@ const qSessionUser = db.query<{ user_id: number }, [string, number]>(
   `SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?`,
 );
 
+const qSessionWithUser = db.query<
+  UserRow & { expires_at: number },
+  [string, number]
+>(
+  `SELECT u.id, u.username, u.password_hash, u.created_at, u.is_guest, u.tab_id,
+          s.expires_at
+   FROM sessions s
+   JOIN users u ON u.id = s.user_id
+   WHERE s.token_hash = ? AND s.expires_at > ?`,
+);
+
 const qCartCount = db.query<{ total: number }, [number]>(
   `SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE user_id = ?`,
 );
@@ -279,76 +223,41 @@ const qOrderHistory = db.query<OrderHistoryRow, [number]>(
    ORDER BY o.created_at DESC, oi.id ASC`,
 );
 
-export function getCollections(): Collection[] {
-  return qCollections.all();
+export function getCollections() {
+  return getCatalogSnapshot().collections;
 }
 
-export function getHomeCatalog(): {
-  collections: Array<{
-    name: string;
-    slug: string;
-    categories: Category[];
-  }>;
-  productCount: number;
-} {
-  const rows = qAllCollectionsWithCategories.all();
-  const map = new Map<
-    string,
-    { name: string; slug: string; categories: Category[] }
-  >();
-
-  for (const row of rows) {
-    let entry = map.get(row.collection_slug);
-    if (!entry) {
-      entry = {
-        name: row.collection_name,
-        slug: row.collection_slug,
-        categories: [],
-      };
-      map.set(row.collection_slug, entry);
-    }
-    entry.categories.push({
-      slug: row.slug,
-      name: row.name,
-      collection_id: row.collection_id,
-      image_url: row.image_url,
-      product_count: row.product_count,
-    });
-  }
-
+export function getHomeCatalog() {
+  const snap = getCatalogSnapshot();
   return {
-    collections: [...map.values()],
-    productCount: qProductCount.get()?.count ?? 0,
+    collections: snap.homeCollections,
+    productCount: snap.productCount,
   };
 }
 
 export function getCollectionDetails(slug: string) {
-  const collection = qCollectionBySlug.get(slug);
+  const snap = getCatalogSnapshot();
+  const collection = snap.collectionsBySlug.get(slug);
   if (!collection) return null;
   return {
     collection,
-    categories: qCategoriesByCollection.all(collection.id),
+    categories: snap.categoriesByCollectionId.get(collection.id) ?? [],
   };
 }
 
 export function getCategoryDetails(slug: string) {
-  const category = qCategoryBySlug.get(slug);
+  const snap = getCatalogSnapshot();
+  const category = snap.categoriesBySlug.get(slug);
   if (!category) return null;
-
-  const subcollections = qSubcollectionsBySubcollectionSafe(category.slug);
-  return { category, subcollections };
-}
-
-function qSubcollectionsBySubcollectionSafe(categorySlug: string) {
-  const subs = qSubcollectionsByCategory.all(categorySlug);
-  return subs.map((sub) => ({
-    ...sub,
-    subcategories: qSubcategoriesBySubcollection.all(sub.id),
-  }));
+  return {
+    category,
+    subcollections: snap.categoryTrees.get(slug) ?? [],
+  };
 }
 
 export function getSubcategoryDetails(slug: string) {
-  const subcategory = qSubcategoryBySlug.get(slug);
+  const snap = getCatalogSnapshot();
+  const subcategory = snap.subcategoriesBySlug.get(slug);
   if (!subcategory) return null;
   return {
     subcategory,
@@ -357,37 +266,55 @@ export function getSubcategoryDetails(slug: string) {
 }
 
 export function getProductDetails(slug: string) {
-  return qProductBySlug.get(slug) ?? null;
+  const cached = productBySlugCache.get(slug);
+  if (cached !== undefined) return cached;
+
+  const product = qProductBySlug.get(slug) ?? null;
+  productBySlugCache.set(slug, product);
+  return product;
 }
 
+/** Related products in the same subcategory, rotated after `excludeSlug`, capped. */
 export function getRelatedProducts(subcategorySlug: string, excludeSlug: string) {
-  const products = qProductsBySubcategory.all(subcategorySlug);
-  const idx = products.findIndex((p) => p.slug === excludeSlug);
-  if (idx < 0) return products;
-  return [...products.slice(idx + 1), ...products.slice(0, idx)];
+  return qRelatedProducts.all(
+    subcategorySlug,
+    excludeSlug,
+    excludeSlug,
+    RELATED_PRODUCT_LIMIT,
+  );
 }
 
 export function searchProducts(term: string): Product[] {
   const q = term.trim();
   if (!q) return [];
 
+  const cacheKey = q.toLowerCase();
+  const cached = searchCache.get(cacheKey);
+  if (cached) return cached;
+
+  let results: Product[];
   if (q.length <= 2) {
-    return qSearchPrefix.all(`${q}%`);
+    results = qSearchPrefix.all(`${q}%`);
+  } else {
+    const ftsQuery = q
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((token) => `"${token.replace(/"/g, "")}"*`)
+      .join(" ");
+
+    if (!ftsQuery) {
+      results = [];
+    } else {
+      try {
+        results = qSearchFts.all(ftsQuery);
+      } catch {
+        results = qSearchPrefix.all(`${q}%`);
+      }
+    }
   }
 
-  const ftsQuery = q
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((token) => `"${token.replace(/"/g, "")}"*`)
-    .join(" ");
-
-  if (!ftsQuery) return [];
-
-  try {
-    return qSearchFts.all(ftsQuery);
-  } catch {
-    return qSearchPrefix.all(`${q}%`);
-  }
+  searchCache.set(cacheKey, results);
+  return results;
 }
 
 export function findUserByUsername(username: string) {
@@ -401,8 +328,14 @@ export function findUserById(id: number) {
 }
 
 export function findUserByTabId(tabId: string) {
+  const cached = tabUserCache.get(tabId);
+  if (cached) return cached;
+
   const row = qUserByTabId.get(tabId);
-  return row ? mapUser(row) : null;
+  if (!row) return null;
+  const user = mapUser(row);
+  tabUserCache.set(tabId, user);
+  return user;
 }
 
 export function insertUser(username: string, passwordHash: string): User {
@@ -415,7 +348,9 @@ export function createGuestUser(tabId: string): User {
   // Guests never sign in with a password; promote/signup sets a real hash later.
   const row = qInsertGuestUser.get(`guest_${tabId}`, "", tabId, Date.now());
   if (!row) throw new Error("Failed to create guest user");
-  return mapUser(row);
+  const user = mapUser(row);
+  tabUserCache.set(tabId, user);
+  return user;
 }
 
 const GUEST_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
@@ -427,7 +362,12 @@ export function touchGuestUser(userId: number) {
 
 /** Delete guests idle since `cutoff`; carts go via ON DELETE CASCADE. */
 export function deleteStaleGuests(cutoff: number): number {
-  return qDeleteStaleGuests.run(cutoff).changes;
+  const changes = qDeleteStaleGuests.run(cutoff).changes;
+  if (changes > 0) {
+    tabUserCache.clear();
+    sessionUserCache.clear();
+  }
+  return changes;
 }
 
 /** Lazy guest identity keyed by client tabId — create once, reuse forever. */
@@ -439,6 +379,7 @@ export function findOrCreateGuestByTabId(tabId: string): User {
     return createGuestUser(tabId);
   } catch {
     // Concurrent first cart/SSE: unique tab_id raced; re-read winner.
+    tabUserCache.delete(tabId);
     const raced = findUserByTabId(tabId);
     if (raced) return raced;
     throw new Error("Failed to create guest user");
@@ -450,13 +391,21 @@ export function promoteGuestUser(
   username: string,
   passwordHash: string,
 ): User {
+  const prior = findUserById(userId);
+  if (prior?.tab_id) tabUserCache.delete(prior.tab_id);
+
   const row = qPromoteGuest.get(username, passwordHash, userId);
   if (!row) throw new Error("Failed to promote guest user");
-  return mapUser(row);
+  const user = mapUser(row);
+  sessionUserCache.clear();
+  return user;
 }
 
 export function deleteUser(userId: number) {
+  const prior = findUserById(userId);
+  if (prior?.tab_id) tabUserCache.delete(prior.tab_id);
   qDeleteUser.run(userId);
+  sessionUserCache.clear();
 }
 
 export function createSession(
@@ -470,10 +419,27 @@ export function createSession(
 
 export function deleteSession(tokenHash: string) {
   qDeleteSession.run(tokenHash);
+  sessionUserCache.delete(tokenHash);
 }
 
 export function getSessionUserId(tokenHash: string, now: number) {
   return qSessionUser.get(tokenHash, now)?.user_id ?? null;
+}
+
+/** Resolve session + user in one query, with an in-process LRU until expiry. */
+export function getSessionUser(tokenHash: string, now: number): User | null {
+  const cached = sessionUserCache.get(tokenHash);
+  if (cached) {
+    if (cached.expiresAt > now) return cached.user;
+    sessionUserCache.delete(tokenHash);
+  }
+
+  const row = qSessionWithUser.get(tokenHash, now);
+  if (!row) return null;
+
+  const user = mapUser(row);
+  sessionUserCache.set(tokenHash, { user, expiresAt: row.expires_at });
+  return user;
 }
 
 export function getCartCount(userId: number): number {
@@ -482,6 +448,16 @@ export function getCartCount(userId: number): number {
 
 export function getDetailedCart(userId: number): CartLine[] {
   return qCartDetailed.all(userId);
+}
+
+/** Single cart read: lines plus derived quantity total. */
+export function getCartSummary(userId: number): {
+  count: number;
+  lines: CartLine[];
+} {
+  const lines = getDetailedCart(userId);
+  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  return { count, lines };
 }
 
 export function addToCart(userId: number, productSlug: string, qty = 1) {

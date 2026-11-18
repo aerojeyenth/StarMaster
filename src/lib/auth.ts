@@ -7,10 +7,9 @@ import {
   deleteSession,
   deleteStaleGuests,
   findOrCreateGuestByTabId,
-  findUserById,
   findUserByTabId,
   findUserByUsername,
-  getSessionUserId,
+  getSessionUser,
   insertUser,
   touchGuestUser,
   type User,
@@ -94,11 +93,7 @@ export function destroySession(c: Context) {
 export function getUserFromRequest(c: Context): AuthUser | null {
   const token = getCookie(c, SESSION_COOKIE);
   if (!token) return null;
-
-  const userId = getSessionUserId(hashToken(token), Date.now());
-  if (!userId) return null;
-
-  return findUserById(userId);
+  return getSessionUser(hashToken(token), Date.now());
 }
 
 /** Read $tabId from a Datastar request (query for GET, JSON body for POST). */

@@ -30,6 +30,7 @@ import {
   deleteUser,
   findUserByUsername,
   getCartCount,
+  getCartSummary,
   getDetailedCart,
   mergeUserCart,
   placeOrder,
@@ -136,8 +137,7 @@ api.post("/api/cart/add", async (c) => {
   } catch {
     return c.text("Bad Request", 400);
   }
-  const count = getCartCount(user.id);
-  const cart = getDetailedCart(user.id);
+  const { count, lines: cart } = getCartSummary(user.id);
 
   const orderCart = htmlString(OrderCartRegionString(cart, user));
   await pushToStreams(identity.streamKey, [
@@ -165,8 +165,9 @@ api.post("/api/cart/remove", async (c) => {
   const user = findCartUser(identity);
   if (user) removeFromCart(user.id, productSlug);
 
-  const count = user ? getCartCount(user.id) : 0;
-  const cart = user ? getDetailedCart(user.id) : [];
+  const { count, lines: cart } = user
+    ? getCartSummary(user.id)
+    : { count: 0, lines: [] };
   const orderCart = htmlString(OrderCartRegionString(cart, user));
 
   await pushToStreams(identity.streamKey, [

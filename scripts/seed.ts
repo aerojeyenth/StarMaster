@@ -480,13 +480,18 @@ function backfillAndIndex() {
   db.exec(`PRAGMA foreign_keys = ON;`);
   db.exec(`PRAGMA synchronous = NORMAL;`);
 
+  const productCount =
+    db.query<{ c: number }, []>(`SELECT COUNT(*) AS c FROM products`).get()?.c ?? 0;
+
   db.query(
     `INSERT INTO meta(key, value) VALUES('seeded_at', ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
   ).run(new Date().toISOString());
+  db.query(
+    `INSERT INTO meta(key, value) VALUES('product_count', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(String(productCount));
 
-  const productCount =
-    db.query<{ c: number }, []>(`SELECT COUNT(*) AS c FROM products`).get()?.c ?? 0;
   log(`ready — ${productCount.toLocaleString()} products indexed`);
 }
 
