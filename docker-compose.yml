@@ -1,8 +1,11 @@
 services:
   starmaster:
     build: .
-    ports:
-      - "3000:3000"
+    # Coolify proxies over the Docker network — do not bind a fixed host port
+    # (0.0.0.0:3000 is often already taken). For local host access, use:
+    #   docker compose run --service-ports ...  OR  -p 3000:3000
+    expose:
+      - "3000"
     environment:
       PORT: "3000"
       DATABASE_PATH: /data/starmaster.db
@@ -11,6 +14,8 @@ services:
       AUTO_SEED: "true"
       IMAGE_CDN_BASE_URL: ""
       NODE_ENV: production
+      # Set in Coolify to your public HTTPS origin (CSRF)
+      APP_ORIGIN: "${APP_ORIGIN:-}"
     volumes:
       - starmaster_data:/data
     healthcheck:

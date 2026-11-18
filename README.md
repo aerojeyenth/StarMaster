@@ -46,8 +46,13 @@ Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster'
 
 ## Docker / Coolify
 
+Compose uses `expose: 3000` (no host port bind) so Coolify’s proxy can route traffic without fighting over `0.0.0.0:3000`.
+
 ```bash
-docker compose up --build
+# Local: publish the port yourself
+docker compose run --rm --service-ports -p 3000:3000 starmaster
+# or
+docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:/data starmaster
 ```
 
-Mount a persistent volume at `/data` for SQLite, mirrored originals, and WebP cache.
+In Coolify: set the service port to **3000**, mount `/data`, and set `APP_ORIGIN=https://your-domain`.
