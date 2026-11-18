@@ -15,9 +15,11 @@ RUN chmod +x docker-entrypoint.sh \
   && mkdir -p /data/originals /data/img-cache
 
 ENV PORT=3000 \
+    DATA_DIR=/data \
     DATABASE_PATH=/data/starmaster.db \
     ORIGINALS_DIR=/data/originals \
     IMAGE_CACHE_DIR=/data/img-cache \
+    SEED_ZIP_PATH=/data/data.zip \
     AUTO_SEED=true \
     NODE_ENV=production
 

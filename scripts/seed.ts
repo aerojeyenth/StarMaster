@@ -13,7 +13,15 @@ import { createInterface } from "node:readline";
 
 const ROOT = resolve(import.meta.dir, "..");
 const DATABASE_PATH = process.env.DATABASE_PATH ?? join(ROOT, "data/starmaster.db");
-const ORIGINALS_DIR = process.env.ORIGINALS_DIR ?? join(ROOT, "data/originals");
+
+function dirnameSafe(p: string) {
+  return p.includes("/") ? p.slice(0, p.lastIndexOf("/")) || "." : ".";
+}
+
+// Prefer the DB volume (e.g. /data in Docker) so zip/SQL survive restarts and
+// don't fill the ephemeral container filesystem.
+const DATA_DIR = process.env.DATA_DIR ?? dirnameSafe(DATABASE_PATH) ?? join(ROOT, "data");
+const ORIGINALS_DIR = process.env.ORIGINALS_DIR ?? join(DATA_DIR, "originals");
 const PRODUCT_LIMIT = process.env.SEED_PRODUCT_LIMIT
   ? Number(process.env.SEED_PRODUCT_LIMIT)
   : Infinity;
@@ -21,14 +29,12 @@ const LOCAL_SQL = process.env.SEED_SQL_PATH ?? resolve(ROOT, "../NextFaster/data
 const DATA_ZIP_URL =
   process.env.SEED_ZIP_URL ??
   "https://media.githubusercontent.com/media/ethanniser/NextFaster/main/data/data.zip";
-const DATA_ZIP_PATH = process.env.SEED_ZIP_PATH ?? join(ROOT, "data/data.zip");
+const DATA_ZIP_PATH = process.env.SEED_ZIP_PATH ?? join(DATA_DIR, "data.zip");
+const EXTRACTED_SQL_PATH = join(DATA_DIR, "_extracted_data.sql");
 
+mkdirSync(DATA_DIR, { recursive: true });
 mkdirSync(dirnameSafe(DATABASE_PATH), { recursive: true });
 mkdirSync(ORIGINALS_DIR, { recursive: true });
-
-function dirnameSafe(p: string) {
-  return p.includes("/") ? p.slice(0, p.lastIndexOf("/")) || "." : ".";
-}
 
 function log(msg: string) {
   console.log(`[seed] ${msg}`);
@@ -52,19 +58,18 @@ async function openSqlLines(): Promise<AsyncIterable<string>> {
 
   log(`streaming SQL from zip: ${DATA_ZIP_PATH}`);
   // Materialize to a temp SQL file so we can use Node readline over a file stream.
-  const extracted = join(ROOT, "data/_extracted_data.sql");
   const proc = Bun.spawn(["unzip", "-p", DATA_ZIP_PATH, "data.sql"], {
     stdout: "pipe",
     stderr: "pipe",
   });
-  await Bun.write(extracted, proc.stdout);
+  await Bun.write(EXTRACTED_SQL_PATH, proc.stdout);
   const code = await proc.exited;
   if (code !== 0) {
     const err = await new Response(proc.stderr).text();
     throw new Error(`unzip failed (${code}): ${err}`);
   }
   return createInterface({
-    input: createReadStream(extracted, { encoding: "utf8" }),
+    input: createReadStream(EXTRACTED_SQL_PATH, { encoding: "utf8" }),
     crlfDelay: Infinity,
   });
 }

@@ -55,4 +55,9 @@ docker compose run --rm --service-ports -p 3000:3000 starmaster
 docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:/data starmaster
 ```
 
-In Coolify: set the service port to **3000**, mount `/data`, and set `APP_ORIGIN=https://your-domain`.
+In Coolify (Docker Compose resource):
+- Port / expose **3000**, persistent volume on `/data`
+- Set `APP_ORIGIN=https://your-domain`
+- Default `SEED_PRODUCT_LIMIT=5000` (override in Coolify env if you want more)
+- First boot seeds in the background; watch `/data/seed.log` in the container if images stay placeholders
+- After a failed/partial seed, redeploy once — entrypoint force-reseeds when categories exist but products are 0

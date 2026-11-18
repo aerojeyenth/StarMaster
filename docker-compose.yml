@@ -8,9 +8,14 @@ services:
       - "3000"
     environment:
       PORT: "3000"
+      DATA_DIR: /data
       DATABASE_PATH: /data/starmaster.db
       ORIGINALS_DIR: /data/originals
       IMAGE_CACHE_DIR: /data/img-cache
+      SEED_ZIP_PATH: /data/data.zip
+      # Full NextFaster dump is ~1M products; keep Coolify deploys bounded.
+      # Raise or unset for a fuller catalog (needs disk + time for image mirror).
+      SEED_PRODUCT_LIMIT: "${SEED_PRODUCT_LIMIT:-5000}"
       AUTO_SEED: "true"
       IMAGE_CDN_BASE_URL: ""
       NODE_ENV: production
@@ -23,7 +28,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 40s
     restart: unless-stopped
 
 volumes:
