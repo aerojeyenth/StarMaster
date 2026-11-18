@@ -14,7 +14,6 @@ app.use("*", authMiddleware);
 
 app.use("/styles.css", serveStatic({ path: "./public/styles.css" }));
 app.use("/datastar.js", serveStatic({ path: "./public/datastar.js" }));
-app.use("/anon-cart.js", serveStatic({ path: "./public/anon-cart.js" }));
 app.use("/theme.js", serveStatic({ path: "./public/theme.js" }));
 app.use("/placeholder.svg", serveStatic({ path: "./public/placeholder.svg" }));
 

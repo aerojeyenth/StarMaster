@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import type { AuthUser } from "../lib/auth";
+import { isRegisteredUser, type AuthUser } from "../lib/auth";
 import type { Collection } from "../db/queries";
 import { cartBadgeHtml } from "./cart-orders";
 
@@ -9,12 +9,11 @@ export type LayoutOpts = {
   cartCount: number;
   collections: Collection[];
   body: ReturnType<typeof html> | string;
-  clearAnonCart?: boolean;
   withSidebar?: boolean;
 };
 
 function authPopover(user: AuthUser | null) {
-  if (user) {
+  if (isRegisteredUser(user)) {
     return html`
       <details class="auth-popover">
         <summary>${user.username}</summary>
@@ -33,7 +32,6 @@ function authPopover(user: AuthUser | null) {
       <div class="auth-panel">
         <p class="auth-title">Log in</p>
         <form method="post" action="/auth/login" class="auth-form">
-          <input type="hidden" name="anonCart" class="anon-cart-field" value="{}" />
           <input
             type="text"
             name="username"
@@ -67,7 +65,7 @@ function searchBox() {
     <form
       role="search"
       class="search-form"
-      data-on:submit__prevent
+      data-on:submit__prevent="0"
     >
       <input
         type="search"
@@ -105,6 +103,10 @@ function sidebar(collections: Collection[]) {
 export function layout(opts: LayoutOpts) {
   const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
   const withSidebar = opts.withSidebar !== false;
+  const tabId = opts.user?.tab_id;
+  const tabIdAttr = tabId
+    ? raw(`data-signals:tab-id__ifmissing="'${tabId}'"`)
+    : raw("");
 
   return html`<!doctype html>
 <html lang="en">
@@ -127,17 +129,10 @@ export function layout(opts: LayoutOpts) {
   <link rel="stylesheet" href="/styles.css" />
   <script type="module" src="/datastar.js"></script>
   <script src="/theme.js" defer></script>
-  ${opts.user
-    ? raw("")
-    : html`<script src="/anon-cart.js" defer></script>`}
-  ${opts.clearAnonCart
-    ? html`<script>sessionStorage.removeItem('starmaster_anon_cart'); document.cookie='clear_anon_cart=; Max-Age=0; path=/';</script>`
-    : raw("")}
 </head>
 <body
-  ${opts.user
-    ? raw(`data-init="@get('/api/sse/cart', { openWhenHidden: true })"`)
-    : raw("")}
+  ${tabIdAttr}
+  ${raw(`data-init="@get('/api/sse/cart', { openWhenHidden: true })"`)}
 >
   <header class="site-header">
     <div class="header-top">

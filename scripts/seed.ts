@@ -186,98 +186,148 @@ async function importSql() {
     `);
   }
 
-  const lines = await openSqlLines();
-  let current: TableName | null = null;
-  let batch: unknown[][] = [];
-  let counts: Record<TableName, number> = {
+  const counts: Record<TableName, number> = {
     collections: 0,
     categories: 0,
     subcollections: 0,
     subcategories: 0,
     products: 0,
   };
+  // When limited, prefer covering many subcategories instead of dumping the
+  // first N product rows (which leaves most subcategory pages empty).
+  // NextFaster's dump emits products BEFORE subcategories, so limited seeds
+  // import taxonomy first, then sample products in a second pass.
+  const productsPerSub = new Map<string, number>();
+  let maxPerSubcategory = Infinity;
+  let limitedStopLogged = false;
 
   const flush = db.transaction((table: TableName, rows: unknown[][]) => {
     const stmt = db.prepare(insertSql[table]);
     for (const row of rows) stmt.run(...(row as never[]));
   });
 
-  const pushRow = (table: TableName, row: unknown[]) => {
-    batch.push(row);
-    counts[table]++;
-    if (batch.length >= 10_000) {
-      flush(table, batch);
-      batch = [];
-      if (table === "products" && counts.products % 100_000 === 0) {
-        log(`products imported: ${counts.products.toLocaleString()}`);
-      }
-    }
-  };
+  async function streamTables(include: ReadonlySet<TableName>) {
+    const lines = await openSqlLines();
+    let current: TableName | null = null;
+    let batch: unknown[][] = [];
+    let skipping = false;
 
-  for await (const line of lines) {
-    if (!current) {
-      const m = line.match(COPY_RE);
-      if (m) {
-        current = m[1] as TableName;
+    const pushRow = (table: TableName, row: unknown[]) => {
+      batch.push(row);
+      counts[table]++;
+      if (batch.length >= 10_000) {
+        flush(table, batch);
         batch = [];
-        log(`copy start: ${current}`);
+        if (table === "products" && counts.products % 100_000 === 0) {
+          log(`products imported: ${counts.products.toLocaleString()}`);
+        }
       }
-      continue;
-    }
+    };
 
-    if (line === "\\.") {
-      if (batch.length) flush(current, batch);
-      batch = [];
-      log(`copy done: ${current} (${counts[current].toLocaleString()} rows)`);
-      current = null;
-      continue;
-    }
+    for await (const line of lines) {
+      if (!current) {
+        const m = line.match(COPY_RE);
+        if (m) {
+          current = m[1] as TableName;
+          batch = [];
+          skipping = !include.has(current);
+          if (!skipping) log(`copy start: ${current}`);
+        }
+        continue;
+      }
 
-    const cols = line.split("\t").map(unescapePg);
+      if (line === "\\.") {
+        if (!skipping) {
+          if (batch.length) flush(current, batch);
+          batch = [];
+          log(`copy done: ${current} (${counts[current].toLocaleString()} rows)`);
+        }
+        current = null;
+        skipping = false;
+        continue;
+      }
 
-    switch (current) {
-      case "collections": {
-        // id, name, slug
-        pushRow(current, [Number(cols[0]), cols[1], cols[2]]);
-        break;
-      }
-      case "categories": {
-        // slug, name, collection_id, image_url
-        pushRow(current, [cols[0], cols[1], Number(cols[2]), cols[3]]);
-        break;
-      }
-      case "subcollections": {
-        // id, name, category_slug
-        pushRow(current, [Number(cols[0]), cols[1], cols[2]]);
-        break;
-      }
-      case "subcategories": {
-        // slug, name, subcollection_id, image_url
-        pushRow(current, [cols[0], cols[1], Number(cols[2]), cols[3]]);
-        break;
-      }
-      case "products": {
-        if (counts.products >= PRODUCT_LIMIT) break;
-        // slug, name, description, price, subcategory_slug, image_url
-        pushRow(current, [
-          cols[0],
-          cols[1],
-          cols[2],
-          Number(cols[3]),
-          cols[4],
-          cols[5],
-        ]);
-        break;
+      if (skipping) continue;
+
+      const cols = line.split("\t").map(unescapePg);
+
+      switch (current) {
+        case "collections": {
+          pushRow(current, [Number(cols[0]), cols[1], cols[2]]);
+          break;
+        }
+        case "categories": {
+          pushRow(current, [cols[0], cols[1], Number(cols[2]), cols[3]]);
+          break;
+        }
+        case "subcollections": {
+          pushRow(current, [Number(cols[0]), cols[1], cols[2]]);
+          break;
+        }
+        case "subcategories": {
+          pushRow(current, [cols[0], cols[1], Number(cols[2]), cols[3]]);
+          break;
+        }
+        case "products": {
+          if (counts.products >= PRODUCT_LIMIT) {
+            if (!limitedStopLogged) {
+              if (batch.length) {
+                flush(current, batch);
+                batch = [];
+              }
+              log(
+                `hit SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; skipping remaining products`,
+              );
+              limitedStopLogged = true;
+            }
+            break;
+          }
+          const subcategorySlug = cols[4];
+          if (!subcategorySlug) break;
+          const taken = productsPerSub.get(subcategorySlug) ?? 0;
+          if (taken >= maxPerSubcategory) break;
+          pushRow(current, [
+            cols[0],
+            cols[1],
+            cols[2],
+            Number(cols[3]),
+            subcategorySlug,
+            cols[5],
+          ]);
+          productsPerSub.set(subcategorySlug, taken + 1);
+          break;
+        }
       }
     }
+  }
 
-    if (current === "products" && counts.products >= PRODUCT_LIMIT && batch.length) {
-      flush(current, batch);
-      batch = [];
-      log(`hit SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; stopping product import`);
-      // Keep reading until end of this COPY block so the parser stays sane.
-      // But skip further inserts.
-    }
+  const taxonomy: ReadonlySet<TableName> = new Set([
+    "collections",
+    "categories",
+    "subcollections",
+    "subcategories",
+  ]);
+
+  if (Number.isFinite(PRODUCT_LIMIT)) {
+    await streamTables(taxonomy);
+    maxPerSubcategory = Math.max(
+      1,
+      Math.ceil(PRODUCT_LIMIT / Math.max(1, counts.subcategories)),
+    );
+    log(
+      `SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; sampling ≤${maxPerSubcategory} product(s) per subcategory across ${counts.subcategories.toLocaleString()} subcategories`,
+    );
+    await streamTables(new Set<TableName>(["products"]));
+  } else {
+    await streamTables(
+      new Set<TableName>([
+        "collections",
+        "categories",
+        "subcollections",
+        "subcategories",
+        "products",
+      ]),
+    );
   }
 
   log(
@@ -377,6 +427,21 @@ function backfillAndIndex() {
       SELECT COUNT(*) FROM products p WHERE p.subcategory_slug = subcategories.slug
     );
   `);
+
+  // Limited seeds can't cover every subcategory; drop empty taxonomy so the
+  // UI never links to product-less subcategory pages.
+  if (Number.isFinite(PRODUCT_LIMIT)) {
+    log("pruning empty subcategories/subcollections/categories (limited seed)");
+    db.exec(`
+      DELETE FROM subcategories WHERE product_count = 0;
+      DELETE FROM subcollections
+      WHERE id NOT IN (SELECT DISTINCT subcollection_id FROM subcategories);
+      DELETE FROM categories
+      WHERE slug NOT IN (SELECT DISTINCT category_slug FROM subcollections);
+      DELETE FROM collections
+      WHERE id NOT IN (SELECT DISTINCT collection_id FROM categories);
+    `);
+  }
 
   log("computing category product counts");
   db.exec(`

@@ -185,7 +185,6 @@ export function productDetailView(
   subcategorySlug: string,
   product: Product,
   related: Product[],
-  userId: number | null,
 ) {
   return html`
     <div class="product-detail">
@@ -203,28 +202,14 @@ export function productDetailView(
         <p class="product-description">${product.description}</p>
       </div>
       <p class="product-price">$${Number(product.price).toFixed(2)}</p>
-      ${userId
-        ? html`
-            <form
-              class="add-to-cart-form"
-              data-on:submit__prevent="@post('/api/cart/add', { contentType: 'form' })"
-            >
-              <input type="hidden" name="productSlug" value="${product.slug}" />
-              <button type="submit" class="btn-primary">Add to cart</button>
-              <p id="add-to-cart-msg" class="form-msg"></p>
-            </form>
-          `
-        : html`
-            <button
-              type="button"
-              class="btn-primary"
-              data-product-slug="${product.slug}"
-              data-anon-add
-            >
-              Add to cart
-            </button>
-            <p id="add-to-cart-msg" class="form-msg"></p>
-          `}
+      <button
+        type="button"
+        class="btn-primary"
+        data-on:click="@post('/api/cart/add?productSlug=${encodeURIComponent(product.slug)}')"
+      >
+        Add to cart
+      </button>
+      <p id="add-to-cart-msg" class="form-msg"></p>
       ${related.length > 0
         ? html`
             <div class="related-products">

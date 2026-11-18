@@ -86,6 +86,8 @@ export function migrate() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
+      is_guest INTEGER NOT NULL DEFAULT 0,
+      tab_id TEXT UNIQUE,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -136,6 +138,23 @@ export function migrate() {
       value TEXT NOT NULL
     );
   `);
+
+  // Migrate existing DBs that predate guest columns.
+  const userCols = db
+    .query<{ name: string }, []>("PRAGMA table_info(users)")
+    .all()
+    .map((c) => c.name);
+  if (!userCols.includes("is_guest")) {
+    db.exec(
+      `ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0`,
+    );
+  }
+  if (!userCols.includes("tab_id")) {
+    db.exec(`ALTER TABLE users ADD COLUMN tab_id TEXT`);
+    db.exec(
+      `CREATE UNIQUE INDEX IF NOT EXISTS users_tab_id_uidx ON users(tab_id)`,
+    );
+  }
 }
 
 export function getMeta(key: string): string | null {

@@ -1,6 +1,6 @@
 import { html } from "hono/html";
 import { imgSrc } from "../lib/images";
-import type { AuthUser } from "../lib/auth";
+import { isRegisteredUser, type AuthUser } from "../lib/auth";
 import type { CartLine, OrderHistoryRow, Product } from "../db/queries";
 
 export function cartBadgeHtml(count: number): string {
@@ -55,7 +55,6 @@ export function loginFormFragment(error?: string) {
       <p class="auth-title">Log in to place an order</p>
       ${error ? html`<p class="form-error">${error}</p>` : html``}
       <form method="post" action="/auth/login" class="auth-form">
-        <input type="hidden" name="anonCart" class="anon-cart-field" value="{}" />
         <input
           type="text"
           name="username"
@@ -83,7 +82,7 @@ export function loginFormFragment(error?: string) {
   `;
 }
 
-function cartItemRow(item: CartLine, canRemove: boolean) {
+function cartItemRow(item: CartLine) {
   const cost = (Number(item.price) * item.quantity).toFixed(2);
   const href = `/products/${item.category_slug ?? "unknown"}/${item.subcategory_slug}/${item.slug}`;
 
@@ -107,42 +106,25 @@ function cartItemRow(item: CartLine, canRemove: boolean) {
         <span>${item.quantity}</span>
         <span>$${Number(item.price).toFixed(2)} each</span>
         <strong>$${cost}</strong>
-        ${canRemove
-          ? html`
-              <form
-                data-on:submit__prevent="@post('/api/cart/remove', { contentType: 'form' })"
-              >
-                <input type="hidden" name="productSlug" value="${item.slug}" />
-                <button type="submit" class="icon-btn" aria-label="Remove">
-                  ×
-                </button>
-              </form>
-            `
-          : html`
-              <button
-                type="button"
-                class="icon-btn"
-                data-anon-remove="${item.slug}"
-                aria-label="Remove"
-              >
-                ×
-              </button>
-            `}
+        <form
+          data-on:submit__prevent="@post('/api/cart/remove', { contentType: 'form' })"
+        >
+          <input type="hidden" name="productSlug" value="${item.slug}" />
+          <button type="submit" class="icon-btn" aria-label="Remove">
+            ×
+          </button>
+        </form>
       </div>
     </div>
   `;
 }
 
-export function orderCartRegion(
-  items: CartLine[],
-  user: AuthUser | null,
-  opts: { anon?: boolean } = {},
-) {
+export function orderCartRegion(items: CartLine[], user: AuthUser | null) {
   const total = items.reduce(
     (sum, item) => sum + Number(item.price) * item.quantity,
     0,
   );
-  const canRemove = !!user && !opts.anon;
+  const registered = isRegisteredUser(user);
 
   return html`
     <div id="order-cart-region">
@@ -155,7 +137,7 @@ export function orderCartRegion(
                   <p class="muted">Need this sooner?</p>
                 </div>
                 <div class="cart-list">
-                  ${items.map((item) => cartItemRow(item, canRemove))}
+                  ${items.map((item) => cartItemRow(item))}
                 </div>
               `
             : html`<p>No items in cart</p>`}
@@ -167,7 +149,7 @@ export function orderCartRegion(
             </p>
             <p class="muted">Applicable shipping and tax will be added.</p>
           </div>
-          ${user
+          ${registered
             ? items.length > 0
               ? html`
                   <form method="post" action="/api/orders/place">
@@ -184,34 +166,19 @@ export function orderCartRegion(
   `;
 }
 
-export function orderPage(
-  items: CartLine[],
-  user: AuthUser | null,
-  opts: { anonBootstrap?: boolean } = {},
-) {
+export function orderPage(items: CartLine[], user: AuthUser | null) {
+  // Stable wrapper holds the order-cart SSE subscription so morphing
+  // #order-cart-region does not tear down / reopen the stream.
   return html`
     <div class="order-page">
       <div class="page-heading">
         <h1>Order</h1>
       </div>
-      ${opts.anonBootstrap
-        ? html`
-            <form
-              id="anon-order-form"
-              data-init="@post('/api/cart/anon-render', { contentType: 'form' })"
-            >
-              <input
-                type="hidden"
-                name="anonCart"
-                class="anon-cart-field"
-                value="{}"
-              />
-            </form>
-            <div id="order-cart-region">
-              <p class="muted">Loading cart…</p>
-            </div>
-          `
-        : orderCartRegion(items, user)}
+      <div
+        data-init="@get('/api/sse/cart?channel=order-cart', { openWhenHidden: true })"
+      >
+        ${orderCartRegion(items, user)}
+      </div>
     </div>
   `;
 }
@@ -220,7 +187,7 @@ export function orderHistoryPage(
   user: AuthUser | null,
   rows: OrderHistoryRow[],
 ) {
-  if (!user) {
+  if (!isRegisteredUser(user)) {
     return html`
       <div class="order-page">
         <div class="page-heading"><h1>Order History</h1></div>
@@ -290,10 +257,9 @@ export function orderHistoryPage(
 export function orderCartRegionString(
   items: CartLine[],
   user: AuthUser | null,
-  opts: { anon?: boolean } = {},
 ): string {
   // Render via html template then stringify for SSE patches.
-  const node = orderCartRegion(items, user, opts);
+  const node = orderCartRegion(items, user);
   return Array.isArray(node) ? node.join("") : String(node);
 }
 

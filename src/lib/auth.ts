@@ -2,6 +2,7 @@ import type { Context, Next } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { createHash, randomBytes } from "node:crypto";
 import {
+  createGuestUser,
   createSession,
   deleteSession,
   findUserById,
@@ -75,6 +76,19 @@ export function getUserFromRequest(c: Context): AuthUser | null {
   return findUserById(userId);
 }
 
+export async function ensureGuestSession(c: Context): Promise<AuthUser> {
+  const existing = getUserFromRequest(c);
+  if (existing) return existing;
+
+  const tabId = randomBytes(16).toString("hex");
+  const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
+  const guest = createGuestUser(tabId, passwordHash);
+  const token = createUserSession(guest.id);
+  setSessionCookie(c, token);
+  c.set("user", guest);
+  return guest;
+}
+
 export async function authMiddleware(c: Context, next: Next) {
   c.set("user", getUserFromRequest(c));
   await next();
@@ -105,7 +119,7 @@ export async function authenticateUser(
   password: string,
 ): Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }> {
   const user = findUserByUsername(username.trim());
-  if (!user) {
+  if (!user || user.is_guest) {
     return { ok: false, error: "Invalid username or password." };
   }
   const valid = await verifyPassword(password, user.password_hash);
@@ -115,33 +129,8 @@ export async function authenticateUser(
   return { ok: true, user };
 }
 
-export function parseAnonCart(
-  raw: string | undefined | null,
-): Record<string, number> {
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    const out: Record<string, number> = {};
-    for (const [slug, qty] of Object.entries(parsed as Record<string, unknown>)) {
-      const n = Number(qty);
-      if (typeof slug === "string" && slug.length > 0 && Number.isFinite(n) && n > 0) {
-        out[slug] = Math.min(99, Math.floor(n));
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-export function setClearAnonCartFlag(c: Context) {
-  setCookie(c, "clear_anon_cart", "1", {
-    httpOnly: false,
-    sameSite: "Lax",
-    path: "/",
-    maxAge: 60,
-  });
+export function isRegisteredUser(
+  user: AuthUser | null | undefined,
+): user is AuthUser {
+  return !!user && !user.is_guest;
 }

@@ -4,23 +4,24 @@ import {
   authenticateUser,
   createUserSession,
   destroySession,
-  parseAnonCart,
+  hashPassword,
+  isRegisteredUser,
   registerUser,
-  setClearAnonCartFlag,
   setSessionCookie,
 } from "../lib/auth";
 import { openUserSse, pushToUser, writePatch } from "../lib/datastar";
 import { PLACEHOLDER_SVG, serveOptimizedImage } from "../lib/images";
 import {
   addToCart,
+  deleteUser,
+  findUserByUsername,
   getCartCount,
   getDetailedCart,
-  getProductsBySlugs,
-  mergeAnonCart,
+  mergeUserCart,
   placeOrder,
+  promoteGuestUser,
   removeFromCart,
   searchProducts,
-  type CartLine,
 } from "../db/queries";
 import {
   addToCartMsgHtml,
@@ -81,8 +82,21 @@ api.get("/api/sse/cart", (c) => {
   const user = c.get("user");
   if (!user) return c.text("Unauthorized", 401);
 
-  return openUserSse(c, user.id, async (stream) => {
-    await writePatch(stream, cartBadgeHtml(getCartCount(user.id)));
+  // Layout subscribes to badge; /order also opens channel=order-cart.
+  // Never push #order-cart-region to pages that don't have it.
+  const channel =
+    c.req.query("channel") === "order-cart" ? "order-cart" : "badge";
+
+  return openUserSse(c, user.id, [channel], async (stream) => {
+    if (channel === "badge") {
+      await writePatch(stream, cartBadgeHtml(getCartCount(user.id)));
+      return;
+    }
+
+    await writePatch(
+      stream,
+      htmlString(orderCartRegionString(getDetailedCart(user.id), user)),
+    );
   });
 });
 
@@ -90,17 +104,19 @@ api.post("/api/cart/add", async (c) => {
   const user = c.get("user");
   if (!user) return c.text("Unauthorized", 401);
 
-  const body = await c.req.parseBody();
-  const productSlug = String(body.productSlug ?? "");
+  const productSlug = String(
+    c.req.query("productSlug") ?? (await c.req.parseBody()).productSlug ?? "",
+  );
   if (!productSlug) return c.text("Bad Request", 400);
 
   addToCart(user.id, productSlug, 1);
   const count = getCartCount(user.id);
   const cart = getDetailedCart(user.id);
 
+  const orderCart = htmlString(orderCartRegionString(cart, user));
   await pushToUser(user.id, [
     cartBadgeHtml(count),
-    htmlString(orderCartRegionString(cart, user)),
+    { channel: "order-cart", html: orderCart },
   ]);
 
   return c.body(addToCartMsgHtml("Item added to cart"), 200, {
@@ -119,29 +135,14 @@ api.post("/api/cart/remove", async (c) => {
   removeFromCart(user.id, productSlug);
   const count = getCartCount(user.id);
   const cart = getDetailedCart(user.id);
+  const orderCart = htmlString(orderCartRegionString(cart, user));
 
   await pushToUser(user.id, [
     cartBadgeHtml(count),
-    htmlString(orderCartRegionString(cart, user)),
+    { channel: "order-cart", html: orderCart },
   ]);
 
-  return c.body(htmlString(orderCartRegionString(cart, user)), 200, {
-    "Content-Type": "text/html; charset=utf-8",
-  });
-});
-
-api.post("/api/cart/anon-render", async (c) => {
-  const body = await c.req.parseBody();
-  const anon = parseAnonCart(String(body.anonCart ?? "{}"));
-  const slugs = Object.keys(anon);
-  const products = getProductsBySlugs(slugs);
-
-  const items: CartLine[] = products.map((p) => ({
-    ...p,
-    quantity: anon[p.slug] ?? 1,
-  }));
-
-  return c.body(htmlString(orderCartRegionString(items, null, { anon: true })), 200, {
+  return c.body(orderCart, 200, {
     "Content-Type": "text/html; charset=utf-8",
   });
 });
@@ -153,7 +154,41 @@ async function handleAuth(
   const body = await c.req.parseBody();
   const username = String(body.username ?? "");
   const password = String(body.password ?? "");
-  const anonCart = parseAnonCart(String(body.anonCart ?? "{}"));
+  const current = c.get("user");
+  const guest = current?.is_guest ? current : null;
+
+  if (mode === "signup" && guest) {
+    const trimmed = username.trim();
+    if (trimmed.length < 2 || trimmed.length > 50) {
+      return c.html(
+        `<!doctype html><html><body><p>Username must be 2–50 characters.</p><a href="/order">Back</a></body></html>`,
+        400,
+      );
+    }
+    if (password.length < 4 || password.length > 100) {
+      return c.html(
+        `<!doctype html><html><body><p>Password must be 4–100 characters.</p><a href="/order">Back</a></body></html>`,
+        400,
+      );
+    }
+    if (findUserByUsername(trimmed)) {
+      return c.html(
+        `<!doctype html><html><body><p>Username already taken.</p><a href="/order">Back</a></body></html>`,
+        400,
+      );
+    }
+
+    const passwordHash = await hashPassword(password);
+    const user = promoteGuestUser(guest.id, trimmed, passwordHash);
+    c.set("user", user);
+
+    await pushToUser(user.id, [cartBadgeHtml(getCartCount(user.id))]);
+
+    const referer = c.req.header("referer") as string | undefined;
+    const redirectTo =
+      referer && referer.includes("/order") ? "/order" : referer || "/";
+    return c.redirect(redirectTo, 303);
+  }
 
   const result =
     mode === "signup"
@@ -167,10 +202,13 @@ async function handleAuth(
     );
   }
 
+  if (guest && guest.id !== result.user.id) {
+    mergeUserCart(guest.id, result.user.id);
+    deleteUser(guest.id);
+  }
+
   const token = createUserSession(result.user.id);
   setSessionCookie(c, token);
-  mergeAnonCart(result.user.id, anonCart);
-  setClearAnonCartFlag(c);
 
   await pushToUser(result.user.id, [
     cartBadgeHtml(getCartCount(result.user.id)),
@@ -193,7 +231,7 @@ api.post("/auth/logout", (c) => {
 
 api.post("/api/orders/place", async (c) => {
   const user = c.get("user");
-  if (!user) return c.redirect("/order", 303);
+  if (!isRegisteredUser(user)) return c.redirect("/order", 303);
 
   try {
     placeOrder(user.id);

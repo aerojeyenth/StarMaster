@@ -1,6 +1,9 @@
 import { Hono } from "hono";
-import { getCookie } from "hono/cookie";
-import type { AppVariables } from "../lib/auth";
+import {
+  ensureGuestSession,
+  isRegisteredUser,
+  type AppVariables,
+} from "../lib/auth";
 import { isCatalogReady } from "../db/client";
 import {
   getCartCount,
@@ -28,13 +31,21 @@ import { orderHistoryPage, orderPage } from "../views/cart-orders";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
 
+// Create the guest + session cookie on the HTML response so cart SSE
+// already has a session when data-init runs (no separate ensure race).
+pages.use("*", async (c, next) => {
+  if (!c.get("user")) {
+    await ensureGuestSession(c);
+  }
+  await next();
+});
+
 function pageContext(c: { get: (k: "user") => AppVariables["user"] }) {
   const user = c.get("user");
   return {
     user,
     cartCount: user ? getCartCount(user.id) : 0,
     collections: getCollections(),
-    clearAnonCart: false,
   };
 }
 
@@ -61,39 +72,27 @@ pages.get("/", (c) => {
 
 pages.get("/order", (c) => {
   const user = c.get("user");
-  const clearAnonCart = getCookie(c, "clear_anon_cart") === "1";
-
-  if (!user) {
-    return c.html(
-      layout({
-        ...pageContext(c),
-        title: "Order",
-        withSidebar: false,
-        clearAnonCart,
-        body: orderPage([], null, { anonBootstrap: true }),
-      }),
-    );
-  }
 
   return c.html(
     layout({
       ...pageContext(c),
       title: "Order",
       withSidebar: false,
-      clearAnonCart,
-      body: orderPage(getDetailedCart(user.id), user),
+      body: orderPage(user ? getDetailedCart(user.id) : [], user),
     }),
   );
 });
 
 pages.get("/order-history", (c) => {
   const user = c.get("user");
+  const rows =
+    isRegisteredUser(user) ? getOrderHistory(user.id) : [];
   return c.html(
     layout({
       ...pageContext(c),
       title: "Order History",
       withSidebar: false,
-      body: orderHistoryPage(user, user ? getOrderHistory(user.id) : []),
+      body: orderHistoryPage(user, rows),
     }),
   );
 });
@@ -116,19 +115,12 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
   }
 
   const related = getRelatedProducts(subcategory, product.slug);
-  const user = c.get("user");
 
   return c.html(
     layout({
       ...pageContext(c),
       title: product.name,
-      body: productDetailView(
-        category,
-        subcategory,
-        product,
-        related,
-        user?.id ?? null,
-      ),
+      body: productDetailView(category, subcategory, product, related),
     }),
   );
 });
@@ -192,7 +184,6 @@ pages.get("/:collection", (c) => {
     slug === "auth" ||
     slug === "styles.css" ||
     slug === "datastar.js" ||
-    slug === "anon-cart.js" ||
     slug === "theme.js" ||
     slug === "placeholder.svg" ||
     slug === "healthz"

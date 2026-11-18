@@ -510,13 +510,6 @@ input {
   font-weight: 700;
 }
 
-.add-to-cart-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-width: 180px;
-}
-
 .form-msg {
   margin: 0;
   font-size: 0.875rem;

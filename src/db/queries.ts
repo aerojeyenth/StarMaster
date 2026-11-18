@@ -43,7 +43,29 @@ export type User = {
   username: string;
   password_hash: string;
   created_at: string;
+  is_guest: boolean;
+  tab_id: string | null;
 };
+
+type UserRow = {
+  id: number;
+  username: string;
+  password_hash: string;
+  created_at: string;
+  is_guest: number;
+  tab_id: string | null;
+};
+
+function mapUser(row: UserRow): User {
+  return {
+    id: row.id,
+    username: row.username,
+    password_hash: row.password_hash,
+    created_at: row.created_at,
+    is_guest: row.is_guest === 1,
+    tab_id: row.tab_id,
+  };
+}
 
 export type CartLine = Product & {
   quantity: number;
@@ -148,18 +170,44 @@ const qSearchFts = db.query<Product, [string]>(
    LIMIT 10`,
 );
 
-const qUserByUsername = db.query<User, [string]>(
-  `SELECT id, username, password_hash, created_at FROM users WHERE username = ?`,
+const USER_COLS =
+  `id, username, password_hash, created_at, is_guest, tab_id` as const;
+
+const qUserByUsername = db.query<UserRow, [string]>(
+  `SELECT ${USER_COLS} FROM users WHERE username = ?`,
 );
 
-const qUserById = db.query<User, [number]>(
-  `SELECT id, username, password_hash, created_at FROM users WHERE id = ?`,
+const qUserById = db.query<UserRow, [number]>(
+  `SELECT ${USER_COLS} FROM users WHERE id = ?`,
 );
 
-const qInsertUser = db.query<User, [string, string]>(
-  `INSERT INTO users(username, password_hash) VALUES(?, ?)
-   RETURNING id, username, password_hash, created_at`,
+const qUserByTabId = db.query<UserRow, [string]>(
+  `SELECT ${USER_COLS} FROM users WHERE tab_id = ?`,
 );
+
+const qInsertUser = db.query<UserRow, [string, string]>(
+  `INSERT INTO users(username, password_hash, is_guest, tab_id) VALUES(?, ?, 0, NULL)
+   RETURNING ${USER_COLS}`,
+);
+
+const qInsertGuestUser = db.query<UserRow, [string, string, string]>(
+  `INSERT INTO users(username, password_hash, is_guest, tab_id) VALUES(?, ?, 1, ?)
+   RETURNING ${USER_COLS}`,
+);
+
+const qPromoteGuest = db.query<UserRow, [string, string, number]>(
+  `UPDATE users
+   SET username = ?, password_hash = ?, is_guest = 0, tab_id = NULL
+   WHERE id = ? AND is_guest = 1
+   RETURNING ${USER_COLS}`,
+);
+
+const qDeleteUser = db.query(`DELETE FROM users WHERE id = ?`);
+
+const qCartLinesForUser = db.query<
+  { product_slug: string; quantity: number },
+  [number]
+>(`SELECT product_slug, quantity FROM cart_items WHERE user_id = ?`);
 
 const qCreateSession = db.query(
   `INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?, ?, ?, ?)`,
@@ -332,17 +380,44 @@ export function searchProducts(term: string): Product[] {
 }
 
 export function findUserByUsername(username: string) {
-  return qUserByUsername.get(username) ?? null;
+  const row = qUserByUsername.get(username);
+  return row ? mapUser(row) : null;
 }
 
 export function findUserById(id: number) {
-  return qUserById.get(id) ?? null;
+  const row = qUserById.get(id);
+  return row ? mapUser(row) : null;
+}
+
+export function findUserByTabId(tabId: string) {
+  const row = qUserByTabId.get(tabId);
+  return row ? mapUser(row) : null;
 }
 
 export function insertUser(username: string, passwordHash: string): User {
-  const user = qInsertUser.get(username, passwordHash);
-  if (!user) throw new Error("Failed to create user");
-  return user;
+  const row = qInsertUser.get(username, passwordHash);
+  if (!row) throw new Error("Failed to create user");
+  return mapUser(row);
+}
+
+export function createGuestUser(tabId: string, passwordHash: string): User {
+  const row = qInsertGuestUser.get(`guest_${tabId}`, passwordHash, tabId);
+  if (!row) throw new Error("Failed to create guest user");
+  return mapUser(row);
+}
+
+export function promoteGuestUser(
+  userId: number,
+  username: string,
+  passwordHash: string,
+): User {
+  const row = qPromoteGuest.get(username, passwordHash, userId);
+  if (!row) throw new Error("Failed to promote guest user");
+  return mapUser(row);
+}
+
+export function deleteUser(userId: number) {
+  qDeleteUser.run(userId);
 }
 
 export function createSession(
@@ -382,16 +457,16 @@ export function clearCart(userId: number) {
   qClearCart.run(userId);
 }
 
-export function mergeAnonCart(
-  userId: number,
-  anonCart: Record<string, number>,
-) {
+export function mergeUserCart(fromUserId: number, toUserId: number) {
+  if (fromUserId === toUserId) return;
+
   const now = Date.now();
   const tx = db.transaction(() => {
-    for (const [slug, qty] of Object.entries(anonCart)) {
-      if (!qProductBySlug.get(slug)) continue;
-      qUpsertCartItem.run(userId, slug, qty, now);
+    const lines = qCartLinesForUser.all(fromUserId);
+    for (const line of lines) {
+      qUpsertCartItem.run(toUserId, line.product_slug, line.quantity, now);
     }
+    qClearCart.run(fromUserId);
   });
   tx();
 }
