@@ -14,6 +14,7 @@ import {
   getSubcategoryDetails,
 } from "../db/queries";
 import { type AppVariables, ensureTabId, isRegisteredUser } from "../lib/auth";
+import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
 import { CollectionPage } from "../pages/collection";
 import { HomePage } from "../pages/home";
@@ -69,6 +70,17 @@ pages.get("/", (c) => {
     layout({
       ...pageContext(c),
       body: HomePage(collections, productCount),
+    }),
+  );
+});
+
+pages.get("/architecture", (c) => {
+  return c.html(
+    layout({
+      ...pageContext(c),
+      title: "Architecture",
+      withSidebar: false,
+      body: ArchitecturePage(),
     }),
   );
 });
@@ -187,6 +199,7 @@ pages.get("/:collection", (c) => {
     slug === "api" ||
     slug === "img" ||
     slug === "auth" ||
+    slug === "architecture" ||
     slug === "styles.css" ||
     slug === "datastar.js" ||
     slug === "theme.js" ||

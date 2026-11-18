@@ -979,6 +979,12 @@ input {
   align-items: center;
 }
 
+.footer-links a,
+.footer-note a {
+  color: var(--accent1);
+  font-weight: 700;
+}
+
 .footer-note {
   display: flex;
   align-items: center;
@@ -986,9 +992,52 @@ input {
   flex-wrap: wrap;
 }
 
-.footer-note a {
+.architecture-page {
+  width: 100%;
+  max-width: 42rem;
+}
+
+.architecture-lede {
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.architecture-section {
+  margin-bottom: 1.25rem;
+}
+
+.architecture-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
   color: var(--accent1);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.architecture-section ul,
+.architecture-section ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.architecture-section li + li {
+  margin-top: 0.35rem;
+}
+
+.architecture-section code {
+  font-size: 0.8125rem;
+}
+
+.architecture-footnote {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.architecture-footnote a {
+  color: var(--accent1);
 }
 
 .theme-toggle {
