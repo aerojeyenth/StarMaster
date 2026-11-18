@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ensureDataDirs, IMAGE_CACHE_DIR, ORIGINALS_DIR } from "./paths";
 
 const KEY_RE = /^[a-f0-9]{16}\.jpg$/;
+const BLOB_HOST_RE = /^(?:[a-z0-9-]+\.)*public\.blob\.vercel-storage\.com$/i;
 const ALLOWED_WIDTHS = [40, 48, 96, 128, 256, 512] as const;
 type AllowedWidth = (typeof ALLOWED_WIDTHS)[number];
 
@@ -26,13 +27,27 @@ function clampQuality(raw: number | undefined): number {
   return Math.min(90, Math.max(40, Math.round(raw)));
 }
 
+/** Public NextFaster blob URL stored before any local mirror. */
+function remoteBlobUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return null;
+    if (!BLOB_HOST_RE.test(url.hostname)) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 /** Build an optimized image URL. Ready for IMAGE_CDN_BASE_URL override. */
 export function imgSrc(
   imageKey: string | null | undefined,
   opts: { width: number; quality?: number } = { width: 48 },
 ): string {
   if (!isValidImageKey(imageKey)) {
-    return "/placeholder.svg";
+    // The dump stores https blob URLs. Render those until a local key exists.
+    return remoteBlobUrl(imageKey) ?? "/placeholder.svg";
   }
 
   const width = snapWidth(opts.width);

@@ -28,7 +28,7 @@ app.use(
       fontSrc: ["'self'"],
       formAction: ["'self'"],
       frameAncestors: ["'self'"],
-      imgSrc: ["'self'", "data:"],
+      imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com"],
       objectSrc: ["'none'"],
       scriptSrc: ["'self'", NONCE],
       styleSrc: ["'self'", "'unsafe-inline'"],
@@ -49,10 +49,21 @@ app.use(
   }),
 );
 
-const appOrigins = (process.env.APP_ORIGIN ?? "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+function configuredOrigins(raw: string): string[] {
+  const origins: string[] = [];
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim().replace(/\/+$/, "");
+    if (!trimmed) continue;
+    try {
+      origins.push(new URL(trimmed).origin);
+    } catch {
+      origins.push(trimmed);
+    }
+  }
+  return origins;
+}
+
+const appOrigins = configuredOrigins(process.env.APP_ORIGIN ?? "");
 
 app.use("*", appOrigins.length > 0 ? csrf({ origin: appOrigins }) : csrf());
 

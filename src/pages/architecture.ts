@@ -72,7 +72,8 @@ export function ArchitecturePage() {
           </li>
           <li>
             <code>bun run seed</code> imports NextFaster dump SQL (local path or
-            downloaded zip) and mirrors product images under <code>data/</code>.
+            downloaded zip). Pages use the dump's public image URLs unless
+            <code>SEED_MIRROR_IMAGES</code> downloads originals under <code>data/</code>.
           </li>
           <li>
             <code>/img/:key</code> serves on-demand WebP variants via Bun's image

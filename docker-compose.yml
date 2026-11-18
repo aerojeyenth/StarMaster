@@ -15,6 +15,9 @@ services:
       SEED_ZIP_PATH: /data/data.zip
       # Omit SEED_PRODUCT_LIMIT for the full ~1M catalog (needs disk + time).
       # Optional cap: set SEED_PRODUCT_LIMIT in Coolify if you want a smaller seed.
+      # Image URLs in the dump are already public. Downloading every original
+      # onto the volume is optional and is what stalls a Coolify seed.
+      SEED_MIRROR_IMAGES: "false"
       AUTO_SEED: "true"
       IMAGE_CDN_BASE_URL: ""
       NODE_ENV: production

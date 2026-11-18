@@ -56,9 +56,11 @@ docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:
 ```
 
 In Coolify (Docker Compose resource):
-- Port / expose **3000**, persistent volume on `/data` (give the volume enough disk — full seed + images is large)
-- Set `APP_ORIGIN=https://your-domain`
-- Full catalog (~1M products) seeds on **first successful boot only**; later deploys skip seed when `meta.seeded_at` exists
+
+- Port / expose **3000**, persistent volume on `/data`
+- Set `APP_ORIGIN` to the public origin (`https://your-host`). A trailing slash is fine
+- `SEED_MIRROR_IMAGES=false` (compose default). Catalog images are the dump's public blob URLs, so the site does not download ~1M files onto the volume
+- Full catalog seeds in the background. A restart resumes empty tables and does not wipe rows already imported. `meta.seeded_at` is written after the SQL import and indexes, not after image downloads
 - Optional: set `SEED_PRODUCT_LIMIT` in Coolify to cap product count
 - Watch progress: `tail -f /data/seed.log` inside the container
-- After a failed/partial seed, redeploy once — entrypoint force-reseeds when the finish marker is missing
+- To throw away the volume's catalog and import again: `FORCE_RESEED=1` on a one-off `bun scripts/seed.ts`

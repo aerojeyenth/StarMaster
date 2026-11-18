@@ -164,13 +164,11 @@ const insertSql: Record<TableName, string> = {
   products: `INSERT OR REPLACE INTO products(slug, name, description, price, subcategory_slug, category_slug, image_url) VALUES (?, ?, ?, ?, ?, NULL, ?)`,
 };
 
-async function importSql() {
-  const existing = db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM products").get()?.c ?? 0;
-  if (existing > 0 && process.env.FORCE_RESEED !== "1") {
-    log(`products already present (${existing}); skip SQL import (FORCE_RESEED=1 to override)`);
-    return;
-  }
+function tableCount(table: TableName): number {
+  return db.query<{ c: number }, []>(`SELECT COUNT(*) AS c FROM ${table}`).get()?.c ?? 0;
+}
 
+async function importSql() {
   if (process.env.FORCE_RESEED === "1") {
     log("FORCE_RESEED=1 — clearing catalog tables");
     db.exec(`
@@ -181,6 +179,22 @@ async function importSql() {
       DELETE FROM collections;
     `);
   }
+
+  const catalogTables: TableName[] = [
+    "collections",
+    "categories",
+    "subcollections",
+    "subcategories",
+    "products",
+  ];
+  const pending = new Set(catalogTables.filter((table) => tableCount(table) === 0));
+  if (pending.size === 0) {
+    log("catalog tables already populated; skip SQL import (FORCE_RESEED=1 to override)");
+    return;
+  }
+  log(
+    `importing empty tables: ${[...pending].join(", ")} (existing rows are kept; FORCE_RESEED=1 clears them)`,
+  );
 
   const counts: Record<TableName, number> = {
     collections: 0,
@@ -295,23 +309,20 @@ async function importSql() {
     "subcategories",
   ]);
 
-  if (Number.isFinite(PRODUCT_LIMIT)) {
-    await streamTables(taxonomy);
-    maxPerSubcategory = Math.max(1, Math.ceil(PRODUCT_LIMIT / Math.max(1, counts.subcategories)));
-    log(
-      `SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; sampling ≤${maxPerSubcategory} product(s) per subcategory across ${counts.subcategories.toLocaleString()} subcategories`,
-    );
+  // Taxonomy is small and comes after the million product rows in the dump.
+  // Load it first so category pages work even if the product copy is interrupted.
+  const taxonomyPending = new Set([...taxonomy].filter((table) => pending.has(table)));
+  if (taxonomyPending.size > 0) await streamTables(taxonomyPending);
+
+  if (pending.has("products")) {
+    if (Number.isFinite(PRODUCT_LIMIT)) {
+      const subcategoryCount = Math.max(counts.subcategories, tableCount("subcategories"));
+      maxPerSubcategory = Math.max(1, Math.ceil(PRODUCT_LIMIT / Math.max(1, subcategoryCount)));
+      log(
+        `SEED_PRODUCT_LIMIT=${PRODUCT_LIMIT}; sampling ≤${maxPerSubcategory} product(s) per subcategory across ${subcategoryCount.toLocaleString()} subcategories`,
+      );
+    }
     await streamTables(new Set<TableName>(["products"]));
-  } else {
-    await streamTables(
-      new Set<TableName>([
-        "collections",
-        "categories",
-        "subcollections",
-        "subcategories",
-        "products",
-      ]),
-    );
   }
 
   log(
@@ -379,16 +390,18 @@ async function mirrorImages() {
 
   log(`images done — downloaded=${downloaded}, skipped=${skipped}, failed=${failed}`);
 
-  // Rewrite image_url columns to local keys.
+  // Keep the remote URL when the file never landed, so pages can still hotlink it.
   const rewrite = db.transaction(() => {
     for (const [url, key] of urlToKey) {
+      const dest = join(ORIGINALS_DIR, key);
+      if (!existsSync(dest) || Bun.file(dest).size === 0) continue;
       db.query(`UPDATE categories SET image_url = ? WHERE image_url = ?`).run(key, url);
       db.query(`UPDATE subcategories SET image_url = ? WHERE image_url = ?`).run(key, url);
       db.query(`UPDATE products SET image_url = ? WHERE image_url = ?`).run(key, url);
     }
   });
   rewrite();
-  log("rewrote image_url columns to local keys");
+  log("rewrote image_url columns to local keys for files on disk");
 }
 
 function backfillAndIndex() {
@@ -483,8 +496,14 @@ async function main() {
   const started = Date.now();
   log(`database: ${DATABASE_PATH}`);
   await importSql();
-  await mirrorImages();
+  // Index before the optional image download so a mirror failure cannot
+  // leave the catalog unmarked and trigger another full import.
   backfillAndIndex();
+  if (process.env.SEED_MIRROR_IMAGES === "false") {
+    log("skipping image mirror; pages use the dataset image URLs");
+  } else {
+    await mirrorImages();
+  }
   log(`finished in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 }
 

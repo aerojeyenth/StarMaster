@@ -22,34 +22,37 @@ if [ "${AUTO_SEED:-false}" = "true" ]; then
       const db = new Database(process.env.DATABASE_PATH ?? "/data/starmaster.db");
       let products = 0;
       let categories = 0;
+      let subcollections = 0;
+      let subcategories = 0;
       let seededAt = "";
-      try {
-        products = Number(db.query("SELECT COUNT(*) AS c FROM products").get()?.c ?? 0);
-      } catch {}
-      try {
-        categories = Number(db.query("SELECT COUNT(*) AS c FROM categories").get()?.c ?? 0);
-      } catch {}
+      const count = (table) => {
+        try {
+          return Number(db.query("SELECT COUNT(*) AS c FROM " + table).get()?.c ?? 0);
+        } catch {
+          return 0;
+        }
+      };
+      products = count("products");
+      categories = count("categories");
+      subcollections = count("subcollections");
+      subcategories = count("subcategories");
       try {
         seededAt = String(
           db.query("SELECT value FROM meta WHERE key = ?").get("seeded_at")?.value ?? "",
         );
       } catch {}
-      // incomplete: no finished seed marker, or taxonomy without products
-      const incomplete = !seededAt || products === 0;
-      // Force clear half-imported DBs so importSql does not skip on existing rows.
-      const needsForce = incomplete && (categories > 0 || products > 0);
-      console.log([incomplete ? "1" : "0", needsForce ? "1" : "0", products, categories].join(" "));
+      const missingTable =
+        products === 0 || categories === 0 || subcollections === 0 || subcategories === 0;
+      const needsSeed = missingTable || !seededAt;
+      console.log(
+        [needsSeed ? "1" : "0", products, categories, subcollections, subcategories].join(" "),
+      );
     '
   )"
-  read -r NEEDS_SEED FORCE_PARTIAL PRODUCTS CATEGORIES <<<"$SEED_STATE"
+  read -r NEEDS_SEED PRODUCTS CATEGORIES SUBCOLLECTIONS SUBCATEGORIES <<<"$SEED_STATE"
 
   if [ "${NEEDS_SEED}" = "1" ]; then
-    if [ "${FORCE_PARTIAL}" = "1" ]; then
-      echo "[entrypoint] incomplete catalog (categories=${CATEGORIES}, products=${PRODUCTS}) — FORCE_RESEED=1"
-      export FORCE_RESEED=1
-    else
-      echo "[entrypoint] catalog empty — starting background seed"
-    fi
+    echo "[entrypoint] catalog incomplete (categories=${CATEGORIES}, subcollections=${SUBCOLLECTIONS}, subcategories=${SUBCATEGORIES}, products=${PRODUCTS}) — resume seed, keep existing rows"
     (
       set +e
       echo "[entrypoint] seed start $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a /data/seed.log
