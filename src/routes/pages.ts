@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { layout } from "../components/layout/document";
 import { isCatalogReady } from "../db/client";
 import {
+  findUserByTabId,
   getCartCount,
   getCategoryDetails,
   getCollectionDetails,
@@ -43,12 +44,15 @@ function pageContext(c: {
   };
 }) {
   const user = c.get("user");
-  // Guests are tabId-keyed; badge is filled by SSE. Only registered SSR count.
+  const tabId = c.get("tabId");
+  // Registered: session user. Guests: existing tabId row only (no create).
+  // SSR the badge so it is visible before SSE; connect + mutations still patch.
+  const cartOwner = isRegisteredUser(user) ? user : tabId ? findUserByTabId(tabId) : null;
   return {
     user: isRegisteredUser(user) ? user : null,
-    tabId: c.get("tabId"),
+    tabId,
     nonce: c.get("secureHeadersNonce") ?? "",
-    cartCount: isRegisteredUser(user) ? getCartCount(user.id) : 0,
+    cartCount: cartOwner ? getCartCount(cartOwner.id) : 0,
     collections: getCollections(),
   };
 }
