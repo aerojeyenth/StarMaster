@@ -34,8 +34,10 @@ export function layout(opts: LayoutOpts) {
   // order-cart patches in addition to the badge.
   const cartSsePath =
     opts.cartSseChannel === "order-cart" ? "/api/sse/cart?channel=order-cart" : "/api/sse/cart";
+  // Cart badge HTML is server-rendered; SSE is only for live updates. Start after
+  // load so the long-lived stream is not on Lighthouse's critical request chain.
   const cartSseAttr = raw(
-    `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
+    `data-on:load__window="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
   );
 
   return html`<!doctype html>
@@ -75,7 +77,6 @@ export function layout(opts: LayoutOpts) {
     })();
   </script>
   <link rel="stylesheet" href="/styles.css?v=9" />
-  <script type="module" src="/datastar.js"></script>
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
@@ -99,6 +100,7 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
+  <script type="module" src="/datastar.js"></script>
 </body>
 </html>`;
 }
