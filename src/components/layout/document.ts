@@ -1,6 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
+import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";
@@ -8,6 +9,8 @@ import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 
 export type LayoutOpts = {
   title?: string;
+  /** Page summary for `<meta name="description">` and search snippets. */
+  description?: string;
   user: AuthUser | null;
   tabId: string;
   /** CSP / Datastar CSP-mode nonce (new per full-page response). */
@@ -29,6 +32,7 @@ export type LayoutOpts = {
 
 export function layout(opts: LayoutOpts) {
   const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
+  const description = opts.description ?? DEFAULT_META_DESCRIPTION;
   const withSidebar = opts.withSidebar !== false;
   const nonce = opts.nonce;
   // Server supplies a fallback only when the client has no $tabId yet.
@@ -55,6 +59,7 @@ export function layout(opts: LayoutOpts) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="${description}" />
   <title>${title}</title>
   <script nonce="${nonce}">
     (() => {

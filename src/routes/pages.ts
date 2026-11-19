@@ -22,6 +22,7 @@ import {
   breadcrumbsForSubcategory,
   collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
+import { metaDescription } from "../lib/html";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
 import { CollectionPage } from "../pages/collection";
@@ -71,6 +72,9 @@ pages.get("/", (c) => {
       layout({
         ...pageContext(c),
         title: "Initializing",
+        description: metaDescription(
+          "StarMaster is loading the product catalog. Please wait a moment.",
+        ),
         withSidebar: false,
         body: SeedingPage(),
       }),
@@ -81,6 +85,9 @@ pages.get("/", (c) => {
   return c.html(
     layout({
       ...pageContext(c),
+      description: metaDescription(
+        `Explore ${productCount.toLocaleString()} products across ${collections.length} collections on StarMaster.`,
+      ),
       body: HomePage(collections, productCount),
     }),
   );
@@ -91,6 +98,9 @@ pages.get("/architecture", (c) => {
     layout({
       ...pageContext(c),
       title: "Architecture",
+      description: metaDescription(
+        "How StarMaster is built—server routing, catalog data, and interactive UI patterns.",
+      ),
       withSidebar: false,
       body: ArchitecturePage(),
     }),
@@ -107,6 +117,7 @@ pages.get("/order", (c) => {
     layout({
       ...layoutCtx,
       title: "Order",
+      description: metaDescription("Review items in your cart and place your order on StarMaster."),
       withSidebar: false,
       cartSseChannel: "order-cart",
       body: OrderPage(items, ctx.user),
@@ -121,6 +132,7 @@ pages.get("/order-history", (c) => {
     layout({
       ...ctx,
       title: "Order History",
+      description: metaDescription("View your past orders and purchase history on StarMaster."),
       withSidebar: false,
       body: OrderHistoryPage(ctx.user, rows),
     }),
@@ -138,6 +150,7 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
+        description: metaDescription("The product you requested could not be found on StarMaster."),
         body: NotFoundPage("Product not found"),
       }),
       404,
@@ -151,6 +164,7 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
     layout({
       ...pageContext(c),
       title: product.name,
+      description: metaDescription(`${product.name}. ${product.description}`),
       breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
       ...(activeCollectionSlug
         ? {
@@ -173,6 +187,9 @@ pages.get("/products/:category/:subcategory", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
+        description: metaDescription(
+          "The subcategory you requested could not be found on StarMaster.",
+        ),
         body: NotFoundPage("Subcategory not found"),
       }),
       404,
@@ -185,6 +202,9 @@ pages.get("/products/:category/:subcategory", (c) => {
     layout({
       ...pageContext(c),
       title: details.subcategory.name,
+      description: metaDescription(
+        `Browse ${details.subcategory.product_count.toLocaleString()} products in ${details.subcategory.name} on StarMaster.`,
+      ),
       breadcrumbs: breadcrumbsForSubcategory(category, details.subcategory),
       ...(activeCollectionSlug
         ? {
@@ -206,6 +226,9 @@ pages.get("/products/:category", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
+        description: metaDescription(
+          "The category you requested could not be found on StarMaster.",
+        ),
         body: NotFoundPage("Category not found"),
       }),
       404,
@@ -218,6 +241,9 @@ pages.get("/products/:category", (c) => {
     layout({
       ...pageContext(c),
       title: details.category.name,
+      description: metaDescription(
+        `Browse ${details.category.product_count.toLocaleString()} products in ${details.category.name} on StarMaster.`,
+      ),
       breadcrumbs: breadcrumbsForCategory(details.category),
       ...(activeCollectionSlug
         ? {
@@ -255,6 +281,9 @@ pages.get("/:collection", (c) => {
       layout({
         ...pageContext(c),
         title: "Not Found",
+        description: metaDescription(
+          "The collection you requested could not be found on StarMaster.",
+        ),
         body: NotFoundPage("Collection not found"),
       }),
       404,
@@ -265,6 +294,9 @@ pages.get("/:collection", (c) => {
     layout({
       ...pageContext(c),
       title: details.collection.name,
+      description: metaDescription(
+        `Shop the ${details.collection.name} collection—${details.categories.length} categories on StarMaster.`,
+      ),
       breadcrumbs: breadcrumbsForCollection(details.collection),
       activeCollectionSlug: details.collection.slug,
       activeCollectionAriaCurrent: "page",
