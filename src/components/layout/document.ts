@@ -104,11 +104,13 @@ export function layout(opts: LayoutOpts) {
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
     ${
       withSidebar
-        ? html`<input
+        ? html`<label for="sidebar-toggle" class="visually-hidden"
+          >Categories menu</label
+        >
+        <input
           type="checkbox"
           id="sidebar-toggle"
           class="visually-hidden sidebar-toggle-input"
-          aria-label="Categories menu"
           aria-controls="categories-nav"
         />
         <label class="sidebar-scrim" for="sidebar-toggle">
