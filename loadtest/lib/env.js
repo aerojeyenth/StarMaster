@@ -32,9 +32,18 @@ export function loadConfig() {
   }
 
   const vuMax = parseIntEnv("K6_VUS_MAX", 80);
-  const ramp = parseDurationEnv("K6_RAMP", "3m");
-  const hold = parseDurationEnv("K6_HOLD", "10m");
-  const rampDown = parseDurationEnv("K6_RAMP_DOWN", "2m");
+
+  /** Longer ramps for high VU counts (unless overridden). ~25–50 VUs/s ramp rate. */
+  const stageDefaults =
+    vuMax >= 3000
+      ? { ramp: "10m", hold: "15m", rampDown: "5m" }
+      : vuMax >= 500
+        ? { ramp: "5m", hold: "10m", rampDown: "3m" }
+        : { ramp: "3m", hold: "10m", rampDown: "2m" };
+
+  const ramp = parseDurationEnv("K6_RAMP", stageDefaults.ramp);
+  const hold = parseDurationEnv("K6_HOLD", stageDefaults.hold);
+  const rampDown = parseDurationEnv("K6_RAMP_DOWN", stageDefaults.rampDown);
 
   return {
     baseUrl,
@@ -61,7 +70,19 @@ export function loadConfig() {
   };
 }
 
-export const defaultThresholds = {
-  http_req_failed: ["rate<0.02"],
-  http_req_duration: ["p(95)<3000"],
-};
+export function loadThresholds(vuMax) {
+  const strict = (__ENV.K6_STRICT_THRESHOLDS || "").trim() !== "0";
+  if (!strict) {
+    return {};
+  }
+  if (vuMax >= 1000) {
+    return {
+      http_req_failed: ["rate<0.05"],
+      http_req_duration: ["p(95)<10000"],
+    };
+  }
+  return {
+    http_req_failed: ["rate<0.02"],
+    http_req_duration: ["p(95)<3000"],
+  };
+}

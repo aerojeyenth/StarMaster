@@ -1,9 +1,10 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
 import { discoverPaths, pickRandom, slugFromProductPath } from "./lib/discover.js";
-import { defaultThresholds, loadConfig } from "./lib/env.js";
+import { loadConfig, loadThresholds } from "./lib/env.js";
 
 const config = loadConfig();
+const thresholds = loadThresholds(config.vuMax);
 
 function scenarioDuration() {
   // Rough total for the perf poller scenario (ramp + hold + rampDown).
@@ -32,7 +33,6 @@ const scenarios = {
     executor: "ramping-vus",
     startVUs: 0,
     stages: config.stages,
-    gracefulRampDown: "30s",
     exec: "browse",
   },
 };
@@ -49,8 +49,9 @@ if (config.perfToken) {
 
 export const options = {
   scenarios,
-  thresholds: defaultThresholds,
+  thresholds,
   tags: { test: "realistic-stress" },
+  gracefulRampDown: config.vuMax >= 1000 ? "2m" : "30s",
 };
 
 export function setup() {
