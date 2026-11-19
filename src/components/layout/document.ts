@@ -108,6 +108,8 @@ export function layout(opts: LayoutOpts) {
           type="checkbox"
           id="sidebar-toggle"
           class="visually-hidden sidebar-toggle-input"
+          aria-label="Categories menu"
+          aria-controls="categories-nav"
         />
         <label class="sidebar-scrim" for="sidebar-toggle">
           <span class="visually-hidden">Close categories</span>

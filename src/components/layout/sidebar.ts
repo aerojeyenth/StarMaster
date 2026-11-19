@@ -8,7 +8,7 @@ export type SidebarActiveCollection = {
 
 export function Sidebar(collections: Collection[], activeCollection?: SidebarActiveCollection) {
   return html`
-    <nav class="sidebar" aria-label="Categories">
+    <nav id="categories-nav" class="sidebar" aria-label="Categories">
       <h2>Choose a Category</h2>
       <ul role="list">
         ${collections.map((c) => {
