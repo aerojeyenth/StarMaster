@@ -202,9 +202,7 @@ api.post("/api/cart/remove", async (c) => {
     { channel: "order-cart", html: orderCart },
   ]);
 
-  return c.body(orderCart, 200, {
-    "Content-Type": "text/html; charset=utf-8",
-  });
+  return c.body(null, 204);
 });
 
 async function handleAuth(c: Context<{ Variables: AppVariables }>, mode: "login" | "signup") {
