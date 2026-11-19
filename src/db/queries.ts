@@ -1,4 +1,10 @@
-import { getCatalogSnapshot, invalidateCatalogCache, onCatalogInvalidate } from "./catalog-cache";
+import {
+  getCatalogSnapshot,
+  getCategoryTree,
+  getSubcategoryBySlug,
+  invalidateCatalogCache,
+  onCatalogInvalidate,
+} from "./catalog-cache";
 import { db } from "./client";
 import { LruCache } from "./lru";
 import type { CartLine, OrderHistoryRow, Product, User } from "./types";
@@ -39,10 +45,10 @@ function mapUser(row: UserRow): User {
 }
 
 const RELATED_PRODUCT_LIMIT = 24;
-const SEARCH_CACHE_MAX = 500;
-const PRODUCT_CACHE_MAX = 2000;
-const SESSION_CACHE_MAX = 2000;
-const TAB_USER_CACHE_MAX = 2000;
+const SEARCH_CACHE_MAX = 10_000;
+const PRODUCT_CACHE_MAX = 75_000;
+const SESSION_CACHE_MAX = 10_000;
+const TAB_USER_CACHE_MAX = 10_000;
 
 const productBySlugCache = new LruCache<string, Product | null>(PRODUCT_CACHE_MAX);
 const searchCache = new LruCache<string, Product[]>(SEARCH_CACHE_MAX);
@@ -227,13 +233,12 @@ export function getCategoryDetails(slug: string) {
   if (!category) return null;
   return {
     category,
-    subcollections: snap.categoryTrees.get(slug) ?? [],
+    subcollections: getCategoryTree(slug),
   };
 }
 
 export function getSubcategoryDetails(slug: string) {
-  const snap = getCatalogSnapshot();
-  const subcategory = snap.subcategoriesBySlug.get(slug);
+  const subcategory = getSubcategoryBySlug(slug);
   if (!subcategory) return null;
   return {
     subcategory,

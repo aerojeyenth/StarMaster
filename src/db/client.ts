@@ -1,9 +1,10 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { databasePath, isWalBackgroundCheckpointEnabled } from "./checkpoint";
 import { instrumentDatabase } from "./timing";
 
-const databasePath = process.env.DATABASE_PATH ?? "./data/starmaster.db";
+export { databasePath };
 
 mkdirSync(dirname(databasePath), { recursive: true });
 
@@ -17,6 +18,7 @@ db.exec(`
   PRAGMA busy_timeout = 5000;
   PRAGMA temp_store = MEMORY;
   PRAGMA mmap_size = 268435456;
+  ${isWalBackgroundCheckpointEnabled() ? "PRAGMA wal_autocheckpoint = 0;" : ""}
 `);
 
 export function migrate() {

@@ -1,4 +1,5 @@
 import { db, getMeta, setMeta } from "./client";
+import { LruCache } from "./lru";
 import type { Category, Collection, Subcategory, Subcollection } from "./types";
 
 type CatalogCacheHooks = {
@@ -22,6 +23,7 @@ export type CategoryTreeSubcollection = Subcollection & {
   subcategories: Subcategory[];
 };
 
+/** Collections + categories only — used on every HTML page (sidebar / home). */
 export type CatalogSnapshot = {
   seededAt: string | null;
   productCount: number;
@@ -30,14 +32,15 @@ export type CatalogSnapshot = {
   collectionsBySlug: Map<string, Collection>;
   categoriesBySlug: Map<string, Category>;
   categoriesByCollectionId: Map<number, Category[]>;
-  categoryTrees: Map<string, CategoryTreeSubcollection[]>;
-  subcategoriesBySlug: Map<string, Subcategory>;
 };
 
-let snapshot: CatalogSnapshot | null = null;
+let navSnapshot: CatalogSnapshot | null = null;
 let loadedSeededAt: string | null | undefined;
 let lastSeedCheckMs = 0;
 const SEED_CHECK_INTERVAL_MS = 5_000;
+
+const categoryTreeCache = new Map<string, CategoryTreeSubcollection[]>();
+const subcategoryBySlugCache = new LruCache<string, Subcategory | null>(75_000);
 
 const qAllCollections = db.query<Collection, []>(
   `SELECT id, name, slug FROM collections ORDER BY name ASC`,
@@ -48,24 +51,37 @@ const qAllCategories = db.query<Category, []>(
    FROM categories ORDER BY name ASC`,
 );
 
-const qAllSubcollections = db.query<Subcollection, []>(
-  `SELECT id, name, category_slug FROM subcollections ORDER BY name ASC`,
+const qSubcollectionsByCategory = db.query<Subcollection, [string]>(
+  `SELECT id, name, category_slug FROM subcollections WHERE category_slug = ? ORDER BY name ASC`,
 );
 
-const qAllSubcategories = db.query<Subcategory, []>(
+const qSubcategoriesBySubcollection = db.query<Subcategory, [number]>(
   `SELECT slug, name, subcollection_id, image_url, product_count
-   FROM subcategories ORDER BY name ASC`,
+   FROM subcategories WHERE subcollection_id = ? ORDER BY name ASC`,
 );
 
-function loadSnapshot(seededAt: string | null): CatalogSnapshot {
+const qSubcategoryBySlug = db.query<Subcategory, [string]>(
+  `SELECT slug, name, subcollection_id, image_url, product_count
+   FROM subcategories WHERE slug = ?`,
+);
+
+function readProductCount(): number {
+  const metaCount = getMeta("product_count");
+  let productCount = metaCount != null ? Number(metaCount) : NaN;
+  if (!Number.isFinite(productCount)) {
+    productCount =
+      db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM products`).get()?.count ?? 0;
+    setMeta("product_count", String(productCount));
+  }
+  return productCount;
+}
+
+function loadNavSnapshot(seededAt: string | null): CatalogSnapshot {
   const collections = qAllCollections.all();
   const categories = qAllCategories.all();
-  const subcollections = qAllSubcollections.all();
-  const subcategories = qAllSubcategories.all();
 
   const collectionsBySlug = new Map(collections.map((c) => [c.slug, c] as const));
   const categoriesBySlug = new Map(categories.map((c) => [c.slug, c] as const));
-  const subcategoriesBySlug = new Map(subcategories.map((s) => [s.slug, s] as const));
 
   const categoriesByCollectionId = new Map<number, Category[]>();
   for (const category of categories) {
@@ -82,67 +98,77 @@ function loadSnapshot(seededAt: string | null): CatalogSnapshot {
       categories: categoriesByCollectionId.get(collection.id) ?? [],
     });
   }
-  const homeCollections = [...homeMap.values()];
-
-  const subsByParent = new Map<number, Subcategory[]>();
-  for (const sc of subcategories) {
-    const list = subsByParent.get(sc.subcollection_id);
-    if (list) list.push(sc);
-    else subsByParent.set(sc.subcollection_id, [sc]);
-  }
-
-  const categoryTrees = new Map<string, CategoryTreeSubcollection[]>();
-  for (const sub of subcollections) {
-    const entry: CategoryTreeSubcollection = {
-      ...sub,
-      subcategories: subsByParent.get(sub.id) ?? [],
-    };
-    const list = categoryTrees.get(sub.category_slug);
-    if (list) list.push(entry);
-    else categoryTrees.set(sub.category_slug, [entry]);
-  }
-
-  const metaCount = getMeta("product_count");
-  let productCount = metaCount != null ? Number(metaCount) : NaN;
-  if (!Number.isFinite(productCount)) {
-    productCount =
-      db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM products`).get()?.count ?? 0;
-    // Backfill meta for DBs seeded before product_count was written.
-    setMeta("product_count", String(productCount));
-  }
 
   return {
     seededAt,
-    productCount,
+    productCount: readProductCount(),
     collections,
-    homeCollections,
+    homeCollections: [...homeMap.values()],
     collectionsBySlug,
     categoriesBySlug,
     categoriesByCollectionId,
-    categoryTrees,
-    subcategoriesBySlug,
   };
 }
 
-/** Taxonomy + home catalog snapshot. Reloads when meta.seeded_at changes. */
+function clearDerivedCaches(): void {
+  categoryTreeCache.clear();
+  subcategoryBySlugCache.clear();
+}
+
+/** Sidebar / home taxonomy. Reloads when meta.seeded_at changes. */
 export function getCatalogSnapshot(): CatalogSnapshot {
   const now = Date.now();
-  if (snapshot && now - lastSeedCheckMs < SEED_CHECK_INTERVAL_MS) {
-    return snapshot;
+  if (navSnapshot && now - lastSeedCheckMs < SEED_CHECK_INTERVAL_MS) {
+    return navSnapshot;
   }
   lastSeedCheckMs = now;
 
   const seededAt = getMeta("seeded_at");
-  if (snapshot && loadedSeededAt === seededAt) return snapshot;
-  if (snapshot) hooks.onInvalidate?.();
-  snapshot = loadSnapshot(seededAt);
+  if (navSnapshot && loadedSeededAt === seededAt) return navSnapshot;
+  if (navSnapshot) {
+    hooks.onInvalidate?.();
+    clearDerivedCaches();
+  }
+  navSnapshot = loadNavSnapshot(seededAt);
   loadedSeededAt = seededAt;
-  return snapshot;
+  return navSnapshot;
+}
+
+/** Preload nav snapshot before the first user request. */
+export function warmCatalogCache(): void {
+  getCatalogSnapshot();
+}
+
+/** Subcollections + subcategories for one category page (not full catalog). */
+export function getCategoryTree(categorySlug: string): CategoryTreeSubcollection[] {
+  getCatalogSnapshot();
+  const cached = categoryTreeCache.get(categorySlug);
+  if (cached) return cached;
+
+  const subcollections = qSubcollectionsByCategory.all(categorySlug);
+  const tree: CategoryTreeSubcollection[] = subcollections.map((sub) => ({
+    ...sub,
+    subcategories: qSubcategoriesBySubcollection.all(sub.id),
+  }));
+  categoryTreeCache.set(categorySlug, tree);
+  return tree;
+}
+
+/** Breadcrumb / subcategory pages — single row, not 40k-row scan. */
+export function getSubcategoryBySlug(slug: string): Subcategory | null {
+  getCatalogSnapshot();
+  const cached = subcategoryBySlugCache.get(slug);
+  if (cached !== undefined) return cached;
+
+  const row = qSubcategoryBySlug.get(slug) ?? null;
+  subcategoryBySlugCache.set(slug, row);
+  return row;
 }
 
 export function invalidateCatalogCache(): void {
-  snapshot = null;
+  navSnapshot = null;
   loadedSeededAt = undefined;
   lastSeedCheckMs = 0;
+  clearDerivedCaches();
   hooks.onInvalidate?.();
 }

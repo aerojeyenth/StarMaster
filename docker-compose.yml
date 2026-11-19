@@ -23,11 +23,13 @@ services:
       NODE_ENV: production
       # Set in Coolify to your public HTTPS origin (CSRF)
       APP_ORIGIN: "${APP_ORIGIN:-}"
-      # Optional performance (always-on histograms; see README)
+      # Performance (see README); PERF_TOKEN required for /healthz/perf in production
       PERF_SLOW_MS: "100"
       PERF_SAMPLE_MAX: "2000"
-      # PERF_TOKEN: set in Coolify secrets — required for /healthz/perf in production
+      PERF_TOKEN: "${PERF_TOKEN:-}"
       PERF_SUMMARY_INTERVAL_MS: "300000"
+      # WAL: background PASSIVE checkpoint worker (WAL_CHECKPOINT=0 to disable)
+      WAL_CHECKPOINT_INTERVAL_MS: "60000"
     volumes:
       - starmaster_data:/data
     healthcheck:

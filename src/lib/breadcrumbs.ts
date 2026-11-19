@@ -1,5 +1,5 @@
 import type { BreadcrumbItem } from "../components/layout/breadcrumbs";
-import { getCatalogSnapshot } from "../db/catalog-cache";
+import { getCatalogSnapshot, getSubcategoryBySlug } from "../db/catalog-cache";
 import type { Category, Collection, Product, Subcategory } from "../db/types";
 
 const HOME: BreadcrumbItem = { label: "Home", href: "/" };
@@ -69,7 +69,7 @@ export function breadcrumbsForProduct(
 ): BreadcrumbItem[] {
   const snap = getCatalogSnapshot();
   const category = snap.categoriesBySlug.get(categorySlug);
-  const subcategory = snap.subcategoriesBySlug.get(subcategorySlug);
+  const subcategory = getSubcategoryBySlug(subcategorySlug);
 
   const productCrumb: BreadcrumbItem = {
     label: product.name,

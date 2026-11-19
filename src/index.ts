@@ -7,12 +7,16 @@ import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth
 import { bunCompress } from "./lib/compress";
 import { ensureDataDirs } from "./lib/paths";
 import "./db/client";
+import { warmCatalogCache } from "./db/catalog-cache";
+import { startWalCheckpointWorker } from "./db/checkpoint";
 import { requestTimingMiddleware } from "./db/timing";
 import { api } from "./routes/api";
 import { pages } from "./routes/pages";
 
 ensureDataDirs();
 startGuestCleanup();
+warmCatalogCache();
+startWalCheckpointWorker();
 
 const app = new Hono<{ Variables: AppVariables }>();
 
