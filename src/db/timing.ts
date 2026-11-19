@@ -8,7 +8,7 @@ import {
   record,
   requestPerf,
 } from "../lib/perf";
-import { isStaticAssetPath } from "../lib/static-paths";
+import { isOptimizedImagePath, isStaticAssetPath } from "../lib/static-paths";
 
 function shortSql(sql: string): string {
   const flat = sql.replace(/\s+/g, " ").trim();
@@ -89,10 +89,13 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
   const ct = contentType(c);
   const isHtml = ct === "text/html";
   let metric: PerfMetric;
-  let slowKind: "page" | "api" | "static";
+  let slowKind: "page" | "api" | "static" | "image";
   if (isHtml) {
     metric = "http.page";
     slowKind = "page";
+  } else if (isOptimizedImagePath(c.req.path)) {
+    metric = "http.image";
+    slowKind = "image";
   } else if (isStaticAssetPath(c.req.path)) {
     metric = "http.static";
     slowKind = "static";

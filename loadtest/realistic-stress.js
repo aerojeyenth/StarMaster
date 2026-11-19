@@ -242,7 +242,7 @@ export function pollPerf(data) {
   if (res.status === 200) {
     try {
       const body = JSON.parse(res.body);
-      for (const key of ["http.page", "http.api", "http.static", "db.query"]) {
+      for (const key of ["http.page", "http.api", "http.static", "http.image", "db.query"]) {
         const m = body[key];
         if (!m?.n) continue;
         const minMax =

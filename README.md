@@ -52,8 +52,9 @@ Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99 / 
 | ------------- | ----------------------------------------------------- |
 | `db.query`    | Single SQLite statement                               |
 | `http.page`   | HTML document handler time (server TTFB proxy)        |
-| `http.api`    | Non-HTML API handlers (`/api/*`, images, etc.)        |
+| `http.api`    | Non-HTML API handlers (`/api/*`, search, cart, …)   |
 | `http.static` | Bundled JS/CSS/SVG (`/datastar.js`, `/styles.css`, …) |
+| `http.image`  | On-demand WebP at `/img/:key` (disk cache + resize)  |
 | `sse.initial` | `GET /api/sse/cart` until the first SSE patch         |
 | `sse.oneshot` | Datastar one-shot SSE (e.g. auth form errors)         |
 
@@ -62,7 +63,7 @@ Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99 / 
 With `PERF_TOKEN` set, send **either** (not both required) a Bearer header or `?token=`:  
 `/healthz/perf?token=YOUR_TOKEN` or `Authorization: Bearer YOUR_TOKEN`. Query tokens are convenient but can end up in logs and history; prefer the header for scripted access.
 
-**Slow tail in logs:** `[slow:db]`, `[slow:page]`, `[slow:api]`, `[slow:static]`, `[slow:sse:initial]`, `[slow:sse:oneshot]`
+**Slow tail in logs:** `[slow:db]`, `[slow:page]`, `[slow:api]`, `[slow:static]`, `[slow:image]`, `[slow:sse:initial]`, `[slow:sse:oneshot]`
 
 **Static at the edge:** Production images run `bun run precompress:static` at build time (`public/precompressed/*.br` / `*.gz`). Origin serves pre-encoded bytes and skips runtime Brotli on static paths. For real traffic, put a CDN or Traefik response cache in front of `*.js`, `/styles.css`, and other immutable assets so stress runs measure HTML/API on origin, not repeated full static downloads.
 

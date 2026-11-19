@@ -10,3 +10,8 @@ export const STATIC_ASSET_PATHS = new Set([
 export function isStaticAssetPath(path: string): boolean {
   return STATIC_ASSET_PATHS.has(path);
 }
+
+/** On-demand WebP variants from `serveOptimizedImage` (`GET /img/:key`). */
+export function isOptimizedImagePath(path: string): boolean {
+  return path.startsWith("/img/");
+}

@@ -206,6 +206,14 @@ export function startGuestCleanup() {
 }
 
 export async function authMiddleware(c: Context, next: Next) {
+  // Public cacheable asset — skip session lookup (N images/page would N× SQLite otherwise).
+  if (c.req.path.startsWith("/img/")) {
+    c.set("user", null);
+    c.set("tabId", "");
+    await next();
+    return;
+  }
+
   c.set("user", getUserFromRequest(c));
   c.set("tabId", isValidTabId(getCookie(c, TAB_COOKIE)) ? getCookie(c, TAB_COOKIE)! : "");
   await next();

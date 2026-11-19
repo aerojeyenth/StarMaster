@@ -5,6 +5,7 @@ export type PerfMetric =
   | "http.page"
   | "http.api"
   | "http.static"
+  | "http.image"
   | "sse.initial"
   | "sse.oneshot";
 
@@ -35,6 +36,7 @@ const METRIC_KEYS: PerfMetric[] = [
   "http.page",
   "http.api",
   "http.static",
+  "http.image",
   "sse.initial",
   "sse.oneshot",
 ];
@@ -102,7 +104,14 @@ function formatLabels(labels: Record<string, string | number | undefined> | unde
   return parts.length ? ` ${parts.join(" ")}` : "";
 }
 
-export type SlowLogKind = "db" | "page" | "api" | "static" | "sse:initial" | "sse:oneshot";
+export type SlowLogKind =
+  | "db"
+  | "page"
+  | "api"
+  | "static"
+  | "image"
+  | "sse:initial"
+  | "sse:oneshot";
 
 export function record(
   metric: PerfMetric,

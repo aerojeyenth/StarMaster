@@ -112,7 +112,7 @@ Or query snapshots without jq:
 curl -fsS -H "Authorization: Bearer $PERF_TOKEN" "$BASE_URL/healthz/perf"
 ```
 
-If `PERF_TOKEN` is set for k6, the script also logs rolling `http.page`, `http.api`, `http.static`, and `db.query` percentiles from the app process every 15s.
+If `PERF_TOKEN` is set for k6, the script also logs rolling `http.page`, `http.api`, `http.static`, `http.image`, and `db.query` percentiles from the app process every 15s.
 
 ## Traffic mix
 

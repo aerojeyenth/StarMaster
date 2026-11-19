@@ -1,4 +1,5 @@
-import { unlink } from "node:fs/promises";
+import { statSync } from "node:fs";
+import { rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { ensureDataDirs, IMAGE_CACHE_DIR, ORIGINALS_DIR } from "./paths";
 
@@ -95,15 +96,19 @@ export async function serveOptimizedImage(
   const quality = clampQuality(qualityRaw ? Number(qualityRaw) : undefined);
   const cacheName = `${key}-w${width}-q${quality}.webp`;
   const cachePath = join(IMAGE_CACHE_DIR, cacheName);
-  const cached = Bun.file(cachePath);
 
-  if (await cached.exists()) {
-    return new Response(cached, {
-      headers: {
-        "Content-Type": "image/webp",
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
-    });
+  try {
+    const st = statSync(cachePath);
+    if (st.isFile() && st.size > 0) {
+      return new Response(Bun.file(cachePath), {
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
+  } catch {
+    // Cache miss — generate below.
   }
 
   const flightKey = cacheName;
@@ -113,12 +118,7 @@ export async function serveOptimizedImage(
       const bytes = await transformOriginal(key, width, quality);
       const tmp = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
       await Bun.write(tmp, bytes);
-      await Bun.write(cachePath, Bun.file(tmp));
-      try {
-        await unlink(tmp);
-      } catch {
-        // Best-effort temp cleanup.
-      }
+      await rename(tmp, cachePath);
       return bytes;
     })().finally(() => {
       inFlight.delete(flightKey);
