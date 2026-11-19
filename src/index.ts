@@ -5,6 +5,7 @@ import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth";
 import { bunCompress } from "./lib/compress";
+import { getMinifiedStylesCss } from "./lib/minified-styles";
 import { ensureDataDirs } from "./lib/paths";
 import "./db/client";
 import { warmCatalogCache } from "./db/catalog-cache";
@@ -76,16 +77,14 @@ app.use("*", authMiddleware);
 const CACHE_DAY = "public, max-age=86400, stale-while-revalidate=604800";
 const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
 
-app.use(
-  "/styles.css",
-  serveStatic({
-    path: "./public/styles.css",
-    onFound: (_path, c) => {
-      // Short cache + revalidate so CSS edits show up without fingerprinting.
-      c.header("Cache-Control", "public, max-age=60, must-revalidate");
-    },
-  }),
-);
+app.get("/styles.css", async (c) => {
+  const { body, etag } = await getMinifiedStylesCss();
+  c.header("Content-Type", "text/css; charset=utf-8");
+  // Short cache + revalidate so CSS edits show up without fingerprinting.
+  c.header("Cache-Control", "public, max-age=60, must-revalidate");
+  c.header("ETag", etag);
+  return c.body(body);
+});
 app.use(
   "/datastar.js",
   serveStatic({
