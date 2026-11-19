@@ -62,6 +62,17 @@ export async function servePrecompressed(
     return notModified(c, opts.cacheControl, opts.etag);
   }
 
+  // Runtime bodies (e.g. minified styles.css) must win over build-time sidecars —
+  // otherwise ETag tracks the fresh file while clients still get stale .br/.gz bytes.
+  if (opts.rawBody) {
+    c.header("Content-Type", opts.contentType);
+    c.header("Cache-Control", opts.cacheControl);
+    if (opts.etag) c.header("ETag", opts.etag);
+    const body = new Uint8Array(opts.rawBody.byteLength);
+    body.set(opts.rawBody);
+    return c.body(body);
+  }
+
   const encoding = selectPrecompressedEncoding(c.req.header("Accept-Encoding"));
   if (encoding) {
     const sidecar = sidecarPath(assetKey, encoding);
@@ -73,15 +84,6 @@ export async function servePrecompressed(
       if (opts.etag) c.header("ETag", opts.etag);
       return c.body(Bun.file(sidecar));
     }
-  }
-
-  if (opts.rawBody) {
-    c.header("Content-Type", opts.contentType);
-    c.header("Cache-Control", opts.cacheControl);
-    if (opts.etag) c.header("ETag", opts.etag);
-    const body = new Uint8Array(opts.rawBody.byteLength);
-    body.set(opts.rawBody);
-    return c.body(body);
   }
 
   const diskPath = join(import.meta.dir, "../../public", assetKey);
