@@ -624,11 +624,17 @@ input {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .sidebar a {
-  display: block;
-  padding: 0.25rem 0;
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 2px;
   font-size: 0.75rem;
   color: var(--text-strong);
 }
@@ -689,13 +695,21 @@ input {
   padding-bottom: 1rem;
 }
 
+.category-grid {
+  gap: 0.75rem;
+}
+
 .category-tile {
+  box-sizing: border-box;
   width: 125px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
   gap: 0.35rem;
+  min-block-size: 44px;
+  padding: 0.5rem 0.35rem;
   font-size: 0.75rem;
 }
 
@@ -713,12 +727,17 @@ input {
 .subcategory-card,
 .product-card {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
   width: 100%;
   max-width: 250px;
   border: 1px solid var(--border);
   padding: 0.5rem 1rem;
   text-decoration: none;
+}
+
+.subcategory-card {
+  min-block-size: 44px;
 }
 
 .subcategory-card:hover,
@@ -1228,7 +1247,10 @@ input {
   .btn-primary,
   .btn-outline,
   .icon-btn,
-  .auth-form input {
+  .auth-form input,
+  .sidebar a,
+  .category-tile,
+  .subcategory-card {
     min-block-size: 48px;
   }
 }
