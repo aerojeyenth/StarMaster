@@ -15,6 +15,12 @@ import {
   getSubcategoryDetails,
 } from "../db/queries";
 import { type AppVariables, ensureTabId, isRegisteredUser } from "../lib/auth";
+import {
+  breadcrumbsForCategory,
+  breadcrumbsForCollection,
+  breadcrumbsForProduct,
+  breadcrumbsForSubcategory,
+} from "../lib/breadcrumbs";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
 import { CollectionPage } from "../pages/collection";
@@ -143,6 +149,7 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
     layout({
       ...pageContext(c),
       title: product.name,
+      breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
       body: ProductPage(category, subcategory, product, related),
     }),
   );
@@ -168,6 +175,7 @@ pages.get("/products/:category/:subcategory", (c) => {
     layout({
       ...pageContext(c),
       title: details.subcategory.name,
+      breadcrumbs: breadcrumbsForSubcategory(category, details.subcategory),
       body: SubcategoryPage(category, details.subcategory, details.products),
     }),
   );
@@ -192,6 +200,7 @@ pages.get("/products/:category", (c) => {
     layout({
       ...pageContext(c),
       title: details.category.name,
+      breadcrumbs: breadcrumbsForCategory(details.category),
       body: CategoryPage(details.category, details.subcollections),
     }),
   );
@@ -232,6 +241,7 @@ pages.get("/:collection", (c) => {
     layout({
       ...pageContext(c),
       title: details.collection.name,
+      breadcrumbs: breadcrumbsForCollection(details.collection),
       body: CollectionPage(details.collection, details.categories),
     }),
   );

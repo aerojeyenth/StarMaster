@@ -27,11 +27,7 @@ export type WritePatchOptions = {
   mode?: PatchElementsMode;
 };
 
-export function writePatch(
-  stream: SSEStreamingApi,
-  html: string,
-  options?: WritePatchOptions,
-) {
+export function writePatch(stream: SSEStreamingApi, html: string, options?: WritePatchOptions) {
   // Hono's writeSSE already prefixes each line with `data: `.
   // Only add Datastar's `elements ` line prefix here — otherwise multiline
   // patches become `data: data: elements ...` and Datastar ignores them.
@@ -39,11 +35,7 @@ export function writePatch(
   if (options?.mode) {
     lines.push(`mode ${options.mode}`);
   }
-  lines.push(
-    ...html
-      .split(/\r\n|\r|\n/)
-      .map((line) => `elements ${line}`),
-  );
+  lines.push(...html.split(/\r\n|\r|\n/).map((line) => `elements ${line}`));
   const data = lines.join("\n");
 
   return stream.writeSSE({

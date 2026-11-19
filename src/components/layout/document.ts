@@ -1,6 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
+import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { Sidebar } from "./sidebar";
@@ -21,6 +22,7 @@ export type LayoutOpts = {
    * order-cart patches.
    */
   cartSseChannel?: "order-cart";
+  breadcrumbs?: BreadcrumbItem[];
 };
 
 export function layout(opts: LayoutOpts) {
@@ -76,8 +78,8 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="preload" href="/styles.css?v=14" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=14" />
+  <link rel="preload" href="/styles.css?v=15" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=15" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
@@ -93,8 +95,9 @@ export function layout(opts: LayoutOpts) {
   ${Header(opts.user, opts.cartCount, withSidebar)}
 
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
-    ${withSidebar
-      ? html`<input
+    ${
+      withSidebar
+        ? html`<input
           type="checkbox"
           id="sidebar-toggle"
           class="visually-hidden sidebar-toggle-input"
@@ -103,8 +106,10 @@ export function layout(opts: LayoutOpts) {
           <span class="visually-hidden">Close categories</span>
         </label>
         ${Sidebar(opts.collections)}`
-      : raw("")}
+        : raw("")
+    }
     <main id="main-content" class="main-content">
+      ${opts.breadcrumbs?.length ? Breadcrumbs(opts.breadcrumbs) : raw("")}
       ${typeof opts.body === "string" ? raw(opts.body) : opts.body}
     </main>
   </div>

@@ -707,6 +707,79 @@ input {
   padding: 0 1rem 1rem;
 }
 
+.breadcrumb {
+  margin-block: 0.5rem 0.75rem;
+}
+
+.breadcrumb > ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.breadcrumb > ol > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.breadcrumb > ol > li + li::before {
+  content: "/" / "";
+  margin-inline-end: 0.35rem;
+  color: var(--muted);
+}
+
+.breadcrumb > ol > li > a {
+  position: relative;
+  display: inline-block;
+  padding-block: 0.2rem;
+  color: var(--text-strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.12em;
+}
+
+.breadcrumb > ol > li > a:hover {
+  color: var(--accent1);
+}
+
+.breadcrumb > ol > li > a:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent1);
+  outline-offset: 2px;
+}
+
+.breadcrumb > ol > li:last-child > a {
+  font-weight: 600;
+  color: var(--text-strong);
+  text-decoration-color: transparent;
+}
+
+.breadcrumb > ol > li:last-child > a:hover {
+  color: var(--text-strong);
+}
+
+.breadcrumb > ol > li:last-child {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: min(100%, 16rem);
+}
+
+.breadcrumb > ol > li:last-child > a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 100%;
+}
+
 .with-sidebar .main-content {
   width: 100%;
 }
@@ -1287,6 +1360,15 @@ input {
 }
 
 @media (max-width: 767px) {
+  .breadcrumb > ol {
+    font-size: 0.6875rem;
+    gap: 0.1rem 0.25rem;
+  }
+
+  .breadcrumb > ol > li > a {
+    padding-block: 0.15rem;
+  }
+
   .header-main {
     grid-template-columns: auto minmax(0, 1fr) minmax(5rem, 1fr) auto;
     grid-template-areas: "menu logo search links";
