@@ -37,7 +37,7 @@ export function layout(opts: LayoutOpts) {
   // Cart badge HTML is server-rendered; SSE is only for live updates. Start after
   // load so the long-lived stream is not on Lighthouse's critical request chain.
   const cartSseAttr = raw(
-    `data-on:load__window="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
+    `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
   );
 
   return html`<!doctype html>
@@ -76,7 +76,8 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="stylesheet" href="/styles.css?v=10" />
+  <link rel="preload" href="/styles.css?v=12" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=12" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
@@ -90,10 +91,20 @@ export function layout(opts: LayoutOpts) {
   ${cartSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
-  ${Header(opts.user, opts.cartCount)}
+  ${Header(opts.user, opts.cartCount, withSidebar)}
 
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
-    ${withSidebar ? Sidebar(opts.collections) : raw("")}
+    ${withSidebar
+      ? html`<input
+          type="checkbox"
+          id="sidebar-toggle"
+          class="visually-hidden sidebar-toggle-input"
+        />
+        <label class="sidebar-scrim" for="sidebar-toggle">
+          <span class="visually-hidden">Close categories</span>
+        </label>
+        ${Sidebar(opts.collections)}`
+      : raw("")}
     <main id="main-content" class="main-content">
       ${typeof opts.body === "string" ? raw(opts.body) : opts.body}
     </main>
