@@ -13,7 +13,8 @@
     "lint:fix": "biome check --write .",
     "loadtest:stress": "k6 run loadtest/realistic-stress.js",
     "loadtest:1k": "K6_VUS_MAX=1000 k6 run loadtest/realistic-stress.js",
-    "loadtest:3k": "K6_VUS_MAX=3000 k6 run loadtest/realistic-stress.js"
+    "loadtest:3k": "K6_VUS_MAX=3000 k6 run loadtest/realistic-stress.js",
+    "precompress:static": "bun scripts/precompress-static.ts"
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",

@@ -1,9 +1,17 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-export type PerfMetric = "db.query" | "http.page" | "http.api" | "sse.initial" | "sse.oneshot";
+export type PerfMetric =
+  | "db.query"
+  | "http.page"
+  | "http.api"
+  | "http.static"
+  | "sse.initial"
+  | "sse.oneshot";
 
 export type PercentileSummary = {
   n: number;
+  min: number;
+  max: number;
   p50: number;
   p90: number;
   p99: number;
@@ -17,13 +25,14 @@ export type RequestPerfStats = {
 };
 
 export const PERF_SLOW_MS = Number(process.env.PERF_SLOW_MS ?? 100);
-export const PERF_SAMPLE_MAX = Math.max(1, Number(process.env.PERF_SAMPLE_MAX ?? 2000));
+export const PERF_SAMPLE_MAX = Math.max(1, Number(process.env.PERF_SAMPLE_MAX ?? 500_000));
 const SUMMARY_INTERVAL_MS = Number(process.env.PERF_SUMMARY_INTERVAL_MS ?? 0);
 
 const METRIC_KEYS: PerfMetric[] = [
   "db.query",
   "http.page",
   "http.api",
+  "http.static",
   "sse.initial",
   "sse.oneshot",
 ];
@@ -64,6 +73,8 @@ export function percentiles(metric: PerfMetric): PercentileSummary {
   const samples = [...(reservoirs.get(metric) ?? [])].sort((a, b) => a - b);
   return {
     n: samples.length,
+    min: samples.length ? roundMs(samples[0]!) : 0,
+    max: samples.length ? roundMs(samples[samples.length - 1]!) : 0,
     p50: percentile(samples, 50),
     p90: percentile(samples, 90),
     p99: percentile(samples, 99),
@@ -88,7 +99,7 @@ function formatLabels(labels: Record<string, string | number | undefined> | unde
   return parts.length ? ` ${parts.join(" ")}` : "";
 }
 
-export type SlowLogKind = "db" | "page" | "api" | "sse:initial" | "sse:oneshot";
+export type SlowLogKind = "db" | "page" | "api" | "static" | "sse:initial" | "sse:oneshot";
 
 export function record(
   metric: PerfMetric,
@@ -105,7 +116,7 @@ function logPerfSummary() {
   const parts = METRIC_KEYS.map((k) => {
     const p = percentiles(k);
     if (p.n === 0) return `${k}:n=0`;
-    return `${k}:n=${p.n} p50=${p.p50} p90=${p.p90} p99=${p.p99}`;
+    return `${k}:n=${p.n} min=${p.min} max=${p.max} p50=${p.p50} p90=${p.p90} p99=${p.p99}`;
   });
   console.log(`[perf:summary] ${parts.join(" | ")}`);
 }

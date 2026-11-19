@@ -25,7 +25,7 @@ services:
       APP_ORIGIN: "${APP_ORIGIN:-}"
       # Performance (see README); PERF_TOKEN required for /healthz/perf in production
       PERF_SLOW_MS: "100"
-      PERF_SAMPLE_MAX: "2000"
+      PERF_SAMPLE_MAX: "500000"
       PERF_TOKEN: "${PERF_TOKEN:-}"
       PERF_SUMMARY_INTERVAL_MS: "300000"
       # WAL: background PASSIVE checkpoint worker (WAL_CHECKPOINT=0 to disable)

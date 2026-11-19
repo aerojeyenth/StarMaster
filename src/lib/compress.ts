@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import { COMPRESSIBLE_CONTENT_TYPE_REGEX } from "hono/compress";
 import { parseAccept } from "hono/utils/accept";
+import { shouldSkipCompressForPath } from "./precompressed";
 
 /**
  * Bun CompressionStream format names differ from HTTP Content-Encoding for
@@ -54,6 +55,10 @@ export function bunCompress(options?: BunCompressOptions): MiddlewareHandler {
 
   return async function bunCompressMiddleware(ctx, next) {
     await next();
+
+    if (shouldSkipCompressForPath(ctx.req.path) || ctx.res.headers.has("Content-Encoding")) {
+      return;
+    }
 
     const contentLength = ctx.res.headers.get("Content-Length");
     const contentType = ctx.res.headers.get("Content-Type");

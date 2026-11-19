@@ -46,29 +46,32 @@ Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster'
 
 ## Performance measurement
 
-Instrumentation is always on: rolling histograms (P50 / P90 / P99), `Server-Timing` on HTML responses, and stdout lines only when something exceeds `PERF_SLOW_MS` (default **100ms**).
+Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99), `Server-Timing` on HTML responses, and stdout lines only when something exceeds `PERF_SLOW_MS` (default **100ms**).
 
-| Metric        | Meaning                                        |
-| ------------- | ---------------------------------------------- |
-| `db.query`    | Single SQLite statement                        |
-| `http.page`   | HTML document handler time (server TTFB proxy) |
-| `http.api`    | Non-HTML API handlers                          |
-| `sse.initial` | `GET /api/sse/cart` until the first SSE patch  |
-| `sse.oneshot` | Datastar one-shot SSE (e.g. auth form errors)  |
+| Metric        | Meaning                                               |
+| ------------- | ----------------------------------------------------- |
+| `db.query`    | Single SQLite statement                               |
+| `http.page`   | HTML document handler time (server TTFB proxy)        |
+| `http.api`    | Non-HTML API handlers (`/api/*`, images, etc.)        |
+| `http.static` | Bundled JS/CSS/SVG (`/datastar.js`, `/styles.css`, …) |
+| `sse.initial` | `GET /api/sse/cart` until the first SSE patch         |
+| `sse.oneshot` | Datastar one-shot SSE (e.g. auth form errors)         |
 
 **Local snapshot:** `curl -s http://localhost:3344/healthz/perf | jq`
 
 With `PERF_TOKEN` set, send **either** (not both required) a Bearer header or `?token=`:  
 `/healthz/perf?token=YOUR_TOKEN` or `Authorization: Bearer YOUR_TOKEN`. Query tokens are convenient but can end up in logs and history; prefer the header for scripted access.
 
-**Slow tail in logs:** `[slow:db]`, `[slow:page]`, `[slow:api]`, `[slow:sse:initial]`, `[slow:sse:oneshot]`
+**Slow tail in logs:** `[slow:db]`, `[slow:page]`, `[slow:api]`, `[slow:static]`, `[slow:sse:initial]`, `[slow:sse:oneshot]`
 
-| Variable                   | Default | Purpose                                             |
-| -------------------------- | ------- | --------------------------------------------------- |
-| `PERF_SLOW_MS`             | `100`   | Log threshold (histograms still record all samples) |
-| `PERF_SAMPLE_MAX`          | `2000`  | Rolling window per metric                           |
-| `PERF_TOKEN`               | unset   | Secret for `/healthz/perf` (`?token=` or Bearer)    |
-| `PERF_SUMMARY_INTERVAL_MS` | off     | Optional periodic `[perf:summary]` log line         |
+**Static at the edge:** Production images run `bun run precompress:static` at build time (`public/precompressed/*.br` / `*.gz`). Origin serves pre-encoded bytes and skips runtime Brotli on static paths. For real traffic, put a CDN or Traefik response cache in front of `*.js`, `/styles.css`, and other immutable assets so stress runs measure HTML/API on origin, not repeated full static downloads.
+
+| Variable                   | Default  | Purpose                                             |
+| -------------------------- | -------- | --------------------------------------------------- |
+| `PERF_SLOW_MS`             | `100`    | Log threshold (histograms still record all samples) |
+| `PERF_SAMPLE_MAX`          | `500000` | Rolling window per metric (≈ tens of MB RAM)        |
+| `PERF_TOKEN`               | unset    | Secret for `/healthz/perf` (`?token=` or Bearer)    |
+| `PERF_SUMMARY_INTERVAL_MS` | off      | Optional periodic `[perf:summary]` log line         |
 
 ### Production (Coolify / Docker)
 

@@ -1,4 +1,3 @@
-import { serveStatic } from "@hono/bun";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
@@ -7,6 +6,7 @@ import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth
 import { bunCompress } from "./lib/compress";
 import { getMinifiedStylesCss } from "./lib/minified-styles";
 import { ensureDataDirs } from "./lib/paths";
+import { servePrecompressed } from "./lib/precompressed";
 import "./db/client";
 import { warmCatalogCache } from "./db/catalog-cache";
 import { startWalCheckpointWorker } from "./db/checkpoint";
@@ -18,6 +18,9 @@ ensureDataDirs();
 startGuestCleanup();
 warmCatalogCache();
 startWalCheckpointWorker();
+void getMinifiedStylesCss().then(() => {
+  console.log("[boot] styles cache warm");
+});
 
 const app = new Hono<{ Variables: AppVariables }>();
 
@@ -79,48 +82,50 @@ const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
 
 app.get("/styles.css", async (c) => {
   const { body, etag } = await getMinifiedStylesCss();
-  c.header("Content-Type", "text/css; charset=utf-8");
-  // Short cache + revalidate so CSS edits show up without fingerprinting.
-  c.header("Cache-Control", "public, max-age=60, must-revalidate");
-  c.header("ETag", etag);
-  return c.body(body);
+  const res = await servePrecompressed(c, "styles.css", {
+    contentType: "text/css; charset=utf-8",
+    cacheControl: "public, max-age=60, must-revalidate",
+    etag,
+    rawBody: body,
+  });
+  return res ?? c.notFound();
 });
-app.use(
-  "/datastar.js",
-  serveStatic({
-    path: "./public/datastar.js",
-    onFound: (_path, c) => {
-      c.header("Cache-Control", CACHE_IMMUTABLE);
-    },
-  }),
-);
-app.use(
-  "/theme.js",
-  serveStatic({
-    path: "./public/theme.js",
-    onFound: (_path, c) => {
-      c.header("Cache-Control", CACHE_DAY);
-    },
-  }),
-);
-app.use(
-  "/popover.min.js",
-  serveStatic({
-    path: "./public/popover.min.js",
-    onFound: (_path, c) => {
-      c.header("Cache-Control", CACHE_IMMUTABLE);
-    },
-  }),
-);
-app.use(
-  "/placeholder.svg",
-  serveStatic({
-    path: "./public/placeholder.svg",
-    onFound: (_path, c) => {
-      c.header("Cache-Control", CACHE_IMMUTABLE);
-    },
-  }),
-);
+
+app.get("/datastar.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "datastar.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_IMMUTABLE,
+    })) ?? c.notFound()
+  );
+});
+
+app.get("/theme.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "theme.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_DAY,
+    })) ?? c.notFound()
+  );
+});
+
+app.get("/popover.min.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "popover.min.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_IMMUTABLE,
+    })) ?? c.notFound()
+  );
+});
+
+app.get("/placeholder.svg", async (c) => {
+  return (
+    (await servePrecompressed(c, "placeholder.svg", {
+      contentType: "image/svg+xml",
+      cacheControl: CACHE_IMMUTABLE,
+    })) ?? c.notFound()
+  );
+});
 
 app.route("/", api);
 app.route("/", pages);

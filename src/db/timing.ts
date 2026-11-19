@@ -3,10 +3,12 @@ import type { Context, Next } from "hono";
 import {
   isLongLivedSsePath,
   PERF_SLOW_MS,
+  type PerfMetric,
   type RequestPerfStats,
   record,
   requestPerf,
 } from "../lib/perf";
+import { isStaticAssetPath } from "../lib/static-paths";
 
 function shortSql(sql: string): string {
   const flat = sql.replace(/\s+/g, " ").trim();
@@ -86,8 +88,18 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
   const total = performance.now() - start;
   const ct = contentType(c);
   const isHtml = ct === "text/html";
-  const metric = isHtml ? "http.page" : "http.api";
-  const slowKind = isHtml ? "page" : "api";
+  let metric: PerfMetric;
+  let slowKind: "page" | "api" | "static";
+  if (isHtml) {
+    metric = "http.page";
+    slowKind = "page";
+  } else if (isStaticAssetPath(c.req.path)) {
+    metric = "http.static";
+    slowKind = "static";
+  } else {
+    metric = "http.api";
+    slowKind = "api";
+  }
 
   record(
     metric,

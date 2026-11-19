@@ -11,6 +11,8 @@ RUN bun install --frozen-lockfile --production
 
 COPY . .
 
+RUN bun run precompress:static
+
 RUN chmod +x docker-entrypoint.sh \
   && mkdir -p /data/originals /data/img-cache
 

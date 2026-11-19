@@ -85,6 +85,53 @@ function pageHeaders(origin, referer) {
   };
 }
 
+/** Per-VU browser-like cache for immutable / revalidatable static assets. */
+const vuStaticCache = {
+  warmed: false,
+  cssEtag: null,
+  jsEtag: null,
+};
+
+function warmStaticCache(baseUrl) {
+  if (vuStaticCache.warmed) return;
+  const css = http.get(`${baseUrl}/styles.css`, {
+    tags: { name: "GET styles.css warm" },
+    timeout: "30s",
+  });
+  const js = http.get(`${baseUrl}/datastar.js`, {
+    tags: { name: "GET datastar.js warm" },
+    timeout: "30s",
+  });
+  if (css.status === 200) {
+    vuStaticCache.cssEtag = css.headers.Etag || css.headers.ETag;
+  }
+  if (js.status === 200) {
+    vuStaticCache.jsEtag = js.headers.Etag || js.headers.ETag;
+  }
+  vuStaticCache.warmed = true;
+}
+
+function revalidateStatic(baseUrl) {
+  warmStaticCache(baseUrl);
+  const headers = (etag) => (etag ? { "If-None-Match": etag } : {});
+  const css = http.get(`${baseUrl}/styles.css`, {
+    headers: headers(vuStaticCache.cssEtag),
+    tags: { name: "GET styles.css" },
+    timeout: "30s",
+  });
+  const js = http.get(`${baseUrl}/datastar.js`, {
+    headers: headers(vuStaticCache.jsEtag),
+    tags: { name: "GET datastar.js" },
+    timeout: "30s",
+  });
+  check(css, {
+    "styles ok": (r) => r.status === 200 || r.status === 304,
+  });
+  check(js, {
+    "datastar ok": (r) => r.status === 200 || r.status === 304,
+  });
+}
+
 export function browse(data) {
   const jar = http.cookieJar();
   const { baseUrl, origin, searchTerms, paths } = data;
@@ -131,16 +178,7 @@ export function browse(data) {
     });
     check(res, { "search 200": (r) => r.status === 200 });
   } else if (roll < 90) {
-    const css = http.get(`${baseUrl}/styles.css`, {
-      tags: { name: "GET styles.css" },
-      timeout: "30s",
-    });
-    const js = http.get(`${baseUrl}/datastar.js`, {
-      tags: { name: "GET datastar.js" },
-      timeout: "30s",
-    });
-    check(css, { "styles 200": (r) => r.status === 200 });
-    check(js, { "datastar 200": (r) => r.status === 200 });
+    revalidateStatic(baseUrl);
   } else {
     const productPath = pickRandom(paths.products);
     if (!productPath) {
@@ -204,16 +242,15 @@ export function pollPerf(data) {
   if (res.status === 200) {
     try {
       const body = JSON.parse(res.body);
-      const page = body["http.page"];
-      const db = body["db.query"];
-      if (page?.n) {
+      for (const key of ["http.page", "http.api", "http.static", "db.query"]) {
+        const m = body[key];
+        if (!m?.n) continue;
+        const minMax =
+          m.min !== undefined && m.max !== undefined
+            ? ` min=${m.min} max=${m.max}`
+            : "";
         console.log(
-          `[perf] http.page n=${page.n} p50=${page.p50} p90=${page.p90} p99=${page.p99}`,
-        );
-      }
-      if (db?.n) {
-        console.log(
-          `[perf] db.query n=${db.n} p50=${db.p50} p90=${db.p90} p99=${db.p99}`,
+          `[perf] ${key} n=${m.n}${minMax} p50=${m.p50} p90=${m.p90} p99=${m.p99}`,
         );
       }
     } catch {

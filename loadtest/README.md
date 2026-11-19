@@ -112,7 +112,7 @@ Or query snapshots without jq:
 curl -fsS -H "Authorization: Bearer $PERF_TOKEN" "$BASE_URL/healthz/perf"
 ```
 
-If `PERF_TOKEN` is set for k6, the script also logs rolling `http.page` and `db.query` percentiles from the app process every 15s.
+If `PERF_TOKEN` is set for k6, the script also logs rolling `http.page`, `http.api`, `http.static`, and `db.query` percentiles from the app process every 15s.
 
 ## Traffic mix
 
@@ -123,7 +123,7 @@ Per iteration (approximate):
 | 35% | Collection or category HTML |
 | 25% | Product (or category) HTML |
 | 20% | `GET /api/search?q=...` |
-| 10% | `styles.css` + `datastar.js` |
+| 10% | `styles.css` + `datastar.js` (first fetch per VU, then `If-None-Match` revalidation) |
 | 10% | Product page then `POST /api/cart/add` (tab cookie + `Origin`) |
 
 Setup discovers URLs from live `/` (and drills category/subcategory if needed).
@@ -132,7 +132,7 @@ Setup discovers URLs from live `/` (and drills category/subcategory if needed).
 
 | `K6_VUS_MAX` | Default thresholds (when `K6_STRICT_THRESHOLDS` unset or not `0`) |
 | ------------ | ----------------------------------------------------------------- |
-| &lt; 1000 | &lt; 2% errors, p(95) &lt; 3000ms |
+| &lt; 1000 | &lt; 2% errors, p(95) &lt; 3000ms global; tagged `GET api search` / `POST cart add` p(95) &lt; 500ms |
 | ≥ 1000 | &lt; 5% errors, p(95) &lt; 10000ms |
 | any + `K6_STRICT_THRESHOLDS=0` | none (run always exits 0 unless k6 crashes) |
 
@@ -145,6 +145,10 @@ Tune in [`realistic-stress.js`](realistic-stress.js) / [`lib/env.js`](lib/env.js
 3. **No auth load** — Login/signup are rate-limited (20 / 15 min / IP); scripts do not hit `/auth/*`.
 4. **Coordinate** — Stress on shared prod can affect real users; prefer off-peak for the first high-VU run.
 5. **CSRF** — If cart posts return **403**, confirm `ORIGIN` matches the Coolify `APP_ORIGIN` exactly (scheme + host).
+
+## Static at the edge
+
+Origin serves precompressed sidecars (`bun run precompress:static` in the Docker build). Under high VU counts, uncached static still competes for the same Bun event loop — use **CDN or Traefik response caching** for `*.js` and `/styles.css` so `/healthz/perf` **`http.api`** reflects API/HTML work. Track origin static separately via **`http.static`**.
 
 ## Files
 

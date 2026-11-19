@@ -84,5 +84,7 @@ export function loadThresholds(vuMax) {
   return {
     http_req_failed: ["rate<0.02"],
     http_req_duration: ["p(95)<3000"],
+    "http_req_duration{name:GET api search}": ["p(95)<500"],
+    "http_req_duration{name:POST cart add}": ["p(95)<500"],
   };
 }
