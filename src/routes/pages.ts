@@ -54,6 +54,7 @@ function pageContext(c: {
     nonce: c.get("secureHeadersNonce") ?? "",
     cartCount: cartOwner ? getCartCount(cartOwner.id) : 0,
     collections: getCollections(),
+    cartOwner,
   };
 }
 
@@ -91,12 +92,13 @@ pages.get("/architecture", (c) => {
 
 pages.get("/order", (c) => {
   const ctx = pageContext(c);
-  // Guests: empty SSR shell; order-cart SSE hydrates from tabId-backed guest.
-  const items = ctx.user ? getDetailedCart(ctx.user.id) : [];
+  // SSR lines for tab-backed guests (existing row only); SSE still patches live updates.
+  const items = ctx.cartOwner ? getDetailedCart(ctx.cartOwner.id) : [];
+  const { cartOwner: _cartOwner, ...layoutCtx } = ctx;
 
   return c.html(
     layout({
-      ...ctx,
+      ...layoutCtx,
       title: "Order",
       withSidebar: false,
       cartSseChannel: "order-cart",
