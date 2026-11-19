@@ -1,6 +1,21 @@
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 
-export function UsernameField(id: string) {
+export type FieldAria = {
+  /** Datastar signal name, e.g. `_orderAuthError`. */
+  errorSignal: string;
+  /** Error slot element id, e.g. `order-login-error`. */
+  errorId: string;
+};
+
+function ariaAttrs(aria: FieldAria | undefined) {
+  if (!aria) return "";
+  const { errorSignal, errorId } = aria;
+  return raw(
+    `data-attr:aria-invalid="$${errorSignal} ? 'true' : 'false'" data-attr:aria-describedby="$${errorSignal} ? '${errorId}' : ''"`,
+  );
+}
+
+export function UsernameField(id: string, aria?: FieldAria) {
   return html`
     <div class="field">
       <label for="${id}">Username</label>
@@ -15,12 +30,17 @@ export function UsernameField(id: string) {
         enterkeyhint="next"
         required
         maxlength="50"
+        ${ariaAttrs(aria)}
       />
     </div>
   `;
 }
 
-export function PasswordField(id: string, autocomplete: "current-password" | "new-password") {
+export function PasswordField(
+  id: string,
+  autocomplete: "current-password" | "new-password",
+  aria?: FieldAria,
+) {
   return html`
     <div class="field">
       <label for="${id}">Password</label>
@@ -32,6 +52,7 @@ export function PasswordField(id: string, autocomplete: "current-password" | "ne
         enterkeyhint="done"
         required
         maxlength="100"
+        ${ariaAttrs(aria)}
       />
     </div>
   `;

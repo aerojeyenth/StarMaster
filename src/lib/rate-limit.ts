@@ -6,7 +6,13 @@ type Bucket = { count: number; resetAt: number };
  * Simple in-memory sliding-window rate limiter keyed by client IP.
  * Suitable for single-process Bun; not shared across replicas.
  */
-export function createRateLimiter(opts: { windowMs: number; limit: number; message?: string }) {
+export function createRateLimiter(opts: {
+  windowMs: number;
+  limit: number;
+  message?: string;
+  /** Return a custom limited response; `null` falls back to plain text. */
+  onLimit?: (c: Context) => Response | Promise<Response | null> | null;
+}) {
   const buckets = new Map<string, Bucket>();
   const message = opts.message ?? "Too many requests. Please try again later.";
 
@@ -36,6 +42,8 @@ export function createRateLimiter(opts: { windowMs: number; limit: number; messa
     if (bucket.count > opts.limit) {
       const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       c.header("Retry-After", String(retryAfter));
+      const custom = opts.onLimit ? await opts.onLimit(c) : null;
+      if (custom) return custom;
       return c.text(message, 429);
     }
 

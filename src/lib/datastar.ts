@@ -36,6 +36,29 @@ export function writePatch(stream: SSEStreamingApi, html: string) {
   });
 }
 
+export function writeSignals(stream: SSEStreamingApi, signals: Record<string, unknown>) {
+  return stream.writeSSE({
+    event: "datastar-patch-signals",
+    data: `signals ${JSON.stringify(signals)}`,
+  });
+}
+
+/** One-shot SSE response that patches elements (and optional signals), then closes. */
+export function sseElementPatches(
+  c: Context,
+  htmlFragments: string[],
+  signals?: Record<string, unknown>,
+) {
+  return streamSSE(c, async (stream) => {
+    for (const html of htmlFragments) {
+      await writePatch(stream, html);
+    }
+    if (signals) {
+      await writeSignals(stream, signals);
+    }
+  });
+}
+
 export type PatchFragment =
   | string
   | {

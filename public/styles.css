@@ -832,6 +832,15 @@ input {
 .form-error {
   color: var(--error);
   font-size: 0.875rem;
+  margin: 0;
+}
+
+.form-error:empty {
+  display: none;
+}
+
+.auth-form:has([aria-invalid="true"]) input {
+  border-color: var(--error);
 }
 
 .related-products {

@@ -4,56 +4,95 @@ import { type AuthUser, isRegisteredUser } from "../../lib/auth";
 import { LoginFormFragment } from "../auth/login-forms";
 import { CartItem } from "./cart-item";
 
-export function OrderCartRegion(items: CartLine[], user: AuthUser | null) {
+function OrderCartItems(items: CartLine[]) {
+  if (items.length === 0) {
+    return html`
+      <div id="order-cart-items" class="order-items">
+        <p>No items in cart</p>
+      </div>
+    `;
+  }
+
+  return html`
+    <div id="order-cart-items" class="order-items">
+      <div class="delivery-note">
+        <p class="accent">Delivers in 2-4 weeks</p>
+        <p class="muted">Need this sooner?</p>
+      </div>
+      <div class="cart-list">
+        ${items.map((item) => CartItem(item))}
+      </div>
+    </div>
+  `;
+}
+
+function OrderCartSummary(items: CartLine[]) {
   const total = items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
+  return html`
+    <div id="order-cart-summary" class="summary-box">
+      <p class="summary-total">
+        Merchandise <span>$${total.toFixed(2)}</span>
+      </p>
+      <p class="muted">Applicable shipping and tax will be added.</p>
+    </div>
+  `;
+}
+
+function OrderCartActions(items: CartLine[], user: AuthUser | null) {
   const registered = isRegisteredUser(user);
 
+  if (!registered) {
+    // Kept out of OrderCartRegionString guest patches so cart SSE cannot
+    // replace the form and wipe inline auth errors.
+    return html`
+      <div id="order-cart-actions">
+        ${LoginFormFragment()}
+      </div>
+    `;
+  }
+
+  if (items.length === 0) {
+    return html`<div id="order-cart-actions"></div>`;
+  }
+
+  return html`
+    <div id="order-cart-actions">
+      <form method="post" action="/api/orders/place">
+        <button type="submit" class="btn-primary btn-block">Place Order</button>
+      </form>
+    </div>
+  `;
+}
+
+export function OrderCartRegion(items: CartLine[], user: AuthUser | null) {
   return html`
     <div id="order-cart-region">
       <div class="order-grid">
-        <div class="order-items">
-          ${
-            items.length > 0
-              ? html`
-                <div class="delivery-note">
-                  <p class="accent">Delivers in 2-4 weeks</p>
-                  <p class="muted">Need this sooner?</p>
-                </div>
-                <div class="cart-list">
-                  ${items.map((item) => CartItem(item))}
-                </div>
-              `
-              : html`<p>No items in cart</p>`
-          }
-        </div>
+        ${OrderCartItems(items)}
         <div class="order-summary">
-          <div class="summary-box">
-            <p class="summary-total">
-              Merchandise <span>$${total.toFixed(2)}</span>
-            </p>
-            <p class="muted">Applicable shipping and tax will be added.</p>
-          </div>
-          ${
-            registered
-              ? items.length > 0
-                ? html`
-                  <form method="post" action="/api/orders/place">
-                    <button type="submit" class="btn-primary btn-block">
-                      Place Order
-                    </button>
-                  </form>
-                `
-                : html``
-              : LoginFormFragment()
-          }
+          ${OrderCartSummary(items)}
+          ${OrderCartActions(items, user)}
         </div>
       </div>
     </div>
   `;
 }
 
+function stringify(node: unknown): string {
+  if (typeof node === "string") return node;
+  if (Array.isArray(node)) return node.map(stringify).join("");
+  if (node == null || typeof node === "boolean") return "";
+  return String(node);
+}
+
+/**
+ * Cart SSE / mutation patches. Guests only get items + summary so the login
+ * form (and any inline auth errors) is never replaced by a cart update.
+ */
 export function OrderCartRegionString(items: CartLine[], user: AuthUser | null): string {
-  // Render via html template then stringify for SSE patches.
-  const node = OrderCartRegion(items, user);
-  return Array.isArray(node) ? node.join("") : String(node);
+  const parts = [OrderCartItems(items), OrderCartSummary(items)];
+  if (isRegisteredUser(user)) {
+    parts.push(OrderCartActions(items, user));
+  }
+  return parts.map(stringify).join("");
 }
