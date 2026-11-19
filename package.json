@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "format": "biome format --write .",
     "lint": "biome check .",
-    "lint:fix": "biome check --write ."
+    "lint:fix": "biome check --write .",
+    "loadtest:stress": "k6 run loadtest/realistic-stress.js"
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",
