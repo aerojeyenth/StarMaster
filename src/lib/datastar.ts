@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
+import { record } from "./perf";
 
 /** Channels a cart SSE connection can subscribe to. */
 export type SseChannel = "badge" | "order-cart";
@@ -26,6 +27,24 @@ export type PatchElementsMode = "outer" | "replace";
 export type WritePatchOptions = {
   mode?: PatchElementsMode;
 };
+
+function instrumentFirstPatch(
+  stream: SSEStreamingApi,
+  connectStart: number,
+  onFirst: (elapsedMs: number) => void,
+): SSEStreamingApi {
+  let recorded = false;
+  const writeSSE = stream.writeSSE.bind(stream);
+  stream.writeSSE = async (payload) => {
+    const result = await writeSSE(payload);
+    if (!recorded) {
+      recorded = true;
+      onFirst(performance.now() - connectStart);
+    }
+    return result;
+  };
+  return stream;
+}
 
 export function writePatch(stream: SSEStreamingApi, html: string, options?: WritePatchOptions) {
   // Hono's writeSSE already prefixes each line with `data: `.
@@ -58,6 +77,11 @@ export function sseElementPatches(
   signals?: Record<string, unknown>,
 ) {
   return streamSSE(c, async (stream) => {
+    const connectStart = performance.now();
+    const path = `${c.req.method} ${c.req.path}`;
+    instrumentFirstPatch(stream, connectStart, (ms) => {
+      record("sse.oneshot", ms, { path }, "sse:oneshot");
+    });
     for (const html of htmlFragments) {
       await writePatch(stream, html);
     }
@@ -113,8 +137,6 @@ export function pushToUser(userId: number, htmlFragments: PatchFragment[]) {
   return pushToStreams(userStreamKey(userId), htmlFragments);
 }
 
-let openStreamCount = 0; // TEMP: SSE lifecycle logs
-
 type BunServer = {
   timeout?: (req: Request, seconds: number) => void;
 };
@@ -130,6 +152,13 @@ export function openSse(
   server?.timeout?.(c.req.raw, 0);
 
   return streamSSE(c, async (stream) => {
+    const connectStart = performance.now();
+    const channel = channels.join(",");
+    const path = `${c.req.method} ${c.req.path}`;
+    instrumentFirstPatch(stream, connectStart, (ms) => {
+      record("sse.initial", ms, { channel, key, path }, "sse:initial");
+    });
+
     let set = userStreams.get(key);
     if (!set) {
       set = new Set();
@@ -141,13 +170,9 @@ export function openSse(
       channels: new Set(channels),
     };
     set.add(tracked);
-    openStreamCount += 1; // TEMP: SSE lifecycle logs
-    console.log(`[sse] open ${key} ${channels.join(",")} (open=${openStreamCount})`);
 
     await new Promise<void>((resolve) => {
       stream.onAbort(() => {
-        openStreamCount -= 1; // TEMP: SSE lifecycle logs
-        console.log(`[sse] close ${key} (open=${openStreamCount})`);
         set?.delete(tracked);
         if (set && set.size === 0) {
           userStreams.delete(key);

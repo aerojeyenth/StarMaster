@@ -8,7 +8,7 @@ const databasePath = process.env.DATABASE_PATH ?? "./data/starmaster.db";
 mkdirSync(dirname(databasePath), { recursive: true });
 
 export const db = new Database(databasePath, { create: true });
-instrumentDatabase(db); // TEMP: DB timing logs
+instrumentDatabase(db);
 
 db.exec(`
   PRAGMA journal_mode = WAL;

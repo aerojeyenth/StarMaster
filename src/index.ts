@@ -16,8 +16,6 @@ startGuestCleanup();
 
 const app = new Hono<{ Variables: AppVariables }>();
 
-const isProd = process.env.NODE_ENV === "production";
-
 app.use(
   "*",
   secureHeaders({
@@ -67,9 +65,7 @@ const appOrigins = configuredOrigins(process.env.APP_ORIGIN ?? "");
 
 app.use("*", appOrigins.length > 0 ? csrf({ origin: appOrigins }) : csrf());
 
-if (!isProd) {
-  app.use("*", requestTimingMiddleware);
-}
+app.use("*", requestTimingMiddleware);
 
 app.use("*", authMiddleware);
 

@@ -40,6 +40,7 @@ import {
 import { openSse, pushToStreams, pushToUser, sseElementPatches, writePatch } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
+import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
 import { isValidProductSlug, safeRedirectPath } from "../lib/validate";
 
@@ -105,6 +106,26 @@ const authRateLimit = createRateLimiter({
 });
 
 api.get("/healthz", (c) => c.text("ok", 200, { "Cache-Control": "no-store" }));
+
+api.get("/healthz/perf", (c) => {
+  if (!isPerfEndpointPublic()) {
+    return c.notFound();
+  }
+  const auth = checkPerfAuth({
+    authHeader: c.req.header("Authorization"),
+    queryToken: c.req.query("token"),
+  });
+  if (auth === "missing") {
+    return c.text(
+      "Unauthorized: use Authorization: Bearer <PERF_TOKEN> or /healthz/perf?token=<PERF_TOKEN>",
+      401,
+    );
+  }
+  if (auth === "invalid") {
+    return c.text("Unauthorized", 401);
+  }
+  return c.json(snapshot(), 200, { "Cache-Control": "no-store" });
+});
 
 api.get("/img/:key", async (c) => {
   return serveOptimizedImage(c.req.param("key"), c.req.query("w"), c.req.query("q"));

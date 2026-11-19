@@ -1,12 +1,12 @@
-// TEMP: DB timing instrumentation for diagnosing slow navigations. Remove when done.
 import type { Database, Statement } from "bun:sqlite";
-import { AsyncLocalStorage } from "node:async_hooks";
 import type { Context, Next } from "hono";
-
-const MIN_MS = Number(process.env.DB_LOG_MIN_MS ?? 0);
-
-type RequestStats = { queries: number; dbMs: number };
-const requestStats = new AsyncLocalStorage<RequestStats>();
+import {
+  isLongLivedSsePath,
+  PERF_SLOW_MS,
+  type RequestPerfStats,
+  record,
+  requestPerf,
+} from "../lib/perf";
 
 function shortSql(sql: string): string {
   const flat = sql.replace(/\s+/g, " ").trim();
@@ -21,15 +21,23 @@ function rowCount(result: unknown): string {
   return result == null ? "rows=0" : "rows=1";
 }
 
-function record(sql: string, method: string, ms: number, result: unknown) {
-  const stats = requestStats.getStore();
+function recordQuery(sql: string, method: string, ms: number, result: unknown) {
+  const stats = requestPerf.getStore();
   if (stats) {
     stats.queries += 1;
     stats.dbMs += ms;
   }
-  if (ms >= MIN_MS) {
-    console.log(`[db] ${ms.toFixed(2)}ms ${method} ${rowCount(result)} ${shortSql(sql)}`);
-  }
+  record(
+    "db.query",
+    ms,
+    {
+      method,
+      rows: rowCount(result),
+      route: stats?.route,
+      sql: shortSql(sql),
+    },
+    "db",
+  );
 }
 
 const TIMED_METHODS = ["get", "all", "run", "values"] as const;
@@ -40,27 +48,65 @@ function timeStatement<S extends Statement<any, any>>(stmt: S, sql: string): S {
     (stmt as any)[method] = (...args: unknown[]) => {
       const start = performance.now();
       const result = original(...args);
-      record(sql, method, performance.now() - start, result);
+      recordQuery(sql, method, performance.now() - start, result);
       return result;
     };
   }
   return stmt;
 }
 
-/** Wrap db.query so every prepared statement logs its execution time. */
+/** Wrap db.query so every prepared statement is timed. */
 export function instrumentDatabase(db: Database) {
   const query = db.query.bind(db);
   db.query = ((sql: string) => timeStatement(query(sql), sql)) as typeof db.query;
 }
 
-/** Per-request summary: total time plus DB query count and time. */
-export async function requestTimingMiddleware(c: Context, next: Next) {
-  const stats: RequestStats = { queries: 0, dbMs: 0 };
-  const start = performance.now();
-  await requestStats.run(stats, next);
-  const total = performance.now() - start;
-  console.log(
-    `[req] ${c.req.method} ${c.req.path} ${c.res.status} ${total.toFixed(1)}ms ` +
-      `db=${stats.queries}q/${stats.dbMs.toFixed(2)}ms`,
-  );
+function contentType(c: Context): string {
+  return c.res.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
 }
+
+/** Per-request timing, Server-Timing on HTML, SSE-safe http metrics. */
+export async function requestTimingMiddleware(c: Context, next: Next) {
+  const route = `${c.req.method} ${c.req.path}`;
+  const skipHttpTiming = isLongLivedSsePath(c.req.path);
+  const stats: RequestPerfStats = {
+    queries: 0,
+    dbMs: 0,
+    route,
+    skipHttpTiming,
+  };
+  const start = performance.now();
+
+  await requestPerf.run(stats, async () => {
+    await next();
+  });
+
+  if (skipHttpTiming) return;
+
+  const total = performance.now() - start;
+  const ct = contentType(c);
+  const isHtml = ct === "text/html";
+  const metric = isHtml ? "http.page" : "http.api";
+  const slowKind = isHtml ? "page" : "api";
+
+  record(
+    metric,
+    total,
+    {
+      route,
+      status: c.res.status,
+      db_ms: stats.dbMs.toFixed(2),
+      queries: stats.queries,
+    },
+    slowKind,
+  );
+
+  if (isHtml) {
+    const existing = c.res.headers.get("Server-Timing");
+    const timing = `total;dur=${total.toFixed(1)}, db;dur=${stats.dbMs.toFixed(1)}, queries;desc="${stats.queries}"`;
+    c.header("Server-Timing", existing ? `${existing}, ${timing}` : timing);
+  }
+}
+
+// Re-export for tests / callers that read the slow threshold.
+export const timingSlowMs = PERF_SLOW_MS;

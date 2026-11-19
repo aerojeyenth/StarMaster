@@ -4,7 +4,7 @@ import type { AuthUser } from "../../lib/auth";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";
-import { type SidebarActiveCollection, Sidebar } from "./sidebar";
+import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 
 export type LayoutOpts = {
   title?: string;

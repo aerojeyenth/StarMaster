@@ -6,17 +6,13 @@ export type SidebarActiveCollection = {
   ariaCurrent: "page" | "location";
 };
 
-export function Sidebar(
-  collections: Collection[],
-  activeCollection?: SidebarActiveCollection,
-) {
+export function Sidebar(collections: Collection[], activeCollection?: SidebarActiveCollection) {
   return html`
     <nav class="sidebar" aria-label="Categories">
       <h2>Choose a Category</h2>
       <ul role="list">
         ${collections.map((c) => {
-          const isActive =
-            activeCollection !== undefined && c.slug === activeCollection.slug;
+          const isActive = activeCollection !== undefined && c.slug === activeCollection.slug;
           const ariaCurrent =
             isActive && activeCollection
               ? raw(`aria-current="${activeCollection.ariaCurrent}"`)
