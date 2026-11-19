@@ -1,18 +1,32 @@
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 
-export function Sidebar(collections: Collection[]) {
+export type SidebarActiveCollection = {
+  slug: string;
+  ariaCurrent: "page" | "location";
+};
+
+export function Sidebar(
+  collections: Collection[],
+  activeCollection?: SidebarActiveCollection,
+) {
   return html`
     <nav class="sidebar" aria-label="Categories">
       <h2>Choose a Category</h2>
       <ul role="list">
-        ${collections.map(
-          (c) => html`
+        ${collections.map((c) => {
+          const isActive =
+            activeCollection !== undefined && c.slug === activeCollection.slug;
+          const ariaCurrent =
+            isActive && activeCollection
+              ? raw(`aria-current="${activeCollection.ariaCurrent}"`)
+              : raw("");
+          return html`
             <li>
-              <a href="/${c.slug}">${c.name}</a>
+              <a href="/${c.slug}" ${ariaCurrent}>${c.name}</a>
             </li>
-          `,
-        )}
+          `;
+        })}
       </ul>
     </nav>
   `;

@@ -4,7 +4,7 @@ import type { AuthUser } from "../../lib/auth";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";
-import { Sidebar } from "./sidebar";
+import { type SidebarActiveCollection, Sidebar } from "./sidebar";
 
 export type LayoutOpts = {
   title?: string;
@@ -23,6 +23,8 @@ export type LayoutOpts = {
    */
   cartSseChannel?: "order-cart";
   breadcrumbs?: BreadcrumbItem[];
+  activeCollectionSlug?: string;
+  activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
 };
 
 export function layout(opts: LayoutOpts) {
@@ -41,6 +43,11 @@ export function layout(opts: LayoutOpts) {
   const cartSseAttr = raw(
     `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
   );
+
+  const activeCollection: SidebarActiveCollection | undefined =
+    opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
+      ? { slug: opts.activeCollectionSlug, ariaCurrent: opts.activeCollectionAriaCurrent }
+      : undefined;
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -78,8 +85,8 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="preload" href="/styles.css?v=15" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="preload" href="/styles.css?v=16" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
@@ -105,7 +112,7 @@ export function layout(opts: LayoutOpts) {
         <label class="sidebar-scrim" for="sidebar-toggle">
           <span class="visually-hidden">Close categories</span>
         </label>
-        ${Sidebar(opts.collections)}`
+        ${Sidebar(opts.collections, activeCollection)}`
         : raw("")
     }
     <main id="main-content" class="main-content">

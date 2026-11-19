@@ -20,6 +20,7 @@ import {
   breadcrumbsForCollection,
   breadcrumbsForProduct,
   breadcrumbsForSubcategory,
+  collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
@@ -144,12 +145,19 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
   }
 
   const related = getRelatedProducts(subcategory, product.slug);
+  const activeCollectionSlug = collectionSlugForCategorySlug(category);
 
   return c.html(
     layout({
       ...pageContext(c),
       title: product.name,
       breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
+      ...(activeCollectionSlug
+        ? {
+            activeCollectionSlug,
+            activeCollectionAriaCurrent: "location" as const,
+          }
+        : {}),
       body: ProductPage(category, subcategory, product, related),
     }),
   );
@@ -171,11 +179,19 @@ pages.get("/products/:category/:subcategory", (c) => {
     );
   }
 
+  const activeCollectionSlug = collectionSlugForCategorySlug(category);
+
   return c.html(
     layout({
       ...pageContext(c),
       title: details.subcategory.name,
       breadcrumbs: breadcrumbsForSubcategory(category, details.subcategory),
+      ...(activeCollectionSlug
+        ? {
+            activeCollectionSlug,
+            activeCollectionAriaCurrent: "location" as const,
+          }
+        : {}),
       body: SubcategoryPage(category, details.subcategory, details.products),
     }),
   );
@@ -196,11 +212,19 @@ pages.get("/products/:category", (c) => {
     );
   }
 
+  const activeCollectionSlug = collectionSlugForCategorySlug(categorySlug);
+
   return c.html(
     layout({
       ...pageContext(c),
       title: details.category.name,
       breadcrumbs: breadcrumbsForCategory(details.category),
+      ...(activeCollectionSlug
+        ? {
+            activeCollectionSlug,
+            activeCollectionAriaCurrent: "location" as const,
+          }
+        : {}),
       body: CategoryPage(details.category, details.subcollections),
     }),
   );
@@ -242,6 +266,8 @@ pages.get("/:collection", (c) => {
       ...pageContext(c),
       title: details.collection.name,
       breadcrumbs: breadcrumbsForCollection(details.collection),
+      activeCollectionSlug: details.collection.slug,
+      activeCollectionAriaCurrent: "page",
       body: CollectionPage(details.collection, details.categories),
     }),
   );

@@ -8,6 +8,12 @@ function collectionById(id: number): Collection | undefined {
   return getCatalogSnapshot().collections.find((c) => c.id === id);
 }
 
+export function collectionSlugForCategorySlug(categorySlug: string): string | undefined {
+  const category = getCatalogSnapshot().categoriesBySlug.get(categorySlug);
+  if (!category) return undefined;
+  return collectionById(category.collection_id)?.slug;
+}
+
 function collectionCrumb(collection: Collection): BreadcrumbItem {
   return { label: collection.name, href: `/${collection.slug}` };
 }
