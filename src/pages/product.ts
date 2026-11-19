@@ -35,7 +35,7 @@ export function ProductPage(
           data-attr:disabled="$_addingToCart"
           data-attr:aria-label="$_addingToCart ? 'Adding…' : 'Add to cart'"
           data-class:is-loading="$_addingToCart"
-          data-on:click="document.getElementById('add-to-cart-msg')?.replaceChildren(); @post('/api/cart/add?productSlug=${encodeURIComponent(product.slug)}')"
+          data-on:click="@post('/api/cart/add?productSlug=${encodeURIComponent(product.slug)}')"
         >
           <span class="btn-label-slot" aria-hidden="true">
             <span class="btn-label-idle">Add to cart</span>

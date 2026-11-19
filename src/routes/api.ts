@@ -176,6 +176,7 @@ api.post("/api/cart/add", async (c) => {
 
   return c.body(AddToCartMsgHtml("Item added to cart"), 200, {
     "Content-Type": "text/html; charset=utf-8",
+    "datastar-mode": "replace",
   });
 });
 

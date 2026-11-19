@@ -76,15 +76,14 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="preload" href="/styles.css?v=12" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=12" />
+  <link rel="preload" href="/styles.css?v=13" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
     }
   </script>
   <script src="/theme.js" defer></script>
-  <script src="/cart-feedback.js" defer></script>
 </head>
 <body
   ${tabIdAttr}

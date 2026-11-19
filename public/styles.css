@@ -861,7 +861,19 @@ input {
 }
 
 /* Out of flow so the success line does not shift related products (CLS).
-   Entry motion is driven by WAAPI after each add (see product page click). */
+   Entry motion runs on each replace (datastar-mode: replace + @keyframes). */
+@keyframes add-to-cart-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .add-to-cart-msg {
   position: absolute;
   inset-inline-start: 0;
@@ -869,15 +881,20 @@ input {
   margin: 0;
   white-space: nowrap;
   pointer-events: none;
-  opacity: 0;
 }
 
-.add-to-cart-msg:not(:empty) {
-  opacity: 1;
+.add-to-cart-msg.form-msg-success {
+  animation: add-to-cart-msg-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .add-to-cart:has(.is-loading) .add-to-cart-msg {
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-to-cart-msg.form-msg-success {
+    animation-duration: 1ms;
+  }
 }
 
 .form-msg-success {
