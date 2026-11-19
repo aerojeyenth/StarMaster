@@ -1,8 +1,19 @@
-export function CartBadgeHtml(count: number): string {
+import type { PatchFragment } from "../../lib/datastar";
+
+export function CartBadgeHtml(count: number, opts?: { pulse?: boolean }): string {
+  const pulseClass = opts?.pulse ? " cart-badge-pulse" : "";
   if (count <= 0) {
-    return `<span id="cart-badge" class="cart-badge" hidden></span>`;
+    return `<span id="cart-badge" class="cart-badge${pulseClass}" hidden></span>`;
   }
-  return `<span id="cart-badge" class="cart-badge">${count}</span>`;
+  return `<span id="cart-badge" class="cart-badge${pulseClass}">${count}</span>`;
+}
+
+export function liveCartBadgePatch(count: number): PatchFragment {
+  return {
+    html: CartBadgeHtml(count, { pulse: true }),
+    channel: "badge",
+    mode: "replace",
+  };
 }
 
 export function AddToCartMsgHtml(message: string): string {

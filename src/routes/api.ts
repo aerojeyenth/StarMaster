@@ -5,7 +5,7 @@ import {
   AuthNavHtml,
   safeFormPrefix,
 } from "../components/auth/login-forms";
-import { AddToCartMsgHtml, CartBadgeHtml } from "../components/cart/cart-badge";
+import { AddToCartMsgHtml, CartBadgeHtml, liveCartBadgePatch } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
@@ -170,7 +170,7 @@ api.post("/api/cart/add", async (c) => {
 
   const orderCart = htmlString(OrderCartRegionString(cart, user));
   await pushToStreams(identity.streamKey, [
-    CartBadgeHtml(count),
+    liveCartBadgePatch(count),
     { channel: "order-cart", html: orderCart },
   ]);
 
@@ -199,7 +199,7 @@ api.post("/api/cart/remove", async (c) => {
   const orderCart = htmlString(OrderCartRegionString(cart, user));
 
   await pushToStreams(identity.streamKey, [
-    CartBadgeHtml(count),
+    liveCartBadgePatch(count),
     { channel: "order-cart", html: orderCart },
   ]);
 
@@ -218,7 +218,7 @@ async function handleAuth(c: Context<{ Variables: AppVariables }>, mode: "login"
   const fail = (message: string) => authErrorResponse(c, mode, formPrefix, message);
 
   const succeed = async (userId: number) => {
-    await pushToUser(userId, [CartBadgeHtml(getCartCount(userId))]);
+    await pushToUser(userId, [liveCartBadgePatch(getCartCount(userId))]);
     if (datastar) {
       return sseElementPatches(c, [AuthNavHtml(formPrefix, redirectTo)]);
     }
@@ -277,7 +277,7 @@ api.post("/api/orders/place", async (c) => {
 
   try {
     placeOrder(user.id);
-    await pushToUser(user.id, [CartBadgeHtml(0)]);
+    await pushToUser(user.id, [liveCartBadgePatch(0)]);
     return c.redirect("/order-history", 303);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";

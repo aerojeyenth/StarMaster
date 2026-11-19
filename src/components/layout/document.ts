@@ -76,8 +76,8 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="preload" href="/styles.css?v=13" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=13" />
+  <link rel="preload" href="/styles.css?v=14" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=14" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");

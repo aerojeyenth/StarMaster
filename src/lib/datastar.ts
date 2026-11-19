@@ -21,14 +21,30 @@ export const tabStreamKey = (tabId: string): StreamKey => `tab:${tabId}`;
 /** Open SSE writers keyed by cart identity. */
 export const userStreams = new Map<StreamKey, Set<TrackedStream>>();
 
-export function writePatch(stream: SSEStreamingApi, html: string) {
+export type PatchElementsMode = "outer" | "replace";
+
+export type WritePatchOptions = {
+  mode?: PatchElementsMode;
+};
+
+export function writePatch(
+  stream: SSEStreamingApi,
+  html: string,
+  options?: WritePatchOptions,
+) {
   // Hono's writeSSE already prefixes each line with `data: `.
   // Only add Datastar's `elements ` line prefix here — otherwise multiline
   // patches become `data: data: elements ...` and Datastar ignores them.
-  const data = html
-    .split(/\r\n|\r|\n/)
-    .map((line) => `elements ${line}`)
-    .join("\n");
+  const lines: string[] = [];
+  if (options?.mode) {
+    lines.push(`mode ${options.mode}`);
+  }
+  lines.push(
+    ...html
+      .split(/\r\n|\r|\n/)
+      .map((line) => `elements ${line}`),
+  );
+  const data = lines.join("\n");
 
   return stream.writeSSE({
     event: "datastar-patch-elements",
@@ -64,11 +80,13 @@ export type PatchFragment =
   | {
       html: string;
       channel: SseChannel;
+      mode?: PatchElementsMode;
     };
 
 function normalizeFragment(fragment: PatchFragment): {
   html: string;
   channel: SseChannel;
+  mode?: PatchElementsMode;
 } {
   // Bare strings default to badge — every page has #cart-badge.
   if (typeof fragment === "string") {
@@ -87,7 +105,7 @@ export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment
     try {
       for (const patch of patches) {
         if (!tracked.channels.has(patch.channel)) continue;
-        await writePatch(tracked.stream, patch.html);
+        await writePatch(tracked.stream, patch.html, { mode: patch.mode });
       }
     } catch {
       streams.delete(tracked);
