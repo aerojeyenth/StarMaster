@@ -46,7 +46,7 @@ Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster'
 
 ## Performance measurement
 
-Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99), `Server-Timing` on HTML responses, and stdout lines only when something exceeds `PERF_SLOW_MS` (default **100ms**).
+Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99 / P99.9 as `p999`), `Server-Timing` on HTML responses, and stdout lines only when something exceeds `PERF_SLOW_MS` (default **100ms**).
 
 | Metric        | Meaning                                               |
 | ------------- | ----------------------------------------------------- |

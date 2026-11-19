@@ -15,6 +15,8 @@ export type PercentileSummary = {
   p50: number;
   p90: number;
   p99: number;
+  /** 99.9th percentile */
+  p999: number;
 };
 
 export type RequestPerfStats = {
@@ -78,6 +80,7 @@ export function percentiles(metric: PerfMetric): PercentileSummary {
     p50: percentile(samples, 50),
     p90: percentile(samples, 90),
     p99: percentile(samples, 99),
+    p999: percentile(samples, 99.9),
   };
 }
 
@@ -116,7 +119,7 @@ function logPerfSummary() {
   const parts = METRIC_KEYS.map((k) => {
     const p = percentiles(k);
     if (p.n === 0) return `${k}:n=0`;
-    return `${k}:n=${p.n} min=${p.min} max=${p.max} p50=${p.p50} p90=${p.p90} p99=${p.p99}`;
+    return `${k}:n=${p.n} min=${p.min} max=${p.max} p50=${p.p50} p90=${p.p90} p99=${p.p99} p999=${p.p999}`;
   });
   console.log(`[perf:summary] ${parts.join(" | ")}`);
 }

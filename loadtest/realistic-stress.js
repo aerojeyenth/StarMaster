@@ -250,7 +250,7 @@ export function pollPerf(data) {
             ? ` min=${m.min} max=${m.max}`
             : "";
         console.log(
-          `[perf] ${key} n=${m.n}${minMax} p50=${m.p50} p90=${m.p90} p99=${m.p99}`,
+          `[perf] ${key} n=${m.n}${minMax} p50=${m.p50} p90=${m.p90} p99=${m.p99} p999=${m.p999}`,
         );
       }
     } catch {
