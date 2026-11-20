@@ -32,7 +32,6 @@ export function ProductPage(
           class="btn-primary add-to-cart-btn"
           data-indicator="_addingToCart"
           data-attr:aria-busy="$_addingToCart"
-          data-attr:disabled="$_addingToCart"
           data-on:mousedown='@post("/api/cart/add?productSlug=${encodeURIComponent(product.slug)}")'
         >
           Add to cart
