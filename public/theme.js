@@ -44,7 +44,6 @@
     const next = renderedTheme() === "dark" ? "light" : "dark";
     toggle.setAttribute("aria-pressed", override ? "true" : "false");
     toggle.setAttribute("aria-label", `Switch to ${next} mode`);
-    toggle.textContent = next === "dark" ? "Dark mode" : "Light mode";
   }
 
   applyTheme();

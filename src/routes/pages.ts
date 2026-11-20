@@ -116,8 +116,8 @@ pages.get("/order", (c) => {
   return c.html(
     layout({
       ...layoutCtx,
-      title: "Order",
-      description: metaDescription("Review items in your cart and place your order on StarMaster."),
+      title: "Cart",
+      description: metaDescription("Review items in your cart and check out on StarMaster."),
       withSidebar: false,
       cartSseChannel: "order-cart",
       body: OrderPage(items, ctx.user),
@@ -131,7 +131,7 @@ pages.get("/order-history", (c) => {
   return c.html(
     layout({
       ...ctx,
-      title: "Order History",
+      title: "Orders",
       description: metaDescription("View your past orders and purchase history on StarMaster."),
       withSidebar: false,
       body: OrderHistoryPage(ctx.user, rows),

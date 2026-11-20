@@ -1,122 +1,216 @@
 import { html } from "hono/html";
 
+const toc = [
+  { id: "stack-heading", label: "Stack" },
+  { id: "request-heading", label: "Request flow" },
+  { id: "realtime-heading", label: "Live updates" },
+  { id: "auth-heading", label: "Auth & carts" },
+  { id: "data-heading", label: "Data & media" },
+  { id: "delivery-heading", label: "Delivery & security" },
+  { id: "layout-heading", label: "UI composition" },
+] as const;
+
 export function ArchitecturePage() {
   return html`
-    <article class="architecture-page">
+    <div class="order-page architecture-page">
       <div class="page-heading">
         <h1 id="main-heading" tabindex="-1">Architecture</h1>
+        <p class="page-lede muted">
+          StarMaster is a multi-page catalog and cart demo inspired by NextFaster. The server
+          renders HTML; Datastar keeps the cart and auth forms in sync over SSE—no client SPA
+          framework.
+        </p>
       </div>
 
-      <p class="architecture-lede">
-        StarMaster is a multi-page catalog and cart demo inspired by NextFaster.
-        Pages are server-rendered HTML; interactive bits use Datastar over SSE
-        instead of a client SPA.
-      </p>
-
-      <section class="architecture-section" aria-labelledby="stack-heading">
-        <h2 id="stack-heading">Stack</h2>
-        <ul>
-          <li><strong>Hono</strong> + <code>hono/html</code> for routes and SSR templates</li>
-          <li><strong>Bun</strong> runtime with <code>bun:sqlite</code>, image resize, and password hashing</li>
-          <li><strong>Datastar</strong> for SSE element patches and small client signals</li>
-          <li><strong>SQLite</strong> (WAL) for catalog, carts, sessions, and orders</li>
-        </ul>
-      </section>
-
-      <section class="architecture-section" aria-labelledby="request-heading">
-        <h2 id="request-heading">Request flow</h2>
-        <ol>
-          <li>
-            <code>src/index.ts</code> mounts security middleware (CSP nonce, CSRF,
-            body limits, compression), then auth, then static assets, API, and pages.
-          </li>
-          <li>
-            HTML routes in <code>src/routes/pages.ts</code> mint or reuse a
-            <code>tab_id</code> cookie, load catalog data, and wrap content in
-            <code>layout()</code>.
-          </li>
-          <li>
-            JSON/HTML partial and SSE endpoints live in <code>src/routes/api.ts</code>
-            (search, cart mutations, auth, image serving, health).
-          </li>
+      <nav class="architecture-toc summary-box" aria-labelledby="architecture-toc-heading">
+        <h2 id="architecture-toc-heading" class="architecture-toc-title">On this page</h2>
+        <ol class="architecture-toc-list">
+          ${toc.map(
+            (item) => html`
+              <li><a href="#${item.id}" class="architecture-toc-link">${item.label}</a></li>
+            `,
+          )}
         </ol>
-      </section>
+      </nav>
 
-      <section class="architecture-section" aria-labelledby="auth-heading">
-        <h2 id="auth-heading">Auth and carts</h2>
-        <ul>
-          <li>
-            Registered users get an HTTP-only session cookie. Guests are keyed by
-            browser <code>tab_id</code> (cookie + Datastar <code>$tabId</code> signal).
-          </li>
-          <li>
-            Guest cart rows are created lazily on first add-to-cart, not on every
-            page view.
-          </li>
-          <li>
-            Login can promote or merge a guest cart into the registered user.
-          </li>
-          <li>
-            Every page opens one cart SSE stream for live badge updates; cart
-            mutations also push UI fragments over that stream (including the
-            product-page add confirmation) and return <code>204</code> with no body.
-            The order page also receives full cart patches on the same connection.
-          </li>
-          <li>
-            <code>authMiddleware</code> resolves <code>tabId</code> into request
-            context (cookie, then Datastar signals); cart routes read
-            <code>c.get("user")</code> / <code>c.get("tabId")</code> only.
-          </li>
-        </ul>
-      </section>
+      <div class="architecture-sections">
+        <section class="architecture-card" aria-labelledby="stack-heading">
+          <h2 id="stack-heading">Stack</h2>
+          <dl class="architecture-dl">
+            <div>
+              <dt>Hono</dt>
+              <dd>
+                Routes and SSR with <code>hono/html</code> templates; JSON, HTML partials, and SSE
+                under <code>/api/*</code>.
+              </dd>
+            </div>
+            <div>
+              <dt>Bun</dt>
+              <dd>
+                Runtime with <code>bun:sqlite</code>, on-demand WebP resize, password hashing, and
+                optional Brotli/Zstd/Gzip for HTML.
+              </dd>
+            </div>
+            <div>
+              <dt>Datastar</dt>
+              <dd>
+                SSE <code>datastar-patch-elements</code> and small signals for cart badge, cart
+                page lines, and auth form errors.
+              </dd>
+            </div>
+            <div>
+              <dt>SQLite (WAL)</dt>
+              <dd>Catalog taxonomy, sessions, guest and user carts, mock checkout orders.</dd>
+            </div>
+          </dl>
+        </section>
 
-      <section class="architecture-section" aria-labelledby="data-heading">
-        <h2 id="data-heading">Data and media</h2>
-        <ul>
-          <li>
-            Taxonomy: collections → categories → subcollections → subcategories →
-            products, queried via <code>src/db/queries.ts</code>.
-          </li>
-          <li>
-            <code>bun run seed</code> imports NextFaster dump SQL (local path or
-            downloaded zip). Pages use the dump's public image URLs unless
-            <code>SEED_MIRROR_IMAGES</code> downloads originals under <code>data/</code>.
-          </li>
-          <li>
-            <code>/img/:key</code> serves on-demand WebP variants via Bun's image
-            pipeline with disk cache.
-          </li>
-        </ul>
-      </section>
+        <section class="architecture-card" aria-labelledby="request-heading">
+          <h2 id="request-heading">Request flow</h2>
+          <ol class="architecture-steps">
+            <li>
+              <code>src/index.ts</code> applies document security headers (CSP nonce, CSRF, body
+              limits), compression, auth, then static assets, API, and page routes.
+            </li>
+            <li>
+              Cacheable bytes (<code>/styles.css</code>, bundled JS/SVG, <code>/img/*</code>) skip
+              heavy CSP and use build-time <code>.br</code> / <code>.gz</code> sidecars when
+              present.
+            </li>
+            <li>
+              HTML in <code>src/routes/pages.ts</code> mints or reuses a <code>tab_id</code> cookie,
+              loads catalog snapshots, and wraps the page in <code>layout()</code> with
+              <code>Cache-Control: private, no-cache</code>.
+            </li>
+            <li>
+              Mutations and streams live in <code>src/routes/api.ts</code>—search fragments, cart
+              changes, auth, image variants, health, and <code>/healthz/perf</code>.
+            </li>
+          </ol>
+        </section>
 
-      <section class="architecture-section" aria-labelledby="layout-heading">
-        <h2 id="layout-heading">UI composition</h2>
-        <ul>
-          <li>
-            Shared chrome: header (search, auth popover, cart), optional sidebar
-            taxonomy, fixed footer, skip link to <code>#main-heading</code>.
-          </li>
-          <li>
-            Page modules under <code>src/pages/</code>; reusable fragments under
-            <code>src/components/</code>.
-          </li>
-          <li>
-            Theme preference is stored in <code>localStorage</code> and applied
-            early via a small inline script + <code>/theme.js</code>.
-          </li>
-        </ul>
-      </section>
+        <section class="architecture-card" aria-labelledby="realtime-heading">
+          <h2 id="realtime-heading">Live updates</h2>
+          <ul class="architecture-list">
+            <li>
+              Every document opens one cart SSE stream after load
+              (<code>GET /api/sse/cart</code>) so Lighthouse does not count it on the critical path.
+            </li>
+            <li>
+              The badge channel patches <code>#cart-badge</code>; the cart page adds
+              <code>?channel=order-cart</code> for full line-item updates on the same connection.
+            </li>
+            <li>
+              Add-to-cart and quantity changes push UI fragments over SSE and return
+              <code>204</code>—no response body for Datastar actions.
+            </li>
+            <li>
+              Fan-out is keyed by registered <code>${"user:${id}"}</code> or guest
+              <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync.
+            </li>
+          </ul>
+        </section>
+
+        <section class="architecture-card" aria-labelledby="auth-heading">
+          <h2 id="auth-heading">Auth & carts</h2>
+          <ul class="architecture-list">
+            <li>
+              Sessions use an HTTP-only cookie; tokens are hashed in SQLite. Guests are keyed by
+              browser <code>tab_id</code> (cookie + Datastar <code>$tabId</code> signal).
+            </li>
+            <li>
+              Guest cart rows are created on first add-to-cart, not on every page view.
+              Login can merge a guest cart into the registered account.
+            </li>
+            <li>
+              <code>authMiddleware</code> resolves <code>tabId</code> from cookie then signals;
+              cart handlers read <code>c.get("user")</code> and <code>c.get("tabId")</code> only.
+            </li>
+            <li>
+              Checkout creates mock POs; <code>/order-history</code> lists past orders grouped by
+              checkout with collapsible line-item detail.
+            </li>
+          </ul>
+        </section>
+
+        <section class="architecture-card" aria-labelledby="data-heading">
+          <h2 id="data-heading">Data & media</h2>
+          <ul class="architecture-list">
+            <li>
+              Taxonomy: collections → categories → subcollections → subcategories → products,
+              with in-memory catalog snapshots warmed at boot (<code>catalog-cache.ts</code>).
+            </li>
+            <li>
+              <code>bun run seed</code> imports the NextFaster SQL dump (local path or zip).
+              Optional <code>SEED_MIRROR_IMAGES</code> stores originals under <code>data/</code>.
+            </li>
+            <li>
+              <code>/img/:key</code> serves resized WebP with a disk cache; optional CDN base URL
+              for production.
+            </li>
+            <li>
+              A background worker runs passive WAL checkpoints so commits on the main connection
+              avoid long autocheckpoint stalls.
+            </li>
+          </ul>
+        </section>
+
+        <section class="architecture-card" aria-labelledby="delivery-heading">
+          <h2 id="delivery-heading">Delivery & security</h2>
+          <ul class="architecture-list">
+            <li>
+              CSP allows inline styles for theme bootstrapping, nonces on scripts, Trusted Types for
+              Datastar, and tight <code>img-src</code> for catalog blobs.
+            </li>
+            <li>
+              HTML gets <code>Server-Timing</code> and rolling histograms via
+              <code>src/lib/perf.ts</code>; slow paths log when they exceed
+              <code>PERF_SLOW_MS</code>.
+            </li>
+            <li>
+              Styles are minified once and served with ETag revalidation; immutable cache headers on
+              versioned JS.
+            </li>
+            <li>
+              SSE handlers disable Bun per-request idle timeout; the server default
+              (<code>HTTP_IDLE_TIMEOUT_SECONDS</code>) applies to ordinary HTTP.
+            </li>
+          </ul>
+        </section>
+
+        <section class="architecture-card" aria-labelledby="layout-heading">
+          <h2 id="layout-heading">UI composition</h2>
+          <ul class="architecture-list">
+            <li>
+              Shared chrome: sticky header (search, auth popover, cart), collapsible taxonomy
+              sidebar, footer links, skip link to <code>#main-heading</code>.
+            </li>
+            <li>
+              Page modules in <code>src/pages/</code>; reusable fragments in
+              <code>src/components/</code> (cart lines, order history disclosures, catalog tiles).
+            </li>
+            <li>
+              Theme preference lives in <code>localStorage</code> with an inline boot script and
+              <code>/theme.js</code>; <code>color-scheme</code> meta tracks system vs explicit dark.
+            </li>
+            <li>
+              Layout uses design tokens in <code>public/styles.css</code>—spacing, surfaces, icon
+              masks, and breakpoints at 768px / 640px for drawer navigation.
+            </li>
+          </ul>
+        </section>
+      </div>
 
       <p class="architecture-footnote muted">
         Source:
         <a href="https://github.com/aerojeyenth/StarMaster" target="_blank" rel="noreferrer"
           >github.com/aerojeyenth/StarMaster</a
         >
-        · inspired by
+        · data from
         <a href="https://github.com/ethanniser/NextFaster" target="_blank" rel="noreferrer"
           >NextFaster</a
         >.
       </p>
-    </article>
+    </div>
   `;
 }

@@ -8,11 +8,12 @@ export function AuthPopover(user: AuthUser | null) {
       <div class="auth-popover">
         <button
           type="button"
-          class="auth-trigger"
+          class="auth-trigger icon-start icon-end"
           popovertarget="auth-panel"
           style="anchor-name: --auth-trigger"
+          aria-label=${`Account menu for ${user.username}`}
         >
-          ${user.username}
+          <span class="auth-label">${user.username}</span>
         </button>
         <div
           id="auth-panel"
@@ -32,11 +33,12 @@ export function AuthPopover(user: AuthUser | null) {
     <div class="auth-popover">
       <button
         type="button"
-        class="auth-trigger"
+        class="auth-trigger icon-start icon-end"
         popovertarget="auth-panel"
         style="anchor-name: --auth-trigger"
+        aria-label="Log in or sign up"
       >
-        Log in
+        <span class="auth-label">Log in</span>
       </button>
       <div
         id="auth-panel"

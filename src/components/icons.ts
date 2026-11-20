@@ -1,0 +1,15 @@
+/**
+ * CSS custom properties for icons live in `public/styles.css` (`--icon-*`).
+ * Set `--icon-start` / `--icon-end` / `--icon` on elements with `.icon-start`,
+ * `.icon-end`, or `.icon` classes.
+ */
+export const ICON_TOKENS = {
+  cart: "var(--icon-cart)",
+  search: "var(--icon-search)",
+  menu: "var(--icon-menu)",
+  orders: "var(--icon-orders)",
+  user: "var(--icon-user)",
+  sun: "var(--icon-sun)",
+  moon: "var(--icon-moon)",
+  caret: "var(--icon-caret)",
+} as const;

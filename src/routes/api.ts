@@ -310,7 +310,7 @@ api.post("/api/orders/place", async (c) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";
     return c.html(
-      `<!doctype html><html><body><p>${escapeHtml(message)}</p><a href="/order">Back to order</a></body></html>`,
+      `<!doctype html><html><body><p>${escapeHtml(message)}</p><a href="/order">Back to cart</a></body></html>`,
       400,
     );
   }

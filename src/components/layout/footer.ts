@@ -3,27 +3,33 @@ import { html } from "hono/html";
 export function Footer() {
   return html`
     <footer class="site-footer">
-      <nav class="footer-links" aria-label="Project">
-        <a href="/architecture">Architecture</a>
-      </nav>
-      <button
-        type="button"
-        class="theme-toggle"
-        id="theme-toggle"
-        aria-pressed="false"
-        aria-label="Switch to dark mode"
-      >
-        Dark mode
-      </button>
-      <p class="footer-legal">
-        By using this website, you agree to check out the
-        <a
-          href="https://github.com/aerojeyenth/StarMaster"
-          target="_blank"
-          rel="noreferrer"
-          >Source Code</a
-        >
-      </p>
+      <div class="footer-inner">
+        <nav class="footer-links" aria-label="Site">
+          <a href="/" class="footer-link">Home</a>
+          <a href="/architecture" class="footer-link">Architecture</a>
+        </nav>
+        <p class="footer-legal">
+          <span class="footer-brand">StarMaster</span>
+          ·
+          <a
+            href="https://github.com/aerojeyenth/StarMaster"
+            target="_blank"
+            rel="noreferrer"
+            >Source</a
+          >
+        </p>
+        <div class="footer-utilities">
+          <button
+            type="button"
+            class="theme-toggle icon-start"
+            id="theme-toggle"
+            aria-pressed="false"
+            aria-label="Switch to dark mode"
+          >
+            <span class="visually-hidden">Toggle color theme</span>
+          </button>
+        </div>
+      </div>
     </footer>
   `;
 }

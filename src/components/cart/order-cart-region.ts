@@ -8,7 +8,7 @@ function OrderCartItems(items: CartLine[]) {
   if (items.length === 0) {
     return html`
       <div id="order-cart-items" class="order-items">
-        <p>No items in cart</p>
+        <p class="empty-cart muted">Your cart is empty. Add products from the catalog.</p>
       </div>
     `;
   }
