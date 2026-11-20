@@ -6,6 +6,20 @@ export function isValidProductSlug(value: string | null | undefined): value is s
   return true;
 }
 
+/** Normalize a client-supplied or referer-derived pathname (no open redirect). */
+export function safeRedirectPathname(path: string | undefined): string | null {
+  if (typeof path !== "string") return null;
+  const trimmed = path.trim();
+  if (trimmed.length < 1 || trimmed.length > 512) return null;
+  if (trimmed.includes("://") || trimmed.startsWith("//")) return null;
+  if (!trimmed.startsWith("/")) return null;
+  if (/[\\\x00-\x1f]/.test(trimmed)) return null;
+
+  const pathname = trimmed.split(/[?#]/, 1)[0] ?? trimmed;
+  if (pathname === "/order" || pathname.startsWith("/order/")) return "/order";
+  return pathname;
+}
+
 /**
  * Allow only relative same-origin paths from Referer (no open redirect).
  */
@@ -13,10 +27,17 @@ export function safeRedirectPath(referer: string | undefined): string {
   if (!referer) return "/";
   try {
     const path = new URL(referer).pathname;
-    if (path === "/order" || path.startsWith("/order/")) return "/order";
-    if (path.startsWith("/") && !path.startsWith("//")) return path;
+    return safeRedirectPathname(path) ?? "/";
   } catch {
     // ignore malformed referer
   }
   return "/";
+}
+
+/** Prefer explicit returnTo from the auth form; Referer is a fallback for non-Datastar POSTs. */
+export function authRedirectTarget(
+  returnTo: string | undefined,
+  referer: string | undefined,
+): string {
+  return safeRedirectPathname(returnTo) ?? safeRedirectPath(referer);
 }

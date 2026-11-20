@@ -48,7 +48,7 @@ import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
-import { isValidProductSlug, safeRedirectPath } from "../lib/validate";
+import { authRedirectTarget, isValidProductSlug } from "../lib/validate";
 
 export const api = new Hono<{ Variables: AppVariables }>();
 
@@ -284,7 +284,7 @@ async function handleAuth(c: Context<{ Variables: AppVariables }>, mode: "login"
   const password = String(body.password ?? "");
   const formPrefix = safeFormPrefix(String(body.formPrefix ?? ""));
   const guest = findGuestForRequest(c);
-  const redirectTo = safeRedirectPath(c.req.header("referer"));
+  const redirectTo = authRedirectTarget(String(body.returnTo ?? ""), c.req.header("referer"));
   const datastar = isDatastarRequest(c);
 
   const fail = (message: string) => authErrorResponse(c, mode, formPrefix, message);

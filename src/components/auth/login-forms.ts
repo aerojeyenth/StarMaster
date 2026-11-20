@@ -81,6 +81,11 @@ export function LoginFormFragment(opts: LoginFormOptions = {}) {
           data-on:submit__prevent="@post('/auth/login', { contentType: 'form' })"
         >
           <input type="hidden" name="formPrefix" value="${idPrefix}" />
+          <input
+            type="hidden"
+            name="returnTo"
+            data-init="el.value = window.location.pathname"
+          />
           ${UsernameField(`${idPrefix}-login-username`, loginAria)}
           ${PasswordField(`${idPrefix}-login-password`, "current-password", loginAria)}
           <div id="${loginErrorId}" class="form-error" role="alert"></div>
@@ -108,6 +113,11 @@ export function LoginFormFragment(opts: LoginFormOptions = {}) {
           data-on:submit__prevent="@post('/auth/signup', { contentType: 'form' })"
         >
           <input type="hidden" name="formPrefix" value="${idPrefix}" />
+          <input
+            type="hidden"
+            name="returnTo"
+            data-init="el.value = window.location.pathname"
+          />
           ${UsernameField(`${idPrefix}-signup-username`, signupAria)}
           ${PasswordField(`${idPrefix}-signup-password`, "new-password", signupAria)}
           <div id="${signupErrorId}" class="form-error" role="alert"></div>

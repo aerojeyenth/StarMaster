@@ -720,14 +720,86 @@ input {
   --icon-style-size: 0.9em;
 }
 
+.auth-trigger--avatar {
+  padding: 0.15rem;
+  border-radius: var(--radius-pill);
+}
+
+.header-actions .auth-trigger--avatar {
+  max-inline-size: none;
+  padding: 0.15rem;
+}
+
+.auth-avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent1) 18%, var(--surface-muted));
+  color: var(--text-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
 .auth-panel {
-  width: min(300px, calc(100vw - 1.5rem));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   box-shadow: var(--shadow-lg);
   color: var(--fg);
+}
+
+.auth-panel--login {
+  width: min(300px, calc(100vw - 1.5rem));
+}
+
+.auth-panel--account {
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  padding: var(--space-3);
+}
+
+.auth-panel--account:is(:popover-open, .\:popover-open) {
+  gap: 0;
+}
+
+.auth-account-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.auth-account-name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+
+.auth-sign-out {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.auth-sign-out:hover,
+.auth-sign-out:focus-visible {
+  color: var(--accent1);
 }
 
 .auth-panel:is(:popover-open, .\:popover-open) {
@@ -2424,6 +2496,18 @@ input {
     display: none;
   }
 
+  .header-actions .auth-trigger--avatar {
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+  }
+
+  .header-actions .auth-trigger--avatar .auth-avatar {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    font-size: 0.8125rem;
+  }
+
   .footer-inner {
     grid-template-columns: auto 1fr auto;
     gap: 0.35rem 0.5rem;
@@ -2497,6 +2581,11 @@ input {
   .category-tile,
   .subcategory-card {
     min-block-size: 48px;
+  }
+
+  .auth-sign-out {
+    min-block-size: auto;
+    padding: 0.25rem 0;
   }
 
   .site-footer .theme-toggle {

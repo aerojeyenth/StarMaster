@@ -1,29 +1,38 @@
 import { html } from "hono/html";
 import { type AuthUser, isRegisteredUser } from "../../lib/auth";
+import { escapeHtml } from "../../lib/html";
+import { usernameInitials } from "../../lib/user-display";
 import { LoginFormFragment } from "../auth/login-forms";
 
 export function AuthPopover(user: AuthUser | null) {
   if (isRegisteredUser(user)) {
+    const initials = usernameInitials(user.username);
+    const usernameId = "auth-account-username";
+
     return html`
       <div class="auth-popover">
         <button
           type="button"
-          class="auth-trigger icon-start icon-end"
+          class="auth-trigger auth-trigger--avatar"
           popovertarget="auth-panel"
           style="anchor-name: --auth-trigger"
           aria-label=${`Account menu for ${user.username}`}
         >
-          <span class="auth-label">${user.username}</span>
+          <span class="auth-avatar" aria-hidden="true">${initials}</span>
         </button>
         <div
           id="auth-panel"
-          class="auth-panel anchored-overlay"
+          class="auth-panel auth-panel--account anchored-overlay"
           popover="auto"
           style="position-anchor: --auth-trigger"
+          aria-labelledby=${usernameId}
         >
-          <form method="post" action="/auth/logout">
-            <button type="submit" class="btn-outline">Sign Out</button>
-          </form>
+          <div class="auth-account-menu">
+            <p id=${usernameId} class="auth-account-name">${escapeHtml(user.username)}</p>
+            <form method="post" action="/auth/logout">
+              <button type="submit" class="auth-sign-out">Sign out</button>
+            </form>
+          </div>
         </div>
       </div>
     `;
@@ -42,7 +51,7 @@ export function AuthPopover(user: AuthUser | null) {
       </button>
       <div
         id="auth-panel"
-        class="auth-panel anchored-overlay"
+        class="auth-panel auth-panel--login anchored-overlay"
         popover="auto"
         style="position-anchor: --auth-trigger"
       >
