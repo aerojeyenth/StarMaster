@@ -32,14 +32,14 @@ export function CartItem(item: CartLine) {
           <button
             type="button"
             class="cart-qty-btn cart-qty-btn--minus"
-            data-on:click='@post("/api/cart/adjust?productSlug=${slugQ}&delta=-1")'
+            data-on:mousedown='@post("/api/cart/adjust?productSlug=${slugQ}&delta=-1")'
             aria-label="Decrease quantity"
           ></button>
           <span class="cart-qty-value" aria-live="polite">${item.quantity}</span>
           <button
             type="button"
             class="cart-qty-btn cart-qty-btn--plus"
-            data-on:click='@post("/api/cart/adjust?productSlug=${slugQ}&delta=1")'
+            data-on:mousedown='@post("/api/cart/adjust?productSlug=${slugQ}&delta=1")'
             aria-label="Increase quantity"
             ${atMax ? "disabled" : ""}
           ></button>

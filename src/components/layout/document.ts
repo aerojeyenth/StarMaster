@@ -90,8 +90,8 @@ export function layout(opts: LayoutOpts) {
       });
     })();
   </script>
-  <link rel="preload" href="/styles.css?v=23" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=23" />
+  <link rel="preload" href="/styles.css?v=24" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=24" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");

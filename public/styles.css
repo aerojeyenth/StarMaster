@@ -201,7 +201,16 @@
   width: var(--icon-style-size, 1em);
   height: var(--icon-style-size, 1em);
   background-color: var(--icon-style-color, currentColor);
-  mask: var(--icon-start) no-repeat center / contain;
+  --icon-glyph: var(--icon-start);
+  -webkit-mask-image: var(--icon-glyph);
+  mask-image: var(--icon-glyph);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  vertical-align: -0.125em;
   vertical-align: calc(
     0.5cap -
     var(--icon-style-size, 1em) /
@@ -231,7 +240,16 @@
   width: var(--icon-style-size, 1em);
   height: var(--icon-style-size, 1em);
   background-color: var(--icon-style-color, currentColor);
-  mask: var(--icon-end) no-repeat center / contain;
+  --icon-glyph: var(--icon-end);
+  -webkit-mask-image: var(--icon-glyph);
+  mask-image: var(--icon-glyph);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  vertical-align: -0.125em;
   vertical-align: calc(
     0.5cap -
     var(--icon-style-size, 1em) /
@@ -612,8 +630,16 @@ input {
   width: 1.125rem;
   height: 1.125rem;
   background-color: var(--muted);
-  mask: var(--icon-search) no-repeat center / contain;
+  -webkit-mask-image: var(--icon-search);
+  mask-image: var(--icon-search);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
   pointer-events: none;
+  forced-color-adjust: none;
 }
 
 .search-form input[type="search"]:focus {
@@ -1321,6 +1347,11 @@ input {
   color: var(--accent1);
 }
 
+.related-products .product-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+}
+
 .page-heading {
   border-bottom: 1px solid var(--border);
   margin-bottom: var(--space-5);
@@ -1472,16 +1503,24 @@ input {
   width: var(--icon-style-size, 1.125em);
   height: var(--icon-style-size, 1.125em);
   background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
   pointer-events: none;
   forced-color-adjust: none;
 }
 
 .cart-qty-btn--minus::before {
-  mask: var(--icon-minus) no-repeat center / contain;
+  -webkit-mask-image: var(--icon-minus);
+  mask-image: var(--icon-minus);
 }
 
 .cart-qty-btn--plus::before {
-  mask: var(--icon-plus) no-repeat center / contain;
+  -webkit-mask-image: var(--icon-plus);
+  mask-image: var(--icon-plus);
 }
 
 .cart-qty-btn:hover:not(:disabled) {
@@ -1541,7 +1580,14 @@ input {
   width: var(--icon-style-size, 1.125em);
   height: var(--icon-style-size, 1.125em);
   background-color: currentColor;
-  mask: var(--icon-trash) no-repeat center / contain;
+  -webkit-mask-image: var(--icon-trash);
+  mask-image: var(--icon-trash);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
   pointer-events: none;
   forced-color-adjust: none;
 }
@@ -2340,5 +2386,36 @@ input {
   .category-tile,
   .subcategory-card {
     min-block-size: 48px;
+  }
+}
+
+/* WebKit: #301609 / #320220 — masked pseudo-icons may not paint until interaction */
+@keyframes webkit-icon-mask-fix {}
+
+@supports ((-webkit-nbsp-mode: normal) or (-webkit-touch-callout: none) or (font: -apple-system-body)) and (content-visibility: auto) {
+  @layer webkit-icon-fixes {
+    :where(.icon-start, .icon:empty)::before,
+    :where(.icon-end)::after,
+    .search-form label::before,
+    .cart-qty-btn::before,
+    .cart-item-remove-btn::before {
+      animation: webkit-icon-mask-fix 0s;
+    }
+
+    /* #325900 — registered non-inheriting icon tokens fail to update on some overrides */
+    @property --icon-start {
+      syntax: "*";
+      inherits: true;
+    }
+
+    @property --icon-end {
+      syntax: "*";
+      inherits: true;
+    }
+
+    :where(.icon-start, .icon-end, .icon) * {
+      --icon-start: initial;
+      --icon-end: initial;
+    }
   }
 }
