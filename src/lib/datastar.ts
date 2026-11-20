@@ -3,7 +3,14 @@ import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { record } from "./perf";
 
 /** Channels a cart SSE connection can subscribe to. */
-export type SseChannel = "badge" | "order-cart";
+export type SseChannel = "badge" | "order-cart" | "route";
+
+const ALL_SSE_CHANNELS: SseChannel[] = ["badge", "order-cart", "route"];
+
+/** Default long-lived cart SSE (badge + route morph). Order cart is opt-in on /order. */
+export const DEFAULT_SSE_CHANNELS: SseChannel[] = ["badge", "route"];
+
+export const ORDER_SSE_CHANNELS: SseChannel[] = ["badge", "route", "order-cart"];
 
 type TrackedStream = {
   stream: SSEStreamingApi;
@@ -22,11 +29,36 @@ export const tabStreamKey = (tabId: string): StreamKey => `tab:${tabId}`;
 /** Open SSE writers keyed by cart identity. */
 export const userStreams = new Map<StreamKey, Set<TrackedStream>>();
 
-export type PatchElementsMode = "outer" | "replace";
+export type PatchElementsMode =
+  | "outer"
+  | "replace"
+  | "inner"
+  | "append"
+  | "prepend"
+  | "before"
+  | "after"
+  | "remove";
 
 export type WritePatchOptions = {
   mode?: PatchElementsMode;
+  selector?: string;
+  useViewTransition?: boolean;
+  viewTransitionSelector?: string;
 };
+
+/** Stable cart SSE URL — must not change between morphed pages. */
+export const CART_SSE_PATH = "/api/sse/cart?channel=badge,route";
+
+export function parseSseChannels(raw: string | undefined): SseChannel[] {
+  if (!raw?.trim()) return [...DEFAULT_SSE_CHANNELS];
+  const allowed = new Set<SseChannel>(ALL_SSE_CHANNELS);
+  const parsed: SseChannel[] = [];
+  for (const part of raw.split(",")) {
+    const name = part.trim() as SseChannel;
+    if (allowed.has(name) && !parsed.includes(name)) parsed.push(name);
+  }
+  return parsed.length > 0 ? parsed : [...ALL_SSE_CHANNELS];
+}
 
 function instrumentFirstPatch(
   stream: SSEStreamingApi,
@@ -51,8 +83,17 @@ export function writePatch(stream: SSEStreamingApi, html: string, options?: Writ
   // Only add Datastar's `elements ` line prefix here — otherwise multiline
   // patches become `data: data: elements ...` and Datastar ignores them.
   const lines: string[] = [];
+  if (options?.selector) {
+    lines.push(`selector ${options.selector}`);
+  }
   if (options?.mode) {
     lines.push(`mode ${options.mode}`);
+  }
+  if (options?.useViewTransition) {
+    lines.push("useViewTransition true");
+  }
+  if (options?.viewTransitionSelector) {
+    lines.push(`viewTransitionSelector ${options.viewTransitionSelector}`);
   }
   lines.push(...html.split(/\r\n|\r|\n/).map((line) => `elements ${line}`));
   const data = lines.join("\n");
@@ -61,6 +102,19 @@ export function writePatch(stream: SSEStreamingApi, html: string, options?: Writ
     event: "datastar-patch-elements",
     data,
   });
+}
+
+export function writeRoutePage(stream: SSEStreamingApi, htmlOuter: string) {
+  return writePatch(stream, htmlOuter, {
+    mode: "outer",
+    selector: "#starmaster-app",
+  });
+}
+
+/** Run trusted JavaScript in the browser via an appended script node. */
+export function writeExecuteScript(stream: SSEStreamingApi, source: string) {
+  const wrapped = `<script type="text/javascript">${source}</script>`;
+  return writePatch(stream, wrapped, { mode: "append", selector: "body" });
 }
 
 export function writeSignals(stream: SSEStreamingApi, signals: Record<string, unknown>) {
@@ -97,18 +151,26 @@ export type PatchFragment =
       html: string;
       channel: SseChannel;
       mode?: PatchElementsMode;
+      selector?: string;
+      useViewTransition?: boolean;
+      viewTransitionSelector?: string;
     };
 
 function normalizeFragment(fragment: PatchFragment): {
   html: string;
   channel: SseChannel;
-  mode?: PatchElementsMode;
+  options?: WritePatchOptions;
 } {
   // Bare strings default to badge — every page has #cart-badge.
   if (typeof fragment === "string") {
     return { html: fragment, channel: "badge" };
   }
-  return fragment;
+  const { html, channel, mode, selector, useViewTransition, viewTransitionSelector } = fragment;
+  const options: WritePatchOptions | undefined =
+    mode || selector || useViewTransition || viewTransitionSelector
+      ? { mode, selector, useViewTransition, viewTransitionSelector }
+      : undefined;
+  return { html, channel, options };
 }
 
 export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment[]) {
@@ -121,7 +183,7 @@ export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment
     try {
       for (const patch of patches) {
         if (!tracked.channels.has(patch.channel)) continue;
-        await writePatch(tracked.stream, patch.html, { mode: patch.mode });
+        await writePatch(tracked.stream, patch.html, patch.options);
       }
     } catch {
       streams.delete(tracked);
@@ -130,6 +192,15 @@ export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment
 
   if (streams.size === 0) {
     userStreams.delete(key);
+  }
+}
+
+export function setStreamChannelsForKey(key: StreamKey, channels: SseChannel[]) {
+  const set = userStreams.get(key);
+  if (!set) return;
+  const next = new Set(channels);
+  for (const tracked of set) {
+    tracked.channels = next;
   }
 }
 
@@ -185,4 +256,24 @@ export function openSse(
       });
     });
   });
+}
+
+/** Outer HTML of `#starmaster-app` (excludes head/scripts; safe under Trusted Types). */
+export function htmlAppShell(fullDocument: string): string {
+  const match = fullDocument.match(
+    /<div\s[^>]*\bid=["']starmaster-app["'][^>]*>[\s\S]*<\/div>(?=\s*<script)/i,
+  );
+  return match?.[0] ?? fullDocument;
+}
+
+/** Strip reactive attrs that must not be re-applied during morph. */
+export function htmlRouteMorphShell(fullDocument: string): string {
+  let shell = htmlAppShell(fullDocument);
+  shell = shell.replace(/\sdata-init="[^"]*"/gi, "");
+  shell = shell.replace(/\sdata-init='[^']*'/gi, "");
+  return shell;
+}
+
+export function readDocumentTitle(fullDocument: string): string | undefined {
+  return fullDocument.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1];
 }

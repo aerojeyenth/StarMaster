@@ -1,6 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
+import { CART_SSE_PATH } from "../../lib/datastar";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
@@ -19,12 +20,6 @@ export type LayoutOpts = {
   collections: Collection[];
   body: ReturnType<typeof html> | string;
   withSidebar?: boolean;
-  /**
-   * Cart SSE channel. Omit for badge-only (default on every page).
-   * Pass `"order-cart"` on /order so one body-level stream also receives
-   * order-cart patches.
-   */
-  cartSseChannel?: "order-cart";
   breadcrumbs?: BreadcrumbItem[];
   activeCollectionSlug?: string;
   activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
@@ -38,14 +33,9 @@ export function layout(opts: LayoutOpts) {
   // Server supplies a fallback only when the client has no $tabId yet.
   // Subsequent navigations keep the signal (and tab_id cookie); no DB involved.
   const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
-  // Single body-level cart SSE. Query param only when the page needs
-  // order-cart patches in addition to the badge.
-  const cartSsePath =
-    opts.cartSseChannel === "order-cart" ? "/api/sse/cart?channel=order-cart" : "/api/sse/cart";
-  // Cart badge HTML is server-rendered; SSE is only for live updates. Start after
-  // load so the long-lived stream is not on Lighthouse's critical request chain.
+  // Cart SSE lives on a pinned node so route morphs can omit data-init (see htmlRouteMorphShell).
   const cartSseAttr = raw(
-    `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
+    `data-init="@get('${CART_SSE_PATH}', { requestCancellation: window.sseController() })"`,
   );
 
   const activeCollection: SidebarActiveCollection | undefined =
@@ -89,6 +79,85 @@ export function layout(opts: LayoutOpts) {
         if (event.persisted) location.reload();
       });
     })();
+    (() => {
+      if (window.__starmasterSseRouter) return;
+      window.__starmasterSseRouter = true;
+      const tabPayload = () => {
+        const m = document.cookie.match(/(?:^|;\\s*)tab_id=([^;]+)/);
+        return m ? JSON.stringify({ tabId: decodeURIComponent(m[1]) }) : "";
+      };
+      const navUrl = (path, replace) => {
+        const q = new URLSearchParams({ path });
+        if (replace) q.set("replaceHistory", "1");
+        const d = tabPayload();
+        if (d) q.set("datastar", d);
+        return "/api/navigate?" + q;
+      };
+      const linkOk = (a, e) =>
+        a instanceof HTMLAnchorElement &&
+        !e.defaultPrevented &&
+        e.button === 0 &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (!a.target || a.target === "_self") &&
+        !a.hasAttribute("download") &&
+        !a.getAttribute("rel")?.includes("external");
+      const pathOf = (href) => {
+        try {
+          const u = new URL(href, location.href);
+          if (u.origin !== location.origin) return null;
+          const p = u.pathname + u.search;
+          return p.startsWith("/api/") ? null : p;
+        } catch {
+          return null;
+        }
+      };
+      const navFetch = (path, replace) =>
+        fetch(navUrl(path, replace), {
+          method: "GET",
+          headers: { "Datastar-Request": "true" },
+          credentials: "same-origin",
+        }).then((r) => {
+          if (r.status === 404 || r.status !== 204) throw new Error(String(r.status));
+          const nt = r.headers.get("X-StarMaster-Title");
+          if (nt) document.title = nt;
+        });
+      const go = async (path, replace) => {
+        try {
+          await navFetch(path, replace);
+          const t = document.title;
+          if (replace) history.replaceState({ ssePath: path }, t, path);
+          else history.pushState({ ssePath: path }, t, path);
+        } catch {
+          location.assign(path);
+        }
+      };
+      let popLock = false;
+      addEventListener(
+        "click",
+        (e) => {
+          const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+          if (!a || !linkOk(a, e)) return;
+          const p = pathOf(a.href);
+          if (!p || p === location.pathname + location.search) return;
+          e.preventDefault();
+          void go(p, false);
+        },
+        true,
+      );
+      addEventListener("popstate", () => {
+        if (popLock) return;
+        popLock = true;
+        const p = location.pathname + location.search;
+        navFetch(p, true)
+          .catch(() => location.reload())
+          .finally(() => {
+            popLock = false;
+          });
+      });
+    })();
   </script>
   <link rel="preload" href="/styles.css?v=17" as="style" />
   <link rel="stylesheet" href="/styles.css?v=17" />
@@ -99,10 +168,14 @@ export function layout(opts: LayoutOpts) {
   </script>
   <script src="/theme.js" defer></script>
 </head>
-<body
-  ${tabIdAttr}
-  ${cartSseAttr}
->
+<body ${tabIdAttr}>
+  <div
+    id="starmaster-sse-lifecycle"
+    hidden
+    aria-hidden="true"
+    ${cartSseAttr}
+  ></div>
+  <div id="starmaster-app" class="starmaster-app">
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount, withSidebar)}
 
@@ -131,6 +204,7 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
+  </div>
   <script type="module" src="/datastar.js"></script>
 </body>
 </html>`;

@@ -9,6 +9,35 @@ export function isValidProductSlug(value: string | null | undefined): value is s
 /**
  * Allow only relative same-origin paths from Referer (no open redirect).
  */
+const RESERVED_COLLECTION_SLUGS = new Set([
+  "api",
+  "img",
+  "auth",
+  "architecture",
+  "styles.css",
+  "datastar.js",
+  "theme.js",
+  "popover.min.js",
+  "placeholder.svg",
+  "sse-router.js",
+  "healthz",
+]);
+
+/**
+ * Same-origin path for SSE navigate (`GET /api/navigate`). Rejects off-origin and API self-calls.
+ */
+export function safeNavigatePath(path: string): string | null {
+  if (!path.startsWith("/") || path.startsWith("//")) return null;
+  if (path.startsWith("/api/")) return null;
+  if (path.includes("\\") || path.includes("\0")) return null;
+  if (path.length > 2048) return null;
+  return path;
+}
+
+export function isReservedTopLevelSlug(slug: string): boolean {
+  return RESERVED_COLLECTION_SLUGS.has(slug);
+}
+
 export function safeRedirectPath(referer: string | undefined): string {
   if (!referer) return "/";
   try {

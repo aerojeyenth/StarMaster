@@ -5,6 +5,7 @@ export const STATIC_ASSET_PATHS = new Set([
   "/theme.js",
   "/popover.min.js",
   "/placeholder.svg",
+  "/sse-router.js",
 ]);
 
 export function isStaticAssetPath(path: string): boolean {

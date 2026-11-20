@@ -34,6 +34,7 @@ import {
   cartStreamKeyFromContext,
   createUserSession,
   destroySession,
+  ensureTabId,
   findGuestForRequest,
   hashPassword,
   isRegisteredUser,
@@ -42,12 +43,24 @@ import {
   validatePassword,
   validateUsername,
 } from "../lib/auth";
-import { openSse, pushToStreams, pushToUser, sseElementPatches, writePatch } from "../lib/datastar";
+import {
+  DEFAULT_SSE_CHANNELS,
+  openSse,
+  ORDER_SSE_CHANNELS,
+  parseSseChannels,
+  pushToStreams,
+  pushToUser,
+  readDocumentTitle,
+  setStreamChannelsForKey,
+  sseElementPatches,
+  writePatch,
+} from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
-import { isValidProductSlug, safeRedirectPath } from "../lib/validate";
+import { renderPage } from "../lib/render-page";
+import { isValidProductSlug, safeNavigatePath, safeRedirectPath } from "../lib/validate";
 
 export const api = new Hono<{ Variables: AppVariables }>();
 
@@ -60,6 +73,26 @@ function htmlString(node: unknown): string {
 
 function isDatastarRequest(c: Context): boolean {
   return Boolean(c.req.header("Datastar-Request"));
+}
+
+async function setOrderCartChannel(
+  c: Context<{ Variables: AppVariables }>,
+  enabled: boolean,
+): Promise<void> {
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return;
+
+  if (!enabled) {
+    setStreamChannelsForKey(streamKey, DEFAULT_SSE_CHANNELS);
+    return;
+  }
+
+  setStreamChannelsForKey(streamKey, ORDER_SSE_CHANNELS);
+  const user = cartOwnerForRead(c);
+  const orderCart = htmlString(
+    OrderCartRegionString(user ? getDetailedCart(user.id) : [], user),
+  );
+  await pushToStreams(streamKey, [{ channel: "order-cart", html: orderCart }]);
 }
 
 function authErrorPage(message: string) {
@@ -159,24 +192,71 @@ api.get("/api/search", async (c) => {
 });
 
 api.get("/api/sse/cart", async (c) => {
+  ensureTabId(c);
   const streamKey = cartStreamKeyFromContext(c);
   if (!streamKey) return c.text("Bad Request", 400);
   const user = cartOwnerForRead(c);
+  const channels = parseSseChannels(c.req.query("channel"));
 
-  // order-cart also includes badge so /order can use a single SSE connection.
-  const wantsOrderCart = c.req.query("channel") === "order-cart";
-  const channels = wantsOrderCart ? (["badge", "order-cart"] as const) : (["badge"] as const);
-
-  return openSse(c, streamKey, [...channels], async (stream) => {
+  return openSse(c, streamKey, channels, async (stream) => {
     await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
 
-    if (!wantsOrderCart) return;
+    if (!channels.includes("order-cart")) return;
 
     await writePatch(
       stream,
       htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
     );
   });
+});
+
+api.get("/api/sse/order-cart/subscribe", async (c) => {
+  if (!isDatastarRequest(c)) return c.text("Bad Request", 400);
+  ensureTabId(c);
+  await setOrderCartChannel(c, true);
+  return c.body(null, 204);
+});
+
+api.get("/api/navigate", async (c) => {
+  if (!isDatastarRequest(c)) return c.text("Bad Request", 400);
+
+  ensureTabId(c);
+  const rawPath = c.req.query("path") ?? "";
+  const path = safeNavigatePath(rawPath);
+  if (!path) return c.text("Bad Request", 400);
+
+  const rendered = renderPage(c, path);
+  if (!rendered) return c.text("Not Found", 404);
+
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.text("Bad Request", 400);
+
+  const patches: Parameters<typeof pushToStreams>[1] = [
+    {
+      channel: "route",
+      html: rendered.shell,
+      mode: "outer",
+      selector: "#starmaster-app",
+    },
+  ];
+
+  const pageTitle = readDocumentTitle(rendered.document);
+  if (pageTitle) {
+    patches.push({
+      channel: "route",
+      html: escapeHtml(pageTitle),
+      selector: "title",
+      mode: "inner",
+    });
+  }
+
+  await pushToStreams(streamKey, patches);
+  await setOrderCartChannel(c, path === "/order");
+
+  const title = readDocumentTitle(rendered.document);
+  if (title) c.header("X-StarMaster-Title", title);
+
+  return c.body(null, 204);
 });
 
 api.post("/api/cart/add", async (c) => {

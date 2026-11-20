@@ -101,10 +101,12 @@ app.get("/datastar.js", async (c) => {
 });
 
 app.get("/theme.js", async (c) => {
+  const raw = new Uint8Array(await Bun.file(`${import.meta.dir}/../public/theme.js`).arrayBuffer());
   return (
     (await servePrecompressed(c, "theme.js", {
       contentType: "application/javascript; charset=utf-8",
-      cacheControl: CACHE_DAY,
+      cacheControl: "public, max-age=60, must-revalidate",
+      rawBody: raw,
     })) ?? c.notFound()
   );
 });
@@ -123,6 +125,15 @@ app.get("/placeholder.svg", async (c) => {
     (await servePrecompressed(c, "placeholder.svg", {
       contentType: "image/svg+xml",
       cacheControl: CACHE_IMMUTABLE,
+    })) ?? c.notFound()
+  );
+});
+
+app.get("/sse-router.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "sse-router.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_DAY,
     })) ?? c.notFound()
   );
 });

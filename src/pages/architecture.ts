@@ -89,6 +89,35 @@ export function ArchitecturePage() {
         </ul>
       </section>
 
+      <section class="architecture-section" aria-labelledby="sse-nav-heading">
+        <h2 id="sse-nav-heading">SSE route morph (soft navigation)</h2>
+        <ul>
+          <li>
+            One long-lived <code>GET /api/sse/cart</code> subscribes to
+            <code>badge</code> and <code>route</code> by default;
+            <code>order-cart</code> is enabled only on <code>/order</code> (via navigate
+            or <code>GET /api/sse/order-cart/subscribe</code>).
+            Cart SSE <code>data-init</code> is pinned on
+            <code>#starmaster-sse-lifecycle</code> (outside the morph target).
+            Route morph patches <code>#starmaster-app</code> only—not
+            <code>&lt;head&gt;</code>—so Trusted Types do not block script
+            <code>src</code> updates during morph.
+          </li>
+          <li>
+            The inline layout bootstrap intercepts same-origin link clicks, calls
+            <code>GET /api/navigate?path=…</code> (returns <code>204</code>), and the
+            server pushes the rendered page shell over the open connection’s
+            <code>route</code> channel.
+          </li>
+          <li>
+            Shared rendering lives in <code>src/lib/render-page.ts</code> (used by both
+            HTML routes and navigate).
+          </li>
+        </ul>
+        <p class="muted">Manual QA: DevTools Network should show a single pending
+          <code>/api/sse/cart</code> after several in-app link clicks.</p>
+      </section>
+
       <section class="architecture-section" aria-labelledby="layout-heading">
         <h2 id="layout-heading">UI composition</h2>
         <ul>

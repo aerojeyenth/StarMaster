@@ -66,7 +66,10 @@ function OrderCartActions(items: CartLine[], user: AuthUser | null) {
 
 export function OrderCartRegion(items: CartLine[], user: AuthUser | null) {
   return html`
-    <div id="order-cart-region">
+    <div
+      id="order-cart-region"
+      data-init="@get('/api/sse/order-cart/subscribe')"
+    >
       <div class="order-grid">
         ${OrderCartItems(items)}
         <div class="order-summary">

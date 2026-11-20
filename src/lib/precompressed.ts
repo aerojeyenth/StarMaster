@@ -10,7 +10,8 @@ export type PrecompressedAssetKey =
   | "datastar.js"
   | "theme.js"
   | "popover.min.js"
-  | "placeholder.svg";
+  | "placeholder.svg"
+  | "sse-router.js";
 
 function selectPrecompressedEncoding(
   acceptEncoding: string | undefined,
