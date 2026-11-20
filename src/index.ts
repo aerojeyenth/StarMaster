@@ -7,6 +7,7 @@ import { bunCompress } from "./lib/compress";
 import { getMinifiedStylesCss } from "./lib/minified-styles";
 import { ensureDataDirs } from "./lib/paths";
 import { servePrecompressed } from "./lib/precompressed";
+import { isOptimizedImagePath, isStaticAssetPath } from "./lib/static-paths";
 import "./db/client";
 import { warmCatalogCache } from "./db/catalog-cache";
 import { startWalCheckpointWorker } from "./db/checkpoint";
@@ -24,25 +25,35 @@ void getMinifiedStylesCss().then(() => {
 
 const app = new Hono<{ Variables: AppVariables }>();
 
-app.use(
-  "*",
-  secureHeaders({
-    contentSecurityPolicy: {
-      defaultSrc: ["'self'"],
-      baseUri: ["'self'"],
-      connectSrc: ["'self'"],
-      fontSrc: ["'self'"],
-      formAction: ["'self'"],
-      frameAncestors: ["'self'"],
-      imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com"],
-      objectSrc: ["'none'"],
-      scriptSrc: ["'self'", NONCE],
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      trustedTypes: ["datastar"],
-      requireTrustedTypesFor: ["'script'"],
-    },
-  }),
-);
+const documentSecureHeaders = secureHeaders({
+  contentSecurityPolicy: {
+    defaultSrc: ["'self'"],
+    baseUri: ["'self'"],
+    connectSrc: ["'self'"],
+    fontSrc: ["'self'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"],
+    imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com"],
+    objectSrc: ["'none'"],
+    scriptSrc: ["'self'", NONCE],
+    styleSrc: ["'self'", "'unsafe-inline'"],
+    trustedTypes: ["datastar"],
+    requireTrustedTypesFor: ["'script'"],
+  },
+});
+
+function isLeanSecurityPath(path: string): boolean {
+  return isStaticAssetPath(path) || isOptimizedImagePath(path);
+}
+
+// HTML/API need CSP nonces; cacheable bytes skip heavy document security headers.
+app.use("*", async (c, next) => {
+  if (isLeanSecurityPath(c.req.path)) {
+    await next();
+    return;
+  }
+  return documentSecureHeaders(c, next);
+});
 
 // After handlers: br → zstd → gzip for HTML/CSS/JS. Skips SSE + WebP.
 app.use("*", bunCompress({ threshold: 1024 }));
@@ -131,11 +142,14 @@ app.route("/", api);
 app.route("/", pages);
 
 const port = Number(process.env.PORT ?? 3344);
+/** Idle HTTP connection lifetime (seconds); SSE disables per-request timeout separately. */
+const idleTimeout = Number(process.env.HTTP_IDLE_TIMEOUT_SECONDS ?? 120);
 
 console.log(`StarMaster listening on http://localhost:${port}`);
 
 export default {
   port,
+  idleTimeout,
   fetch(req: Request, server: { timeout: (req: Request, seconds: number) => void }) {
     return app.fetch(req, { server });
   },

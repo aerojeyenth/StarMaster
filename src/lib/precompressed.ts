@@ -45,45 +45,63 @@ function notModified(c: Context, cacheControl: string, etag?: string): Response 
   return c.body(null, 304);
 }
 
+type PrecompressedOpts = {
+  contentType: string;
+  cacheControl: string;
+  etag?: string;
+  /** Uncompressed bytes when sidecars are synced at runtime (e.g. minified styles.css). */
+  rawBody?: Uint8Array;
+};
+
+function setAssetHeaders(
+  c: Context,
+  opts: PrecompressedOpts,
+  encoding?: "br" | "gzip",
+): void {
+  c.header("Content-Type", opts.contentType);
+  c.header("Cache-Control", opts.cacheControl);
+  if (opts.etag) c.header("ETag", opts.etag);
+  if (encoding) {
+    c.header("Content-Encoding", encoding === "br" ? "br" : "gzip");
+    c.header("Vary", "Accept-Encoding");
+  }
+}
+
+function tryServeSidecar(
+  c: Context,
+  assetKey: PrecompressedAssetKey,
+  opts: PrecompressedOpts,
+  encoding: "br" | "gzip",
+): Response | undefined {
+  const sidecar = sidecarPath(assetKey, encoding);
+  if (!sidecarExists(sidecar)) return undefined;
+  setAssetHeaders(c, opts, encoding);
+  return c.body(Bun.file(sidecar));
+}
+
 /**
- * Serve build-time compressed bytes when a sidecar exists, else raw/disk bytes.
+ * Serve build-time or runtime-synced compressed bytes when a sidecar exists, else raw/disk bytes.
  */
 export async function servePrecompressed(
   c: Context,
   assetKey: PrecompressedAssetKey,
-  opts: {
-    contentType: string;
-    cacheControl: string;
-    etag?: string;
-    rawBody?: Uint8Array;
-  },
+  opts: PrecompressedOpts,
 ): Promise<Response | undefined> {
   if (opts.etag && c.req.header("If-None-Match") === opts.etag) {
     return notModified(c, opts.cacheControl, opts.etag);
   }
 
-  // Runtime bodies (e.g. minified styles.css) must win over build-time sidecars —
-  // otherwise ETag tracks the fresh file while clients still get stale .br/.gz bytes.
+  const encoding = selectPrecompressedEncoding(c.req.header("Accept-Encoding"));
+  if (encoding) {
+    const encoded = tryServeSidecar(c, assetKey, opts, encoding);
+    if (encoded) return encoded;
+  }
+
   if (opts.rawBody) {
-    c.header("Content-Type", opts.contentType);
-    c.header("Cache-Control", opts.cacheControl);
-    if (opts.etag) c.header("ETag", opts.etag);
+    setAssetHeaders(c, opts);
     const body = new Uint8Array(opts.rawBody.byteLength);
     body.set(opts.rawBody);
     return c.body(body);
-  }
-
-  const encoding = selectPrecompressedEncoding(c.req.header("Accept-Encoding"));
-  if (encoding) {
-    const sidecar = sidecarPath(assetKey, encoding);
-    if (sidecarExists(sidecar)) {
-      c.header("Content-Type", opts.contentType);
-      c.header("Cache-Control", opts.cacheControl);
-      c.header("Content-Encoding", encoding === "br" ? "br" : "gzip");
-      c.header("Vary", "Accept-Encoding");
-      if (opts.etag) c.header("ETag", opts.etag);
-      return c.body(Bun.file(sidecar));
-    }
   }
 
   const diskPath = join(import.meta.dir, "../../public", assetKey);
