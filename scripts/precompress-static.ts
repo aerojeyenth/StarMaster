@@ -6,7 +6,13 @@ const ROOT = join(import.meta.dir, "..");
 const PUBLIC = join(ROOT, "public");
 const STYLES_PATH = join(PUBLIC, "styles.css");
 
-const RAW_ASSETS = ["datastar.js", "theme.js", "popover.min.js", "placeholder.svg"] as const;
+const RAW_ASSETS = [
+  "datastar.js",
+  "theme.js",
+  "speculation-fallback.js",
+  "popover.min.js",
+  "placeholder.svg",
+] as const;
 
 async function minifiedStyles(): Promise<Uint8Array> {
   const raw = new Uint8Array(await Bun.file(STYLES_PATH).arrayBuffer());

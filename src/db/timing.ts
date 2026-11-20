@@ -70,6 +70,8 @@ function contentType(c: Context): string {
 /** Per-request timing, Server-Timing on HTML, SSE-safe http metrics. */
 export async function requestTimingMiddleware(c: Context, next: Next) {
   const route = `${c.req.method} ${c.req.path}`;
+  const secPurpose = c.req.header("Sec-Purpose") ?? "";
+  const speculativePrefetch = secPurpose.includes("prefetch");
   const skipHttpTiming = isLongLivedSsePath(c.req.path);
   const stats: RequestPerfStats = {
     queries: 0,
@@ -112,6 +114,7 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
       status: c.res.status,
       db_ms: stats.dbMs.toFixed(2),
       queries: stats.queries,
+      ...(speculativePrefetch ? { speculative: "prefetch" } : undefined),
     },
     slowKind,
   );

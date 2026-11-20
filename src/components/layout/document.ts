@@ -2,6 +2,7 @@ import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
+import { speculationRulesJson } from "../../lib/speculation-rules";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";
@@ -92,12 +93,16 @@ export function layout(opts: LayoutOpts) {
   </script>
   <link rel="preload" href="/styles.css?v=26" as="style" />
   <link rel="stylesheet" href="/styles.css?v=26" />
+  <script type="speculationrules" nonce="${nonce}">
+${raw(speculationRulesJson())}
+  </script>
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
     }
   </script>
   <script src="/theme.js" defer></script>
+  <script src="/speculation-fallback.js" defer></script>
 </head>
 <body
   ${tabIdAttr}

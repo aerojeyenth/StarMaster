@@ -35,7 +35,7 @@ const documentSecureHeaders = secureHeaders({
     frameAncestors: ["'self'"],
     imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com"],
     objectSrc: ["'none'"],
-    scriptSrc: ["'self'", NONCE],
+    scriptSrc: ["'self'", NONCE, "'inline-speculation-rules'"],
     styleSrc: ["'self'", "'unsafe-inline'"],
     trustedTypes: ["datastar"],
     requireTrustedTypesFor: ["'script'"],
@@ -114,6 +114,15 @@ app.get("/datastar.js", async (c) => {
 app.get("/theme.js", async (c) => {
   return (
     (await servePrecompressed(c, "theme.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_DAY,
+    })) ?? c.notFound()
+  );
+});
+
+app.get("/speculation-fallback.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "speculation-fallback.js", {
       contentType: "application/javascript; charset=utf-8",
       cacheControl: CACHE_DAY,
     })) ?? c.notFound()

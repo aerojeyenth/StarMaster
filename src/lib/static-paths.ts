@@ -3,6 +3,7 @@ export const STATIC_ASSET_PATHS = new Set([
   "/styles.css",
   "/datastar.js",
   "/theme.js",
+  "/speculation-fallback.js",
   "/popover.min.js",
   "/placeholder.svg",
 ]);
