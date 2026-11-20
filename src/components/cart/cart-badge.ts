@@ -16,6 +16,14 @@ export function liveCartBadgePatch(count: number): PatchFragment {
   };
 }
 
+export function liveAddToCartMsgPatch(message: string): PatchFragment {
+  return {
+    html: AddToCartMsgHtml(message),
+    channel: "badge",
+    mode: "replace",
+  };
+}
+
 export function AddToCartMsgHtml(message: string): string {
   return `<p id="add-to-cart-msg" class="form-msg add-to-cart-msg form-msg-success" role="status" aria-live="polite">${escapeHtml(message)}</p>`;
 }

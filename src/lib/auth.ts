@@ -142,58 +142,41 @@ export function ensureTabId(c: Context): string {
   return tabId;
 }
 
-async function readRequestTabId(c: Context): Promise<string | null> {
-  const cookie = getCookie(c, TAB_COOKIE);
-  // Cookie is authoritative when valid; ignore a mismatched client $tabId.
-  if (isValidTabId(cookie)) return cookie;
-  return readDatastarTabId(c);
-}
-
-export type CartIdentity =
-  | { kind: "user"; user: AuthUser; streamKey: StreamKey }
-  | { kind: "guest"; tabId: string; streamKey: StreamKey };
-
-/**
- * Cart / SSE identity: registered session (from authMiddleware), else the
- * request's tabId. Never touches the guest row — callers decide whether to
- * look it up (read paths) or create it (first add).
- */
-export async function resolveCartIdentity(
+export function cartStreamKeyFromContext(
   c: Context<{ Variables: AppVariables }>,
-): Promise<CartIdentity | null> {
+): StreamKey | null {
   const user = c.get("user");
-  if (isRegisteredUser(user)) {
-    return { kind: "user", user, streamKey: userStreamKey(user.id) };
-  }
-
-  const tabId = await readRequestTabId(c);
-  if (!tabId) return null;
-
-  // Re-set on every cart/SSE call so the cookie expiry slides with activity.
-  setTabCookie(c, tabId);
-  return { kind: "guest", tabId, streamKey: tabStreamKey(tabId) };
+  if (isRegisteredUser(user)) return userStreamKey(user.id);
+  const tabId = c.get("tabId");
+  return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
 }
 
-/** Existing cart owner for this identity, or null for a guest with no row yet. */
-export function findCartUser(identity: CartIdentity): AuthUser | null {
-  if (identity.kind === "user") return identity.user;
-  const guest = findUserByTabId(identity.tabId);
+/** Cart owner for reads / SSE snapshot; no guest row create. */
+export function cartOwnerForRead(c: Context<{ Variables: AppVariables }>): AuthUser | null {
+  const user = c.get("user");
+  if (isRegisteredUser(user)) return user;
+  const tabId = c.get("tabId");
+  if (!isValidTabId(tabId)) return null;
+  const guest = findUserByTabId(tabId);
   if (guest) touchGuestUser(guest.id);
   return guest;
 }
 
-/** Cart owner for this identity, creating the guest row on first write. */
-export function findOrCreateCartUser(identity: CartIdentity): AuthUser {
-  if (identity.kind === "user") return identity.user;
-  const guest = findOrCreateGuestByTabId(identity.tabId);
+/** Cart owner for mutations; creates the guest row on first write. */
+export function cartOwnerForWrite(c: Context<{ Variables: AppVariables }>): AuthUser | null {
+  const user = c.get("user");
+  if (isRegisteredUser(user)) return user;
+  const tabId = c.get("tabId");
+  if (!isValidTabId(tabId)) return null;
+  const guest = findOrCreateGuestByTabId(tabId);
   touchGuestUser(guest.id);
   return guest;
 }
 
 /** Guest currently tied to this tab (no create). Used for login/signup merge. */
-export async function findGuestForRequest(c: Context): Promise<AuthUser | null> {
-  const tabId = await readRequestTabId(c);
-  return tabId ? findUserByTabId(tabId) : null;
+export function findGuestForRequest(c: Context<{ Variables: AppVariables }>): AuthUser | null {
+  const tabId = c.get("tabId");
+  return isValidTabId(tabId) ? findUserByTabId(tabId) : null;
 }
 
 const STALE_GUEST_SWEEP_MS = 60 * 60 * 1000;
@@ -214,8 +197,21 @@ export async function authMiddleware(c: Context, next: Next) {
     return;
   }
 
-  c.set("user", getUserFromRequest(c));
-  c.set("tabId", isValidTabId(getCookie(c, TAB_COOKIE)) ? getCookie(c, TAB_COOKIE)! : "");
+  const user = getUserFromRequest(c);
+  c.set("user", user);
+
+  let tabId = "";
+  if (!isRegisteredUser(user)) {
+    const cookie = getCookie(c, TAB_COOKIE);
+    if (isValidTabId(cookie)) {
+      tabId = cookie;
+    } else {
+      const fromDatastar = await readDatastarTabId(c);
+      if (fromDatastar) tabId = fromDatastar;
+    }
+    if (tabId) setTabCookie(c, tabId);
+  }
+  c.set("tabId", tabId);
   await next();
 }
 

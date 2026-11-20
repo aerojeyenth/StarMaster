@@ -57,8 +57,15 @@ export function ArchitecturePage() {
             Login can promote or merge a guest cart into the registered user.
           </li>
           <li>
-            Every page opens one cart SSE stream for live badge updates; the order
-            page also receives full cart patches on the same connection.
+            Every page opens one cart SSE stream for live badge updates; cart
+            mutations also push UI fragments over that stream (including the
+            product-page add confirmation) and return <code>204</code> with no body.
+            The order page also receives full cart patches on the same connection.
+          </li>
+          <li>
+            <code>authMiddleware</code> resolves <code>tabId</code> into request
+            context (cookie, then Datastar signals); cart routes read
+            <code>c.get("user")</code> / <code>c.get("tabId")</code> only.
           </li>
         </ul>
       </section>

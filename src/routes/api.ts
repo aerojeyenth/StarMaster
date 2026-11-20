@@ -5,7 +5,11 @@ import {
   AuthNavHtml,
   safeFormPrefix,
 } from "../components/auth/login-forms";
-import { AddToCartMsgHtml, CartBadgeHtml, liveCartBadgePatch } from "../components/cart/cart-badge";
+import {
+  CartBadgeHtml,
+  liveAddToCartMsgPatch,
+  liveCartBadgePatch,
+} from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
@@ -23,16 +27,17 @@ import {
 } from "../db/queries";
 import {
   type AppVariables,
+  type AuthUser,
   authenticateUser,
+  cartOwnerForRead,
+  cartOwnerForWrite,
+  cartStreamKeyFromContext,
   createUserSession,
   destroySession,
-  findCartUser,
   findGuestForRequest,
-  findOrCreateCartUser,
   hashPassword,
   isRegisteredUser,
   registerUser,
-  resolveCartIdentity,
   setSessionCookie,
   validatePassword,
   validateUsername,
@@ -154,15 +159,15 @@ api.get("/api/search", async (c) => {
 });
 
 api.get("/api/sse/cart", async (c) => {
-  const identity = await resolveCartIdentity(c);
-  if (!identity) return c.text("Unauthorized", 401);
-  const user = findCartUser(identity);
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.text("Bad Request", 400);
+  const user = cartOwnerForRead(c);
 
   // order-cart also includes badge so /order can use a single SSE connection.
   const wantsOrderCart = c.req.query("channel") === "order-cart";
   const channels = wantsOrderCart ? (["badge", "order-cart"] as const) : (["badge"] as const);
 
-  return openSse(c, identity.streamKey, [...channels], async (stream) => {
+  return openSse(c, streamKey, [...channels], async (stream) => {
     await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
 
     if (!wantsOrderCart) return;
@@ -175,36 +180,35 @@ api.get("/api/sse/cart", async (c) => {
 });
 
 api.post("/api/cart/add", async (c) => {
-  const identity = await resolveCartIdentity(c);
-  if (!identity) return c.text("Unauthorized", 401);
-
   const productSlug = String(c.req.query("productSlug") ?? "");
   if (!isValidProductSlug(productSlug)) return c.text("Bad Request", 400);
 
-  const user = findOrCreateCartUser(identity);
+  let cartUser: AuthUser;
   try {
-    addToCart(user.id, productSlug, 1);
+    const owner = cartOwnerForWrite(c);
+    if (!owner) throw new Error("no cart owner");
+    addToCart(owner.id, productSlug, 1);
+    cartUser = owner;
   } catch {
     return c.text("Bad Request", 400);
   }
-  const { count, lines: cart } = getCartSummary(user.id);
 
-  const orderCart = htmlString(OrderCartRegionString(cart, user));
-  await pushToStreams(identity.streamKey, [
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.body(null, 204);
+
+  const { count, lines: cart } = getCartSummary(cartUser.id);
+  const orderCart = htmlString(OrderCartRegionString(cart, cartUser));
+
+  await pushToStreams(streamKey, [
     liveCartBadgePatch(count),
+    liveAddToCartMsgPatch("Item added to cart"),
     { channel: "order-cart", html: orderCart },
   ]);
 
-  return c.body(AddToCartMsgHtml("Item added to cart"), 200, {
-    "Content-Type": "text/html; charset=utf-8",
-    "datastar-mode": "replace",
-  });
+  return c.body(null, 204);
 });
 
 api.post("/api/cart/remove", async (c) => {
-  const identity = await resolveCartIdentity(c);
-  if (!identity) return c.text("Unauthorized", 401);
-
   let productSlug = String(c.req.query("productSlug") ?? "");
   if (!productSlug) {
     // Fallback for form-encoded callers.
@@ -213,13 +217,16 @@ api.post("/api/cart/remove", async (c) => {
   }
   if (!isValidProductSlug(productSlug)) return c.text("Bad Request", 400);
 
-  const user = findCartUser(identity);
+  const user = cartOwnerForRead(c);
   if (user) removeFromCart(user.id, productSlug);
+
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.body(null, 204);
 
   const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
   const orderCart = htmlString(OrderCartRegionString(cart, user));
 
-  await pushToStreams(identity.streamKey, [
+  await pushToStreams(streamKey, [
     liveCartBadgePatch(count),
     { channel: "order-cart", html: orderCart },
   ]);
@@ -232,7 +239,7 @@ async function handleAuth(c: Context<{ Variables: AppVariables }>, mode: "login"
   const username = String(body.username ?? "");
   const password = String(body.password ?? "");
   const formPrefix = safeFormPrefix(String(body.formPrefix ?? ""));
-  const guest = await findGuestForRequest(c);
+  const guest = findGuestForRequest(c);
   const redirectTo = safeRedirectPath(c.req.header("referer"));
   const datastar = isDatastarRequest(c);
 
