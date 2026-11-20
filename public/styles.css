@@ -1994,23 +1994,26 @@ input {
   color: var(--text-strong);
 }
 
-.footer-utilities {
-  display: flex;
-  align-items: center;
+.site-footer .theme-toggle {
   justify-self: end;
-  gap: var(--space-2);
-  padding: 0.15rem;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
-  border: 1px solid var(--border);
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 32px;
+  min-inline-size: 32px;
+  padding: 0.2rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  --icon-style-size: 0.95rem;
 }
 
-.site-footer .theme-toggle {
-  min-block-size: 36px;
-  min-inline-size: 36px;
-  padding: 0.3rem;
-  border: 0;
-  background: transparent;
+.site-footer .theme-toggle.icon-start::before {
+  margin-inline-end: 0;
+}
+
+.site-footer .theme-toggle:hover {
+  background: var(--surface-muted);
+  border-color: transparent;
 }
 
 .architecture-page {
@@ -2173,20 +2176,25 @@ input {
   white-space: nowrap;
   min-block-size: 44px;
   min-inline-size: 44px;
-  --icon-start: var(--icon-sun);
+  /* Own glyph token — WebKit can reuse the shared --icon-start mask (e.g. menu) otherwise */
+  --theme-toggle-glyph: var(--icon-sun);
 }
 
 .theme-toggle.icon-start::before {
   margin-inline-end: 0;
+  --icon-start: var(--theme-toggle-glyph);
+  --icon-glyph: var(--theme-toggle-glyph);
+  -webkit-mask-image: var(--theme-toggle-glyph);
+  mask-image: var(--theme-toggle-glyph);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle {
-  --icon-start: var(--icon-moon);
+  --theme-toggle-glyph: var(--icon-moon);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle {
-    --icon-start: var(--icon-moon);
+    --theme-toggle-glyph: var(--icon-moon);
   }
 }
 
@@ -2402,8 +2410,8 @@ input {
   }
 
   .site-footer .theme-toggle {
-    min-block-size: 40px;
-    min-inline-size: 40px;
+    min-block-size: 32px;
+    min-inline-size: 32px;
   }
 
   .product-detail-main {
@@ -2448,13 +2456,16 @@ input {
   .icon-btn,
   .auth-trigger,
   .footer-link,
-  .site-footer .theme-toggle,
-  .theme-toggle,
   .auth-form input,
   .sidebar a,
   .category-tile,
   .subcategory-card {
     min-block-size: 48px;
+  }
+
+  .site-footer .theme-toggle {
+    min-block-size: 36px;
+    min-inline-size: 36px;
   }
 }
 
@@ -2467,7 +2478,8 @@ input {
     :where(.icon-end)::after,
     .search-form label::before,
     .cart-qty-btn::before,
-    .cart-item-remove-btn::before {
+    .cart-item-remove-btn::before,
+    .theme-toggle.icon-start::before {
       animation: webkit-icon-mask-fix 0s;
     }
 

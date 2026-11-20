@@ -18,17 +18,15 @@ export function Footer() {
             >Source</a
           >
         </p>
-        <div class="footer-utilities">
-          <button
-            type="button"
-            class="theme-toggle icon-start"
-            id="theme-toggle"
-            aria-pressed="false"
-            aria-label="Switch to dark mode"
-          >
-            <span class="visually-hidden">Toggle color theme</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          class="theme-toggle icon-start icon-only"
+          id="theme-toggle"
+          aria-pressed="false"
+          aria-label="Switch to dark mode"
+        >
+          <span class="visually-hidden">Toggle color theme</span>
+        </button>
       </div>
     </footer>
   `;
