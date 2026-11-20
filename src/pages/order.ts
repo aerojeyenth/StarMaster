@@ -7,7 +7,7 @@ export function OrderPage(items: CartLine[], user: AuthUser | null) {
   return html`
     <div class="order-page">
       <div class="page-heading">
-        <h1 id="main-heading" tabindex="-1">Order</h1>
+        <h1 id="main-heading" tabindex="-1">Cart</h1>
       </div>
       ${OrderCartRegion(items, user)}
     </div>
