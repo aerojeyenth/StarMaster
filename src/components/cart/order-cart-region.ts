@@ -8,7 +8,12 @@ function OrderCartItems(items: CartLine[]) {
   if (items.length === 0) {
     return html`
       <div id="order-cart-items" class="order-items">
-        <p class="empty-cart muted">Your cart is empty. Add products from the catalog.</p>
+        <div class="empty-cart" role="status">
+          <p class="muted">Your cart is empty. Add products from the catalog.</p>
+          <p class="empty-cart-cta">
+            <a href="/" class="btn-outline">Go to home</a>
+          </p>
+        </div>
       </div>
     `;
   }
@@ -33,7 +38,7 @@ function OrderCartSummary(items: CartLine[]) {
       <p class="summary-total">
         Merchandise <span>$${total.toFixed(2)}</span>
       </p>
-      <p class="muted">Applicable shipping and tax will be added.</p>
+      <p class="muted">Demo checkout. Shipping and tax are not calculated.</p>
     </div>
   `;
 }

@@ -1698,7 +1698,8 @@ input {
   margin-inline: auto;
 }
 
-.history-empty-cta {
+.history-empty-cta,
+.empty-cart-cta {
   margin: var(--space-4) 0 0;
 }
 
