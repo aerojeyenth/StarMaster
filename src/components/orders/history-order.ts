@@ -90,25 +90,29 @@ export function HistoryOrderGroup(group: OrderHistoryGroup) {
   const { label, datetime } = formatOrderDateTime(group.createdAt);
   const orderTotal = (group.totalCents / 100).toFixed(2);
   const itemCount = group.items.length;
-  const headingId = `history-order-${group.orderId}`;
 
   return html`
-    <section class="history-order-group" aria-labelledby="${headingId}">
-      <header class="history-order-group-header">
-        <h2 id="${headingId}" class="history-order-group-title">
-          <time datetime="${datetime}">${label}</time>
-        </h2>
-        <p class="history-order-group-summary muted">
-          PO <span class="strong">${group.poNumber}</span>
-          <span class="history-order-group-sep" aria-hidden="true">·</span>
-          ${itemCount} ${itemCount === 1 ? "item" : "items"}
-          <span class="history-order-group-sep" aria-hidden="true">·</span>
-          <span class="strong">$${orderTotal}</span>
-        </p>
-      </header>
+    <details class="history-order-disclosure">
+      <summary class="history-order-disclosure-summary">
+        <span class="history-order-disclosure-chevron icon-end" aria-hidden="true"></span>
+        <span class="history-order-disclosure-copy">
+          <span class="history-order-group-title">
+            <time datetime="${datetime}">${label}</time>
+          </span>
+          <span class="history-order-group-details muted">
+            Order #${group.orderId}
+            <span class="history-order-group-sep" aria-hidden="true">·</span>
+            PO <span class="strong">${group.poNumber}</span>
+            <span class="history-order-group-sep" aria-hidden="true">·</span>
+            ${itemCount} ${itemCount === 1 ? "item" : "items"}
+            <span class="history-order-group-sep" aria-hidden="true">·</span>
+            <span class="strong">$${orderTotal}</span>
+          </span>
+        </span>
+      </summary>
       <div class="history-group-lines">
         ${group.items.map((row) => HistoryOrderLine(row))}
       </div>
-    </section>
+    </details>
   `;
 }
