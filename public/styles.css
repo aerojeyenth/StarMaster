@@ -1438,7 +1438,6 @@ input {
 }
 
 .cart-qty-btn {
-  --icon-start: var(--icon-minus);
   border: 0;
   background: transparent;
   color: var(--icon);
@@ -1450,8 +1449,22 @@ input {
   place-items: center;
 }
 
-.cart-qty-btn--plus {
-  --icon-start: var(--icon-plus);
+.cart-qty-btn::before {
+  content: "";
+  display: block;
+  width: var(--icon-style-size, 1.125em);
+  height: var(--icon-style-size, 1.125em);
+  background-color: currentColor;
+  pointer-events: none;
+  forced-color-adjust: none;
+}
+
+.cart-qty-btn--minus::before {
+  mask: var(--icon-minus) no-repeat center / contain;
+}
+
+.cart-qty-btn--plus::before {
+  mask: var(--icon-plus) no-repeat center / contain;
 }
 
 .cart-qty-btn:hover:not(:disabled) {
@@ -1461,10 +1474,6 @@ input {
 .cart-qty-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.cart-qty-btn.icon-start::before {
-  margin-inline-end: 0;
 }
 
 .cart-qty-value {
@@ -1504,14 +1513,20 @@ input {
 }
 
 .cart-item-remove-btn {
-  --icon-start: var(--icon-trash);
   border-radius: var(--radius-sm);
   display: inline-grid;
   place-items: center;
 }
 
-.cart-item-remove-btn.icon-start::before {
-  margin-inline-end: 0;
+.cart-item-remove-btn::before {
+  content: "";
+  display: block;
+  width: var(--icon-style-size, 1.125em);
+  height: var(--icon-style-size, 1.125em);
+  background-color: currentColor;
+  mask: var(--icon-trash) no-repeat center / contain;
+  pointer-events: none;
+  forced-color-adjust: none;
 }
 
 .cart-item-remove-btn:hover {

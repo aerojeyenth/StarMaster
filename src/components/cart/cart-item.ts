@@ -31,22 +31,18 @@ export function CartItem(item: CartLine) {
         <div class="cart-qty" role="group" aria-label="Quantity for ${item.name}">
           <button
             type="button"
-            class="cart-qty-btn cart-qty-btn--minus icon-start"
+            class="cart-qty-btn cart-qty-btn--minus"
             data-on:click='@post("/api/cart/adjust?productSlug=${slugQ}&delta=-1")'
             aria-label="Decrease quantity"
-          >
-            <span class="visually-hidden">Decrease</span>
-          </button>
+          ></button>
           <span class="cart-qty-value" aria-live="polite">${item.quantity}</span>
           <button
             type="button"
-            class="cart-qty-btn cart-qty-btn--plus icon-start"
+            class="cart-qty-btn cart-qty-btn--plus"
             data-on:click='@post("/api/cart/adjust?productSlug=${slugQ}&delta=1")'
             aria-label="Increase quantity"
             ${atMax ? "disabled" : ""}
-          >
-            <span class="visually-hidden">Increase</span>
-          </button>
+          ></button>
         </div>
         <div class="cart-item-pricing">
           <span class="cart-item-unit muted">$${unitPrice} each</span>
@@ -59,11 +55,9 @@ export function CartItem(item: CartLine) {
           <input type="hidden" name="productSlug" value="${item.slug}" />
           <button
             type="submit"
-            class="icon-btn cart-item-remove-btn icon-start"
+            class="icon-btn cart-item-remove-btn"
             aria-label="Remove ${item.name} from cart"
-          >
-            <span class="visually-hidden">Remove</span>
-          </button>
+          ></button>
         </form>
       </div>
     </div>
