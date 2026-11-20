@@ -1105,15 +1105,52 @@ input {
 .subcategory-grid,
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
   gap: var(--space-3);
   border-bottom: 1px solid var(--border);
   padding-bottom: var(--space-5);
 }
 
+/* Cap at 4 columns on wide viewports — min track width grows with container */
+.subcategory-grid,
+.product-grid {
+  --catalog-grid-max-cols: 4;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        100%,
+        max(
+          12rem,
+          calc(
+            (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-3)) /
+              var(--catalog-grid-max-cols)
+          )
+        )
+      ),
+      1fr
+    )
+  );
+  gap: var(--space-4);
+}
+
 .category-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.75rem), 1fr));
-  gap: var(--space-3);
+  --catalog-grid-max-cols: 4;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        100%,
+        max(
+          6.75rem,
+          calc(
+            (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-3)) /
+              var(--catalog-grid-max-cols)
+          )
+        )
+      ),
+      1fr
+    )
+  );
 }
 
 .category-tile {
@@ -1356,8 +1393,23 @@ input {
 }
 
 .related-products .product-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-4);
+  --catalog-grid-max-cols: 4;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(
+      min(
+        100%,
+        max(
+          14rem,
+          calc(
+            (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-4)) /
+              var(--catalog-grid-max-cols)
+          )
+        )
+      ),
+      1fr
+    )
+  );
 }
 
 .page-heading {
