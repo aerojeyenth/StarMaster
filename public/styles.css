@@ -1122,7 +1122,7 @@ input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   text-align: center;
   gap: var(--space-2);
   min-block-size: 44px;
@@ -1155,6 +1155,14 @@ input {
 
 .category-tile:hover img {
   border-color: var(--accent1);
+}
+
+.category-tile > span {
+  display: block;
+  width: 100%;
+  line-height: 1.25;
+  min-height: 2.5lh;
+  text-wrap: balance;
 }
 
 .subcategory-card,
