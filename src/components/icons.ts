@@ -12,4 +12,5 @@ export const ICON_TOKENS = {
   sun: "var(--icon-sun)",
   moon: "var(--icon-moon)",
   caret: "var(--icon-caret)",
+  home: "var(--icon-home)",
 } as const;
