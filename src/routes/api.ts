@@ -14,6 +14,7 @@ import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
   addToCart,
+  adjustCartQuantity,
   deleteUser,
   findUserByUsername,
   getCartCount,
@@ -219,6 +220,49 @@ api.post("/api/cart/remove", async (c) => {
 
   const user = cartOwnerForRead(c);
   if (user) removeFromCart(user.id, productSlug);
+
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.body(null, 204);
+
+  const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
+  const orderCart = htmlString(OrderCartRegionString(cart, user));
+
+  await pushToStreams(streamKey, [
+    liveCartBadgePatch(count),
+    { channel: "order-cart", html: orderCart },
+  ]);
+
+  return c.body(null, 204);
+});
+
+function parseCartAdjustDelta(c: Context<{ Variables: AppVariables }>): number | null {
+  const raw = c.req.query("delta");
+  if (raw === undefined) {
+    // parseBody is async; caller handles form fallback in the handler.
+    return null;
+  }
+  const delta = Number(raw);
+  if (delta !== 1 && delta !== -1) return null;
+  return delta;
+}
+
+api.post("/api/cart/adjust", async (c) => {
+  let productSlug = String(c.req.query("productSlug") ?? "");
+  let delta = parseCartAdjustDelta(c);
+
+  if (!productSlug || delta === null) {
+    const body = await c.req.parseBody();
+    if (!productSlug) productSlug = String(body.productSlug ?? "");
+    if (delta === null) {
+      const n = Number(body.delta ?? c.req.query("delta"));
+      delta = n === 1 || n === -1 ? n : null;
+    }
+  }
+
+  if (!isValidProductSlug(productSlug) || delta === null) return c.text("Bad Request", 400);
+
+  const user = cartOwnerForRead(c);
+  if (user) adjustCartQuantity(user.id, productSlug, delta);
 
   const streamKey = cartStreamKeyFromContext(c);
   if (!streamKey) return c.body(null, 204);

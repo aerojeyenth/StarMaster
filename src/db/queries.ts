@@ -181,7 +181,17 @@ const qUpsertCartItem = db.query(
 
 const qRemoveCartItem = db.query(`DELETE FROM cart_items WHERE user_id = ? AND product_slug = ?`);
 
+const qCartItemQuantity = db.query<{ quantity: number }, [number, string]>(
+  `SELECT quantity FROM cart_items WHERE user_id = ? AND product_slug = ?`,
+);
+
+const qSetCartItemQuantity = db.query(
+  `UPDATE cart_items SET quantity = ? WHERE user_id = ? AND product_slug = ?`,
+);
+
 const qClearCart = db.query(`DELETE FROM cart_items WHERE user_id = ?`);
+
+export const CART_QUANTITY_MAX = 99;
 
 const qInsertOrder = db.query<{ id: number }, [string, number, number]>(
   `INSERT INTO orders(po_number, user_id, total_cents) VALUES(?, ?, ?)
@@ -438,6 +448,24 @@ export function addToCart(userId: number, productSlug: string, qty = 1) {
 
 export function removeFromCart(userId: number, productSlug: string) {
   qRemoveCartItem.run(userId, productSlug);
+}
+
+/** Returns false when the line was missing or the quantity did not change (at max). */
+export function adjustCartQuantity(userId: number, productSlug: string, delta: number): boolean {
+  const row = qCartItemQuantity.get(userId, productSlug);
+  if (!row) return false;
+
+  const next = row.quantity + delta;
+  if (next <= 0) {
+    removeFromCart(userId, productSlug);
+    return true;
+  }
+
+  const quantity = Math.min(next, CART_QUANTITY_MAX);
+  if (quantity === row.quantity) return false;
+
+  qSetCartItemQuantity.run(quantity, userId, productSlug);
+  return true;
 }
 
 export function clearCart(userId: number) {

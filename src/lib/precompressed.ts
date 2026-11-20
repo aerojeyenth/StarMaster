@@ -53,11 +53,7 @@ type PrecompressedOpts = {
   rawBody?: Uint8Array;
 };
 
-function setAssetHeaders(
-  c: Context,
-  opts: PrecompressedOpts,
-  encoding?: "br" | "gzip",
-): void {
+function setAssetHeaders(c: Context, opts: PrecompressedOpts, encoding?: "br" | "gzip"): void {
   c.header("Content-Type", opts.contentType);
   c.header("Cache-Control", opts.cacheControl);
   if (opts.etag) c.header("ETag", opts.etag);
