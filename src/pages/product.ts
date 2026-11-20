@@ -33,17 +33,9 @@ export function ProductPage(
           data-indicator="_addingToCart"
           data-attr:aria-busy="$_addingToCart"
           data-attr:disabled="$_addingToCart"
-          data-attr:aria-label="$_addingToCart ? 'Adding…' : 'Add to cart'"
-          data-class:is-loading="$_addingToCart"
-          data-on:click='@post("/api/cart/add?productSlug=${encodeURIComponent(product.slug)}")'
+          data-on:mousedown='@post("/api/cart/add?productSlug=${encodeURIComponent(product.slug)}")'
         >
-          <span class="btn-label-slot" aria-hidden="true">
-            <span class="btn-label-idle">Add to cart</span>
-            <span class="btn-label-busy">
-              <span class="btn-spinner"></span>
-              Adding…
-            </span>
-          </span>
+          Add to cart
         </button>
         <p
           id="add-to-cart-msg"
