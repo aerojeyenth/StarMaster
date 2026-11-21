@@ -7,31 +7,40 @@ services:
     expose:
       - "3000"
     environment:
+      NODE_ENV: production
       PORT: "3000"
+      HTTP_IDLE_TIMEOUT_SECONDS: "120"
+      APP_ORIGIN: "${APP_ORIGIN:-}"
       DATA_DIR: /data
       DATABASE_PATH: /data/starmaster.db
       ORIGINALS_DIR: /app/data/originals
       ORIGINALS_BUNDLE_PATH: /app/data/originals.zip
-      EXTRACT_ORIGINALS: "auto"
+      ORIGINALS_BUNDLE_URL: "${ORIGINALS_BUNDLE_URL:-}"
+      EXTRACT_ORIGINALS: auto
       IMAGE_CACHE_DIR: /app/data/img-cache
+      IMAGE_CACHE_BUNDLE_PATH: /app/data/img-cache.zip
+      IMAGE_CACHE_BUNDLE_URL: "${IMAGE_CACHE_BUNDLE_URL:-}"
+      EXTRACT_IMAGE_CACHE: auto
+      IMAGE_CDN_BASE_URL: "${IMAGE_CDN_BASE_URL:-}"
+      AUTO_SEED: "true"
       SEED_ZIP_PATH: /data/data.zip
-      # Omit SEED_PRODUCT_LIMIT for the full ~1M catalog (needs disk + time).
-      # Optional cap: set SEED_PRODUCT_LIMIT if you want a smaller seed.
-      # Bundled originals/img-cache ship in the image; mirror rewrites DB keys without re-download.
+      SEED_ZIP_URL: https://media.githubusercontent.com/media/ethanniser/NextFaster/main/data/data.zip
+      SEED_SQL_PATH: ""
+      SEED_PRODUCT_LIMIT: "${SEED_PRODUCT_LIMIT:-}"
       SEED_MIRROR_IMAGES: "true"
       WARM_IMAGE_CACHE: "false"
-      AUTO_SEED: "true"
-      IMAGE_CDN_BASE_URL: ""
-      NODE_ENV: production
-      # Set in Coolify to your public HTTPS origin (CSRF)
-      APP_ORIGIN: "${APP_ORIGIN:-}"
-      # Performance (see README); PERF_TOKEN required for /healthz/perf in production
+      FORCE_RESEED: "${FORCE_RESEED:-}"
+      FORCE_SEED_INDEX: "${FORCE_SEED_INDEX:-}"
+      FORCE_IMAGE_WARM: "${FORCE_IMAGE_WARM:-}"
+      FORCE_EXTRACT_ORIGINALS: "${FORCE_EXTRACT_ORIGINALS:-}"
+      FORCE_EXTRACT_IMAGE_CACHE: "${FORCE_EXTRACT_IMAGE_CACHE:-}"
       PERF_SLOW_MS: "100"
       PERF_SAMPLE_MAX: "500000"
-      PERF_TOKEN: "${PERF_TOKEN:-}"
       PERF_SUMMARY_INTERVAL_MS: "300000"
-      # WAL: background PASSIVE checkpoint worker (WAL_CHECKPOINT=0 to disable)
+      PERF_TOKEN: "${PERF_TOKEN:-}"
+      WAL_CHECKPOINT: "${WAL_CHECKPOINT:-}"
       WAL_CHECKPOINT_INTERVAL_MS: "60000"
+      STYLES_MINIFY: "${STYLES_MINIFY:-}"
     volumes:
       - starmaster_data:/data
     healthcheck:

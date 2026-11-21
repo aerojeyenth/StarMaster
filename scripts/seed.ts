@@ -7,11 +7,13 @@
 
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, unlinkSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { isImageCacheComplete, warmImageCacheFromDisk } from "../src/lib/image-transform";
+import { isImageCacheComplete, isValidImageKey, warmImageCacheFromDisk } from "../src/lib/image-transform";
+import { ensureImageCacheBundleExtracted } from "../src/lib/img-cache-bundle";
 import { ensureOriginalsBundleExtracted } from "../src/lib/originals-bundle";
+import { extractZipMemberToFile } from "../src/lib/zip-fs";
 
 const ROOT = resolve(import.meta.dir, "..");
 const DATABASE_PATH = process.env.DATABASE_PATH ?? join(ROOT, "data/starmaster.db");
@@ -58,18 +60,8 @@ async function openSqlLines(): Promise<AsyncIterable<string>> {
     await Bun.write(DATA_ZIP_PATH, res);
   }
 
-  log(`streaming SQL from zip: ${DATA_ZIP_PATH}`);
-  // Materialize to a temp SQL file so we can use Node readline over a file stream.
-  const proc = Bun.spawn(["unzip", "-p", DATA_ZIP_PATH, "data.sql"], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  await Bun.write(EXTRACTED_SQL_PATH, proc.stdout);
-  const code = await proc.exited;
-  if (code !== 0) {
-    const err = await new Response(proc.stderr).text();
-    throw new Error(`unzip failed (${code}): ${err}`);
-  }
+  log(`extracting data.sql from zip: ${DATA_ZIP_PATH}`);
+  await extractZipMemberToFile(DATA_ZIP_PATH, "data.sql", EXTRACTED_SQL_PATH);
   return createInterface({
     input: createReadStream(EXTRACTED_SQL_PATH, { encoding: "utf8" }),
     crlfDelay: Infinity,
@@ -546,10 +538,52 @@ function backfillAndIndex() {
   log(`ready — ${productCount.toLocaleString()} products indexed`);
 }
 
+function countOriginalsOnDisk(): number {
+  try {
+    return readdirSync(ORIGINALS_DIR).filter((n) => isValidImageKey(n)).length;
+  } catch {
+    return 0;
+  }
+}
+
+function dbReferencesLocalImageKeys(): boolean {
+  try {
+    const row = db
+    .query<{ c: number }, []>(
+      `
+      SELECT COUNT(*) AS c FROM (
+        SELECT image_url FROM categories
+        UNION ALL SELECT image_url FROM subcategories
+        UNION ALL SELECT image_url FROM products
+      )
+      WHERE image_url GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].jpg'
+      `,
+    )
+    .get();
+    return (row?.c ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
   const started = Date.now();
   log(`database: ${DATABASE_PATH}`);
   await ensureOriginalsBundleExtracted(log);
+  await ensureImageCacheBundleExtracted(log);
+  const originals = countOriginalsOnDisk();
+  if (originals === 0) {
+    log(
+      "no originals on disk — extract data/originals.zip, set ORIGINALS_BUNDLE_URL, or let mirror download blobs",
+    );
+  } else {
+    log(`originals on disk: ${originals.toLocaleString()}`);
+  }
+  if (originals === 0 && dbReferencesLocalImageKeys()) {
+    log(
+      "database already uses local image keys but originals are missing; restore the bundle or re-import with remote URLs",
+    );
+  }
   const didImport = await importSql();
   const forceIndex = process.env.FORCE_RESEED === "1" || process.env.FORCE_SEED_INDEX === "1";
   // Index before the optional image download so a mirror failure cannot

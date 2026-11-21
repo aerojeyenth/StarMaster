@@ -39,21 +39,24 @@ Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster'
 
 ### Bundled product images (zip in git)
 
-Keep tens of thousands of JPGs out of git as loose files. Commit a single archive instead (`data/originals.zip`; `data/originals/` and `data/img-cache/` stay ignored).
+Keep tens of thousands of JPGs and WebP variants out of git as loose files. Commit two archives (`data/originals.zip`, `data/img-cache.zip`; `data/originals/` and `data/img-cache/` stay ignored).
 
 ```bash
 bun run seed                # mirror once (or copy files into data/originals/)
 bun run pack:originals      # → data/originals.zip
-git add data/originals.zip
+bun run warm:images         # WebP variants under data/img-cache/
+bun run pack:img-cache      # → data/img-cache.zip
+git add data/originals.zip data/img-cache.zip
 
 # Fresh clone / deploy: extract is automatic (idempotent)
-bun run extract:originals   # or bun run dev / start / seed / Docker entrypoint
-bun run warm:images         # optional WebP cache on disk (not in git)
+bun run extract:bundles     # or bun run dev / start / seed / Docker entrypoint
 ```
 
-Extract compares the bundle sha256 to `data/originals/.originals-bundle.sha256` and skips when unchanged. `FORCE_EXTRACT_ORIGINALS=1` re-unzips; `EXTRACT_ORIGINALS=false` disables.
+Each extract compares the bundle sha256 to a marker under the target dir (`.originals-bundle.sha256`, `.img-cache-bundle.sha256`) and skips when unchanged. `FORCE_EXTRACT_ORIGINALS=1` / `FORCE_EXTRACT_IMAGE_CACHE=1` re-unzip; `EXTRACT_ORIGINALS=false` / `EXTRACT_IMAGE_CACHE=false` disable.
 
-The Docker image ships `/app/data/originals.zip` and unzips into `/app/data/originals` at container start (before the app and seed). On first deploy, `AUTO_SEED=true` still imports SQL; `SEED_MIRROR_IMAGES=true` rewrites `image_url` to local keys using extracted files.
+The Docker image can ship `/app/data/originals.zip` and `/app/data/img-cache.zip`, extracted at container start (pure JS zip). On first deploy, `AUTO_SEED=true` still imports SQL; `SEED_MIRROR_IMAGES=true` rewrites `image_url` to local keys using extracted originals. With a warm cache zip, `WARM_IMAGE_CACHE=false` avoids regenerating WebP on the server.
+
+**Coolify / deploy without zips in git:** set `ORIGINALS_BUNDLE_URL` and/or `IMAGE_CACHE_BUNDLE_URL` to publicly reachable archives (same files `pack:originals` / `pack:img-cache` produce). The entrypoint downloads each once before extract. Skip the cache URL if you prefer on-demand resize on first `/img` hit.
 
 **Disable first-run bootstrap** (any combination):
 
@@ -61,7 +64,8 @@ The Docker image ships `/app/data/originals.zip` and unzips into `/app/data/orig
 | -------------------- | ----------------------------------------------------------------------- |
 | `AUTO_SEED`          | No background SQL import                                                |
 | `SEED_MIRROR_IMAGES` | No download / no DB rewrite to local keys                               |
-| `WARM_IMAGE_CACHE`   | No WebP pre-generation (Docker default: `false` when cache is baked in) |
+| `WARM_IMAGE_CACHE`   | No WebP pre-generation (Docker default: `false` when `img-cache.zip` is extracted) |
+| `EXTRACT_IMAGE_CACHE`| No unzip of `img-cache.zip` at start (`false`)                          |
 
 ## Scripts
 
@@ -70,9 +74,10 @@ The Docker image ships `/app/data/originals.zip` and unzips into `/app/data/orig
 | `bun run dev`               | Watch mode                                        |
 | `bun run start`             | Production server                                 |
 | `bun run seed`              | Import catalog + mirror + optional cache warm     |
-| `bun run extract:originals` | Unzip `data/originals.zip` when needed            |
-| `bun run pack:originals`    | Build `data/originals.zip` from `data/originals/` |
-| `bun run warm:images`       | Pre-build WebP cache from `data/originals`        |
+| `bun run extract:bundles`   | Unzip `originals.zip` + `img-cache.zip` when needed |
+| `bun run pack:originals`    | Build `data/originals.zip` from `data/originals/`   |
+| `bun run pack:img-cache`    | Build `data/img-cache.zip` from warmed WebP files   |
+| `bun run warm:images`       | Pre-build WebP cache from `data/originals`          |
 | `bun run typecheck`         | `tsc --noEmit`                                    |
 
 ## Performance measurement
@@ -133,7 +138,7 @@ In Coolify (Docker Compose resource):
 
 - Port / expose **3000**, persistent volume on `/data` (DB + `data.zip` only — images read from `/app/data` in the image)
 - Set `APP_ORIGIN` to the public origin (`https://your-host`). A trailing slash is fine
-- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false` (bundled WebP in the image). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
+- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false`, `EXTRACT_IMAGE_CACHE=auto` (use `img-cache.zip` in the image or `IMAGE_CACHE_BUNDLE_URL`). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
 - Full catalog seeds in the background on an empty volume. A restart resumes empty tables and does not wipe rows already imported. `meta.seeded_at` is written after the SQL import and indexes, not after image mirror/warm
 - Optional: set `SEED_PRODUCT_LIMIT` in Coolify to cap product count
 - Watch progress: `tail -f /data/seed.log` inside the container

@@ -29,8 +29,14 @@ export function clampQuality(raw: number | undefined): number {
   return Math.min(90, Math.max(40, Math.round(raw)));
 }
 
+const CACHE_NAME_RE = /^[a-f0-9]{16}\.jpg-w\d+-q\d+\.webp$/;
+
 export function imageCacheName(key: string, width: AllowedWidth, quality: number): string {
   return `${key}-w${width}-q${quality}.webp`;
+}
+
+export function isValidWebpCacheName(name: string): boolean {
+  return CACHE_NAME_RE.test(name);
 }
 
 export async function transformOriginal(
