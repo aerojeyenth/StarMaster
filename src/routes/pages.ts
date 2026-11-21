@@ -259,20 +259,8 @@ pages.get("/products/:category", (c) => {
 pages.get("/:collection", (c) => {
   const slug = decodeURIComponent(c.req.param("collection"));
 
-  // Reserve non-collection paths that might collide.
-  if (
-    slug === "api" ||
-    slug === "img" ||
-    slug === "auth" ||
-    slug === "architecture" ||
-    slug === "styles.css" ||
-    slug === "datastar.js" ||
-    slug === "datastar-persist-scroll.js" ||
-    slug === "theme.js" ||
-    slug === "popover.min.js" ||
-    slug === "placeholder.svg" ||
-    slug === "healthz"
-  ) {
+  // Bare segments with no GET handler elsewhere; deeper routes live on api.
+  if (slug === "api" || slug === "img" || slug === "auth") {
     return c.notFound();
   }
 
