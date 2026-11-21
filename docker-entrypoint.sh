@@ -67,6 +67,57 @@ if [ "${AUTO_SEED:-false}" = "true" ]; then
   else
     echo "[entrypoint] catalog already seeded (${PRODUCTS} products)"
   fi
+
+  if [ "${SEED_MIRROR_IMAGES:-true}" != "false" ] && [ "${PRODUCTS}" -gt 0 ]; then
+  IMAGE_REPAIR="$(
+    bun -e '
+      import { existsSync, readdirSync } from "fs";
+      import { join } from "path";
+      import { Database } from "bun:sqlite";
+      const db = new Database(process.env.DATABASE_PATH ?? "/data/starmaster.db");
+      const originalsDir = process.env.ORIGINALS_DIR ?? "/app/data/originals";
+      const keyRe = /^[a-f0-9]{16}\.jpg$/;
+      let originals = 0;
+      try {
+        originals = readdirSync(originalsDir).filter((n) => keyRe.test(n)).length;
+      } catch {}
+      let catalogKeys = 0;
+      try {
+        catalogKeys =
+          db
+            .query(
+              `SELECT COUNT(DISTINCT image_url) AS c FROM (
+                SELECT image_url FROM products
+                UNION SELECT image_url FROM categories
+                UNION SELECT image_url FROM subcategories
+              ) WHERE image_url GLOB "????????????????.jpg"`,
+            )
+            .get()?.c ?? 0;
+      } catch {}
+      const needs =
+        catalogKeys > 0 && (originals === 0 || originals < Math.floor(catalogKeys * 0.9))
+          ? 1
+          : 0;
+      console.log([needs, originals, catalogKeys].join(" "));
+    '
+  )"
+  read -r NEEDS_IMAGE_REPAIR ORIGINALS_ON_DISK CATALOG_IMAGE_KEYS <<<"$IMAGE_REPAIR"
+
+  if [ "${NEEDS_IMAGE_REPAIR}" = "1" ]; then
+    echo "[entrypoint] originals incomplete (${ORIGINALS_ON_DISK}/${CATALOG_IMAGE_KEYS}) — run image repair seed"
+    (
+      set +e
+      echo "[entrypoint] image repair start $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a /data/seed.log
+      bun scripts/seed.ts >>/data/seed.log 2>&1
+      code=$?
+      if [ "$code" -eq 0 ]; then
+        echo "[entrypoint] image repair finished" | tee -a /data/seed.log
+      else
+        echo "[entrypoint] image repair failed (exit ${code}) — see /data/seed.log" | tee -a /data/seed.log
+      fi
+    ) &
+  fi
+  fi
 fi
 
 wait "$APP_PID"

@@ -33,6 +33,7 @@ ENV NODE_ENV=production \
     SEED_PRODUCT_LIMIT="" \
     SEED_MIRROR_IMAGES=true \
     WARM_IMAGE_CACHE=false \
+    WARM_IMAGE_CACHE_ON_BOOT=false \
     FORCE_RESEED="" \
     FORCE_SEED_INDEX="" \
     FORCE_IMAGE_WARM="" \

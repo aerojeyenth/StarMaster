@@ -7,6 +7,10 @@ import { bunCompress } from "./lib/compress";
 import { getMinifiedStylesCss } from "./lib/minified-styles";
 import { ensureDataDirs } from "./lib/paths";
 import { servePrecompressed } from "./lib/precompressed";
+import {
+  imageCacheMissingCount,
+  warmImageCacheFromDisk,
+} from "./lib/image-transform";
 import { isOptimizedImagePath, isStaticAssetPath } from "./lib/static-paths";
 import "./db/client";
 import { warmCatalogCache } from "./db/catalog-cache";
@@ -15,9 +19,32 @@ import { requestTimingMiddleware } from "./db/timing";
 import { api } from "./routes/api";
 import { pages } from "./routes/pages";
 
+async function warmImageCacheIfNeeded(): Promise<void> {
+  if (process.env.WARM_IMAGE_CACHE_ON_BOOT === "false") {
+    return;
+  }
+
+  const { keys, missing } = imageCacheMissingCount();
+  if (keys === 0) {
+    console.log("[boot] image warm skipped (no originals on disk)");
+    return;
+  }
+  if (missing === 0 && process.env.FORCE_IMAGE_WARM !== "1") {
+    console.log("[boot] image cache already complete");
+    return;
+  }
+
+  console.log(`[boot] warming image cache (${missing} variants missing for ${keys} originals)`);
+  const result = await warmImageCacheFromDisk((msg) => console.log(`[boot] ${msg}`));
+  if (result.failed > 0) {
+    console.warn(`[boot] image warm finished with ${result.failed} failed variants`);
+  }
+}
+
 ensureDataDirs();
 startGuestCleanup();
 warmCatalogCache();
+await warmImageCacheIfNeeded();
 startWalCheckpointWorker();
 void getMinifiedStylesCss().then(() => {
   console.log("[boot] styles cache warm");

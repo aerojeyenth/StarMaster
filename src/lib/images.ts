@@ -1,6 +1,7 @@
 import { statSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
+import { hydrateOriginalIfNeeded } from "./fetch-original";
 import { clampQuality, isValidImageKey, snapWidth, transformOriginal } from "./image-transform";
 import { ensureDataDirs, IMAGE_CACHE_DIR } from "./paths";
 
@@ -78,6 +79,10 @@ export async function serveOptimizedImage(
   let promise = inFlight.get(flightKey);
   if (!promise) {
     promise = (async () => {
+      const hydrated = await hydrateOriginalIfNeeded(key);
+      if (!hydrated) {
+        throw new Error(`missing original: ${key}`);
+      }
       const bytes = await transformOriginal(key, width, quality);
       const tmp = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
       await Bun.write(tmp, bytes);

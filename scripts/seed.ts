@@ -6,10 +6,11 @@
  */
 
 import { Database } from "bun:sqlite";
-import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readdirSync, unlinkSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { fetchOriginalToDisk } from "../src/lib/fetch-original";
+import { imageKeyFromUrl } from "../src/lib/image-key";
 import { isImageCacheComplete, isValidImageKey, warmImageCacheFromDisk } from "../src/lib/image-transform";
 import { ensureDataDirs } from "../src/lib/paths";
 import { extractZipMemberToFile } from "../src/lib/zip-fs";
@@ -76,8 +77,42 @@ function unescapePg(value: string): string | null {
     .replace(/\\\\/g, "\\");
 }
 
-function imageKey(url: string): string {
-  return `${createHash("sha256").update(url).digest("hex").slice(0, 16)}.jpg`;
+function upsertImageSource(key: string, url: string): void {
+  db.query(
+    `INSERT INTO image_sources(key, url) VALUES(?, ?)
+     ON CONFLICT(key) DO UPDATE SET url = excluded.url`,
+  ).run(key, url);
+}
+
+function imageSourceCount(): number {
+  return db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM image_sources").get()?.c ?? 0;
+}
+
+function missingOriginalKeys(): string[] {
+  const rows = db
+    .query<{ image_url: string }, []>(
+      `
+      SELECT DISTINCT image_url FROM (
+        SELECT image_url FROM categories WHERE image_url IS NOT NULL AND image_url != ''
+        UNION
+        SELECT image_url FROM subcategories WHERE image_url IS NOT NULL AND image_url != ''
+        UNION
+        SELECT image_url FROM products WHERE image_url IS NOT NULL AND image_url != ''
+      )
+      `,
+    )
+    .all();
+  return rows
+    .map((r) => r.image_url)
+    .filter((url): url is string => isValidImageKey(url))
+    .filter((key) => {
+      const dest = join(ORIGINALS_DIR, key);
+      try {
+        return !existsSync(dest) || Bun.file(dest).size === 0;
+      } catch {
+        return true;
+      }
+    });
 }
 
 async function mapPool<T>(
@@ -143,6 +178,11 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS image_sources (
+    key TEXT PRIMARY KEY,
+    url TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS image_sources_url_idx ON image_sources(url);
 `);
 
 type TableName = "collections" | "categories" | "subcollections" | "subcategories" | "products";
@@ -372,9 +412,118 @@ async function importSql(): Promise<boolean> {
   return true;
 }
 
+async function ingestImageSourcesFromSql(): Promise<number> {
+  const upsert = db.prepare(
+    `INSERT INTO image_sources(key, url) VALUES(?, ?)
+     ON CONFLICT(key) DO UPDATE SET url = excluded.url`,
+  );
+  let count = 0;
+  const lines = await openSqlLines();
+  let current: TableName | null = null;
+
+  for await (const line of lines) {
+    if (!current) {
+      const m = line.match(COPY_RE);
+      if (m) current = m[1] as TableName;
+      continue;
+    }
+    if (line === "\\.") {
+      current = null;
+      continue;
+    }
+    if (
+      current !== "categories" &&
+      current !== "subcategories" &&
+      current !== "products"
+    ) {
+      continue;
+    }
+
+    const cols = line.split("\t").map(unescapePg);
+    let imageUrl: string | null = null;
+    if (current === "products") imageUrl = cols[5] ?? null;
+    else imageUrl = cols[3] ?? null;
+
+    if (!imageUrl?.startsWith("http")) continue;
+    const key = imageKeyFromUrl(imageUrl);
+    upsert.run(key, imageUrl);
+    count++;
+  }
+
+  log(`image_sources ingested from SQL: ${count.toLocaleString()} url(s)`);
+  return count;
+}
+
+async function mirrorUrlsToDisk(urls: string[], urlToKey: Map<string, string>) {
+  let downloaded = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  await mapPool(urls, 16, async (url) => {
+    const key = urlToKey.get(url)!;
+    const dest = join(ORIGINALS_DIR, key);
+    if (existsSync(dest) && Bun.file(dest).size > 0) {
+      skipped++;
+      return;
+    }
+
+    try {
+      await fetchOriginalToDisk(key, url);
+      downloaded++;
+      if ((downloaded + skipped) % 100 === 0) {
+        log(`images progress: ${downloaded + skipped}/${urls.length}`);
+      }
+    } catch (err) {
+      failed++;
+      if (failed <= 5) {
+        log(`image download failed: ${url} (${String(err)})`);
+      }
+    }
+  });
+
+  log(`images done — downloaded=${downloaded}, skipped=${skipped}, failed=${failed}`);
+  return { downloaded, skipped, failed };
+}
+
+async function mirrorMissingFromSources(): Promise<void> {
+  const missing = missingOriginalKeys();
+  if (missing.length === 0) {
+    log("all catalog originals present on disk");
+    return;
+  }
+
+  log(`${missing.length.toLocaleString()} local image key(s) missing files on disk`);
+  if (imageSourceCount() === 0) {
+    await ingestImageSourcesFromSql();
+  }
+
+  const placeholders = missing.map(() => "?").join(",");
+  const sources = db
+    .query<{ key: string; url: string }, string[]>(
+      `SELECT key, url FROM image_sources WHERE key IN (${placeholders})`,
+    )
+    .all(...missing);
+
+  if (sources.length === 0) {
+    log("no image_sources rows for missing keys — cannot repair originals");
+    return;
+  }
+
+  const urlToKey = new Map<string, string>();
+  for (const row of sources) urlToKey.set(row.url, row.key);
+
+  const urls = [...urlToKey.keys()];
+  log(`repairing ${urls.length.toLocaleString()} original(s) from image_sources`);
+  await mirrorUrlsToDisk(urls, urlToKey);
+
+  if (missingOriginalKeys().length === 0) {
+    setMeta("images_mirrored_at", new Date().toISOString());
+  }
+}
+
 async function mirrorImages() {
   if (!hasRemoteImageUrls()) {
-    log("no remote image URLs in database; skip mirror");
+    await mirrorMissingFromSources();
     return;
   }
 
@@ -397,45 +546,13 @@ async function mirrorImages() {
   log(`unique remote image urls: ${urls.length}`);
 
   const urlToKey = new Map<string, string>();
-  for (const url of urls) urlToKey.set(url, imageKey(url));
+  for (const url of urls) {
+    const key = imageKeyFromUrl(url);
+    urlToKey.set(url, key);
+    upsertImageSource(key, url);
+  }
 
-  let downloaded = 0;
-  let skipped = 0;
-  let failed = 0;
-
-  await mapPool(urls, 16, async (url) => {
-    const key = urlToKey.get(url)!;
-    const dest = join(ORIGINALS_DIR, key);
-    if (existsSync(dest) && Bun.file(dest).size > 0) {
-      skipped++;
-      return;
-    }
-
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      const tmp = `${dest}.tmp`;
-      await Bun.write(tmp, bytes);
-      await Bun.write(dest, Bun.file(tmp));
-      try {
-        unlinkSync(tmp);
-      } catch {
-        // ignore
-      }
-      downloaded++;
-      if ((downloaded + skipped) % 100 === 0) {
-        log(`images progress: ${downloaded + skipped}/${urls.length}`);
-      }
-    } catch (err) {
-      failed++;
-      if (failed <= 5) {
-        log(`image download failed: ${url} (${String(err)})`);
-      }
-    }
-  });
-
-  log(`images done — downloaded=${downloaded}, skipped=${skipped}, failed=${failed}`);
+  const { failed } = await mirrorUrlsToDisk(urls, urlToKey);
 
   // Keep the remote URL when the file never landed, so pages can still hotlink it.
   const rewrite = db.transaction(() => {

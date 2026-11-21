@@ -46,7 +46,7 @@ bun run seed                # mirror JPGs → data/originals/ (SEED_MIRROR_IMAGE
 bun run warm:images         # optional: WebP variants → data/img-cache/
 ```
 
-`seed` also warms when `WARM_IMAGE_CACHE` is not `false` (default locally). Use `bun run warm:images` to rebuild WebP without re-importing SQL. The app still serves `/img/*` on demand if the cache is incomplete.
+`seed` also warms when `WARM_IMAGE_CACHE` is not `false` (default locally). Use `bun run warm:images` to rebuild WebP without re-importing SQL. By default, `bun run dev` / `bun run start` block until missing WebP variants are built (`WARM_IMAGE_CACHE_ON_BOOT=true`; skipped when the cache is already complete). Set `WARM_IMAGE_CACHE_ON_BOOT=false` to listen immediately and generate `/img/*` on demand.
 
 **Removing images already tracked in git:** after pulling this change, run  
 `git rm -r --cached data/originals data/img-cache` once, then commit. History may still contain old blobs; use `git filter-repo` only if you need to shrink the remote.
@@ -58,6 +58,7 @@ bun run warm:images         # optional: WebP variants → data/img-cache/
 | `AUTO_SEED`          | No background SQL import                                                |
 | `SEED_MIRROR_IMAGES` | No download / no DB rewrite to local keys                               |
 | `WARM_IMAGE_CACHE`   | No WebP pre-generation during seed (Docker default: `false` when cache is baked into the image) |
+| `WARM_IMAGE_CACHE_ON_BOOT` | No blocking WebP warm at process start (Docker default: `false`)        |
 
 ## Scripts
 

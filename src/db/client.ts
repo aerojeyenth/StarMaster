@@ -142,6 +142,13 @@ export function migrate() {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS image_sources (
+      key TEXT PRIMARY KEY,
+      url TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS image_sources_url_idx ON image_sources(url);
   `);
 
   // Migrate existing DBs that predate guest columns.
