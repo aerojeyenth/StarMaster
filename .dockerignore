@@ -6,9 +6,6 @@ node_modules
 data/*.db
 data/*.db-*
 data/data.zip
-data/*.zip
-data/originals/.originals-bundle.sha256
-data/img-cache/.img-cache-bundle.sha256
 *.log
 .DS_Store
 .env

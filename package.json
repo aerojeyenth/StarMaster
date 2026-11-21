@@ -4,13 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun scripts/extract-image-bundle.ts && bun --watch src/index.ts",
-    "start": "bun scripts/extract-image-bundle.ts && bun src/index.ts",
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
     "seed": "bun scripts/seed.ts",
-    "extract:bundles": "bun scripts/extract-image-bundle.ts",
-    "extract:originals": "bun scripts/extract-image-bundle.ts",
-    "pack:originals": "bun scripts/pack-originals.ts",
-    "pack:img-cache": "bun scripts/pack-img-cache.ts",
     "warm:images": "bun scripts/warm-image-cache.ts",
     "typecheck": "tsc --noEmit",
     "format": "biome format --write .",
@@ -25,14 +21,12 @@
     "@hono/bun": "^1.0.1",
     "hono": "^4.7.2",
     "lightningcss": "^1.33.0",
-    "yauzl": "^3.4.0",
-    "yazl": "^3.3.1"
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
     "@types/bun": "latest",
     "@types/yauzl": "^3.4.0",
-    "@types/yazl": "^3.3.1",
     "typescript": "^5.8.2"
   }
 }

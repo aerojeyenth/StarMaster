@@ -1,7 +1,2 @@
-# Loose product images (preferred with Git LFS — no zip unpack on clone)
 data/originals/** filter=lfs diff=lfs merge=lfs -text
 data/img-cache/** filter=lfs diff=lfs merge=lfs -text
-
-# Optional zip bundles (legacy deploy path — not needed when dirs above are in LFS)
-data/originals.zip filter=lfs diff=lfs merge=lfs -text
-data/img-cache.zip filter=lfs diff=lfs merge=lfs -text

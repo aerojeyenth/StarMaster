@@ -11,8 +11,7 @@ import { createReadStream, existsSync, mkdirSync, readdirSync, unlinkSync } from
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { isImageCacheComplete, isValidImageKey, warmImageCacheFromDisk } from "../src/lib/image-transform";
-import { ensureImageCacheBundleExtracted } from "../src/lib/img-cache-bundle";
-import { ensureOriginalsBundleExtracted } from "../src/lib/originals-bundle";
+import { ensureDataDirs } from "../src/lib/paths";
 import { extractZipMemberToFile } from "../src/lib/zip-fs";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -569,19 +568,18 @@ function dbReferencesLocalImageKeys(): boolean {
 async function main() {
   const started = Date.now();
   log(`database: ${DATABASE_PATH}`);
-  await ensureOriginalsBundleExtracted(log);
-  await ensureImageCacheBundleExtracted(log);
+  ensureDataDirs();
   const originals = countOriginalsOnDisk();
   if (originals === 0) {
     log(
-      "no originals on disk — extract data/originals.zip, set ORIGINALS_BUNDLE_URL, or let mirror download blobs",
+      "no originals on disk — git lfs pull, or run seed with SEED_MIRROR_IMAGES=true to download blobs",
     );
   } else {
     log(`originals on disk: ${originals.toLocaleString()}`);
   }
   if (originals === 0 && dbReferencesLocalImageKeys()) {
     log(
-      "database already uses local image keys but originals are missing; restore the bundle or re-import with remote URLs",
+      "database already uses local image keys but originals are missing; git lfs pull or re-import with remote URLs",
     );
   }
   const didImport = await importSql();

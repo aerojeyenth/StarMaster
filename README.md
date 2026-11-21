@@ -37,14 +37,14 @@ FORCE_RESEED=1 SEED_PRODUCT_LIMIT=5000 bun run seed
 
 Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster's `data.zip`.
 
-### Product images in Git LFS (loose files, recommended)
+### Product images (local → Git LFS)
 
-Track `data/originals/*.jpg` and `data/img-cache/*.webp` directly in Git LFS (see `.gitattributes`). No zip pack/unpack on clone — `git lfs pull` materializes the files where the app already reads them.
+Track `data/originals/*.jpg` and `data/img-cache/*.webp` in Git LFS (`.gitattributes`). The app reads those folders directly — no image zips.
 
 ```bash
 git lfs install   # once per machine
 
-bun run seed              # mirror into data/originals/ (or copy your own keys)
+bun run seed                # mirror JPGs → data/originals/
 bun run warm:images         # WebP variants → data/img-cache/
 
 git add data/originals data/img-cache
@@ -52,19 +52,9 @@ git commit -m "data: originals and warmed image cache"
 git push
 ```
 
-On another machine: `git clone … && git lfs pull`, then `bun run dev`. With `EXTRACT_ORIGINALS=auto` (default), **extract is skipped** when those directories already contain files.
+On another machine: `git clone … && git lfs pull`, then `bun run dev`. `seed` also runs `warm` when `WARM_IMAGE_CACHE` is not `false`; use `bun run warm:images` alone to rebuild WebP without re-importing SQL.
 
-Set `EXTRACT_ORIGINALS=false` and `EXTRACT_IMAGE_CACHE=false` if you never use zip bundles. Docker builds can `COPY` the same dirs (they are no longer in `.dockerignore`).
-
-**Git / LFS limits (practical notes):** Git has no fixed “max file count,” but repos with hundreds of thousands of tracked paths get slow `git status` and large indexes. Git LFS stores each image as a small pointer in Git plus the blob in LFS storage — that scales better than one giant zip in LFS that you must unzip after every pull. GitHub enforces **per-file** limits (e.g. 100 MB hard max on GitHub; images here are far smaller) and **LFS storage/bandwidth quotas** on your plan, not a cap on how many LFS files you may have. First push of tens of thousands of files is slow but normal; batch with `git lfs migrate` if you are converting an existing repo.
-
-### Optional: zip bundles (legacy)
-
-Alternatively, commit `data/originals.zip` and `data/img-cache.zip` (also LFS-tracked) and keep loose dirs untracked. Use `bun run pack:originals` / `pack:img-cache` after seed/warm.
-
-Extract compares bundle sha256 to markers (`.originals-bundle.sha256`, `.img-cache-bundle.sha256`). `FORCE_EXTRACT_*=1` forces re-unzip. If loose files are already on disk, **auto** mode prefers them and skips the bundle.
-
-**Coolify / deploy without images in git:** set `ORIGINALS_BUNDLE_URL` and/or `IMAGE_CACHE_BUNDLE_URL` to public zip URLs. Skip the cache URL to build WebP on first `/img` hit.
+Docker images include `data/originals` and `data/img-cache` from the build context (run `git lfs pull` before `docker build`).
 
 **Disable first-run bootstrap** (any combination):
 
@@ -72,8 +62,7 @@ Extract compares bundle sha256 to markers (`.originals-bundle.sha256`, `.img-cac
 | -------------------- | ----------------------------------------------------------------------- |
 | `AUTO_SEED`          | No background SQL import                                                |
 | `SEED_MIRROR_IMAGES` | No download / no DB rewrite to local keys                               |
-| `WARM_IMAGE_CACHE`   | No WebP pre-generation (Docker default: `false` when `img-cache.zip` is extracted) |
-| `EXTRACT_IMAGE_CACHE`| No unzip of `img-cache.zip` at start (`false`)                          |
+| `WARM_IMAGE_CACHE`   | No WebP pre-generation during seed (Docker default: `false` when cache is baked into the image) |
 
 ## Scripts
 
@@ -82,10 +71,7 @@ Extract compares bundle sha256 to markers (`.originals-bundle.sha256`, `.img-cac
 | `bun run dev`               | Watch mode                                        |
 | `bun run start`             | Production server                                 |
 | `bun run seed`              | Import catalog + mirror + optional cache warm     |
-| `bun run extract:bundles`   | Unzip `originals.zip` + `img-cache.zip` when needed |
-| `bun run pack:originals`    | Build `data/originals.zip` from `data/originals/`   |
-| `bun run pack:img-cache`    | Build `data/img-cache.zip` from warmed WebP files   |
-| `bun run warm:images`       | Pre-build WebP cache from `data/originals`          |
+| `bun run warm:images`       | Pre-build WebP cache from `data/originals` (commit via Git LFS) |
 | `bun run typecheck`         | `tsc --noEmit`                                    |
 
 ## Performance measurement
@@ -144,9 +130,9 @@ docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:
 
 In Coolify (Docker Compose resource):
 
-- Port / expose **3000**, persistent volume on `/data` (DB + `data.zip` only — images read from `/app/data` in the image)
+- Port / expose **3000**, persistent volume on `/data` (SQLite + catalog `data.zip` cache — product images live under `/app/data` baked into the image)
 - Set `APP_ORIGIN` to the public origin (`https://your-host`). A trailing slash is fine
-- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false`, `EXTRACT_IMAGE_CACHE=auto` (use `img-cache.zip` in the image or `IMAGE_CACHE_BUNDLE_URL`). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
+- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false` (pre-built `data/img-cache` in the image). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
 - Full catalog seeds in the background on an empty volume. A restart resumes empty tables and does not wipe rows already imported. `meta.seeded_at` is written after the SQL import and indexes, not after image mirror/warm
 - Optional: set `SEED_PRODUCT_LIMIT` in Coolify to cap product count
 - Watch progress: `tail -f /data/seed.log` inside the container

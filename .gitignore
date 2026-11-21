@@ -3,12 +3,6 @@ node_modules/
 data/*.db
 data/*.db-*
 data/data.zip
-# Local zip bundles (use data/originals/ + data/img-cache/ in Git LFS instead)
-data/originals.zip
-data/img-cache.zip
-# Bundle extract markers — not part of the image dataset
-data/originals/.originals-bundle.sha256
-data/img-cache/.img-cache-bundle.sha256
 .env
 .env.*
 !.env.example
