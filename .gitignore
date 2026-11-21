@@ -2,8 +2,7 @@ node_modules/
 .pnpm-store/
 data/*.db
 data/*.db-*
-data/originals/
-data/img-cache/
+data/data.zip
 .env
 .env.*
 !.env.example

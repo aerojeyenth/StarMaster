@@ -1,32 +1,14 @@
 import { statSync } from "node:fs";
-import { rename, unlink } from "node:fs/promises";
+import { rename } from "node:fs/promises";
 import { join } from "node:path";
-import { ensureDataDirs, IMAGE_CACHE_DIR, ORIGINALS_DIR } from "./paths";
+import { clampQuality, isValidImageKey, snapWidth, transformOriginal } from "./image-transform";
+import { ensureDataDirs, IMAGE_CACHE_DIR } from "./paths";
 
-const KEY_RE = /^[a-f0-9]{16}\.jpg$/;
 const BLOB_HOST_RE = /^(?:[a-z0-9-]+\.)*public\.blob\.vercel-storage\.com$/i;
-const ALLOWED_WIDTHS = [40, 48, 96, 128, 256, 512] as const;
-type AllowedWidth = (typeof ALLOWED_WIDTHS)[number];
 
 const inFlight = new Map<string, Promise<Uint8Array>>();
 
-export function isValidImageKey(key: string | null | undefined): key is string {
-  return typeof key === "string" && KEY_RE.test(key);
-}
-
-function snapWidth(raw: number | undefined): AllowedWidth {
-  if (!raw || Number.isNaN(raw)) return 48;
-  let best: AllowedWidth = ALLOWED_WIDTHS[0];
-  for (const w of ALLOWED_WIDTHS) {
-    if (Math.abs(w - raw) < Math.abs(best - raw)) best = w;
-  }
-  return best;
-}
-
-function clampQuality(raw: number | undefined): number {
-  if (!raw || Number.isNaN(raw)) return 65;
-  return Math.min(90, Math.max(40, Math.round(raw)));
-}
+export { isValidImageKey } from "./image-transform";
 
 /** Public NextFaster blob URL stored before any local mirror. */
 function remoteBlobUrl(value: string | null | undefined): string | null {
@@ -60,25 +42,6 @@ export function imgSrc(
   }
 
   return `/img/${imageKey}?w=${width}&q=${quality}`;
-}
-
-async function transformOriginal(
-  key: string,
-  width: AllowedWidth,
-  quality: number,
-): Promise<Uint8Array> {
-  ensureDataDirs();
-  const originalPath = join(ORIGINALS_DIR, key);
-  const original = Bun.file(originalPath);
-
-  if (!(await original.exists())) {
-    throw new Error(`missing original: ${key}`);
-  }
-
-  return new Bun.Image(original, { maxPixels: 4096 * 4096 })
-    .resize(width, width, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality })
-    .bytes();
 }
 
 export async function serveOptimizedImage(

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p /data /data/originals /data/img-cache
+mkdir -p /data
 
 # Start the app immediately so Coolify healthchecks pass.
 bun src/index.ts &

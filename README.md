@@ -33,16 +33,39 @@ FORCE_RESEED=1 bun run seed
 FORCE_RESEED=1 SEED_PRODUCT_LIMIT=5000 bun run seed
 ```
 
+`bun run seed` is idempotent when nothing changed: it skips SQL import, FTS rebuild, mirror, and WebP warm when markers and on-disk state already match. Use `FORCE_SEED_INDEX=1` to rebuild search indexes only, or `FORCE_IMAGE_WARM=1` to regenerate every WebP variant.
+
 Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster's `data.zip`.
+
+### Bundled product images (optional, for commits / Docker)
+
+Originals and pre-compressed WebP variants can live in git under `data/originals/` and `data/img-cache/` (SQLite and `data.zip` stay ignored).
+
+```bash
+bun run seed              # import + mirror (SEED_MIRROR_IMAGES=true)
+bun run warm:images       # or rely on seed when WARM_IMAGE_CACHE is not false
+git add data/originals data/img-cache
+```
+
+Rebuild the Docker image so those paths ship at `/app/data/...` (not on the `/data` volume). On first deploy, `AUTO_SEED=true` still imports the full catalog into the volume; `SEED_MIRROR_IMAGES=true` rewrites `image_url` to local keys using bundled files (no re-download).
+
+**Disable first-run bootstrap** (any combination):
+
+| Variable             | Effect when `false`                                                     |
+| -------------------- | ----------------------------------------------------------------------- |
+| `AUTO_SEED`          | No background SQL import                                                |
+| `SEED_MIRROR_IMAGES` | No download / no DB rewrite to local keys                               |
+| `WARM_IMAGE_CACHE`   | No WebP pre-generation (Docker default: `false` when cache is baked in) |
 
 ## Scripts
 
-| Command             | Description                    |
-| ------------------- | ------------------------------ |
-| `bun run dev`       | Watch mode                     |
-| `bun run start`     | Production server              |
-| `bun run seed`      | Import catalog + mirror images |
-| `bun run typecheck` | `tsc --noEmit`                 |
+| Command               | Description                                   |
+| --------------------- | --------------------------------------------- |
+| `bun run dev`         | Watch mode                                    |
+| `bun run start`       | Production server                             |
+| `bun run seed`        | Import catalog + mirror + optional cache warm |
+| `bun run warm:images` | Pre-build WebP cache from `data/originals`    |
+| `bun run typecheck`   | `tsc --noEmit`                                |
 
 ## Performance measurement
 
@@ -100,10 +123,10 @@ docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:
 
 In Coolify (Docker Compose resource):
 
-- Port / expose **3000**, persistent volume on `/data`
+- Port / expose **3000**, persistent volume on `/data` (DB + `data.zip` only — images read from `/app/data` in the image)
 - Set `APP_ORIGIN` to the public origin (`https://your-host`). A trailing slash is fine
-- `SEED_MIRROR_IMAGES=false` (compose default). Catalog images are the dump's public blob URLs, so the site does not download ~1M files onto the volume
-- Full catalog seeds in the background. A restart resumes empty tables and does not wipe rows already imported. `meta.seeded_at` is written after the SQL import and indexes, not after image downloads
+- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false` (bundled WebP in the image). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
+- Full catalog seeds in the background on an empty volume. A restart resumes empty tables and does not wipe rows already imported. `meta.seeded_at` is written after the SQL import and indexes, not after image mirror/warm
 - Optional: set `SEED_PRODUCT_LIMIT` in Coolify to cap product count
 - Watch progress: `tail -f /data/seed.log` inside the container
 - To throw away the volume's catalog and import again: `FORCE_RESEED=1` on a one-off `bun scripts/seed.ts`

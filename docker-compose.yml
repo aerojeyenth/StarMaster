@@ -10,14 +10,14 @@ services:
       PORT: "3000"
       DATA_DIR: /data
       DATABASE_PATH: /data/starmaster.db
-      ORIGINALS_DIR: /data/originals
-      IMAGE_CACHE_DIR: /data/img-cache
+      ORIGINALS_DIR: /app/data/originals
+      IMAGE_CACHE_DIR: /app/data/img-cache
       SEED_ZIP_PATH: /data/data.zip
       # Omit SEED_PRODUCT_LIMIT for the full ~1M catalog (needs disk + time).
-      # Optional cap: set SEED_PRODUCT_LIMIT in Coolify if you want a smaller seed.
-      # Image URLs in the dump are already public. Downloading every original
-      # onto the volume is optional and is what stalls a Coolify seed.
-      SEED_MIRROR_IMAGES: "false"
+      # Optional cap: set SEED_PRODUCT_LIMIT if you want a smaller seed.
+      # Bundled originals/img-cache ship in the image; mirror rewrites DB keys without re-download.
+      SEED_MIRROR_IMAGES: "true"
+      WARM_IMAGE_CACHE: "false"
       AUTO_SEED: "true"
       IMAGE_CDN_BASE_URL: ""
       NODE_ENV: production

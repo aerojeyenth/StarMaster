@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { isImageCacheComplete, warmImageCacheFromDisk } from "../src/lib/image-transform";
 
 const ROOT = resolve(import.meta.dir, "..");
 const DATABASE_PATH = process.env.DATABASE_PATH ?? join(ROOT, "data/starmaster.db");
@@ -168,7 +169,55 @@ function tableCount(table: TableName): number {
   return db.query<{ c: number }, []>(`SELECT COUNT(*) AS c FROM ${table}`).get()?.c ?? 0;
 }
 
-async function importSql() {
+function getMeta(key: string): string | null {
+  const row = db
+    .query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?")
+    .get(key);
+  return row?.value ?? null;
+}
+
+function setMeta(key: string, value: string): void {
+  db.query(
+    `INSERT INTO meta(key, value) VALUES(?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(key, value);
+}
+
+function ftsProductCount(): number | null {
+  try {
+    return db.query<{ c: number }, []>("SELECT COUNT(*) AS c FROM products_fts").get()?.c ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function catalogIndexingComplete(): boolean {
+  if (!getMeta("seeded_at")) return false;
+  const metaCount = getMeta("product_count");
+  const productCount = tableCount("products");
+  if (!metaCount || Number(metaCount) !== productCount) return false;
+  const ftsCount = ftsProductCount();
+  return ftsCount !== null && ftsCount === productCount;
+}
+
+function hasRemoteImageUrls(): boolean {
+  const row = db
+    .query<{ n: number }, []>(
+      `
+      SELECT 1 AS n FROM (
+        SELECT image_url FROM categories WHERE image_url LIKE 'http%'
+        UNION
+        SELECT image_url FROM subcategories WHERE image_url LIKE 'http%'
+        UNION
+        SELECT image_url FROM products WHERE image_url LIKE 'http%'
+      ) LIMIT 1
+      `,
+    )
+    .get();
+  return row != null;
+}
+
+async function importSql(): Promise<boolean> {
   if (process.env.FORCE_RESEED === "1") {
     log("FORCE_RESEED=1 — clearing catalog tables");
     db.exec(`
@@ -190,7 +239,7 @@ async function importSql() {
   const pending = new Set(catalogTables.filter((table) => tableCount(table) === 0));
   if (pending.size === 0) {
     log("catalog tables already populated; skip SQL import (FORCE_RESEED=1 to override)");
-    return;
+    return false;
   }
   log(
     `importing empty tables: ${[...pending].join(", ")} (existing rows are kept; FORCE_RESEED=1 clears them)`,
@@ -328,9 +377,15 @@ async function importSql() {
   log(
     `import complete — collections=${counts.collections}, categories=${counts.categories}, subcollections=${counts.subcollections}, subcategories=${counts.subcategories}, products=${counts.products}`,
   );
+  return true;
 }
 
 async function mirrorImages() {
+  if (!hasRemoteImageUrls()) {
+    log("no remote image URLs in database; skip mirror");
+    return;
+  }
+
   const urls = db
     .query<{ image_url: string }, []>(
       `
@@ -402,6 +457,9 @@ async function mirrorImages() {
   });
   rewrite();
   log("rewrote image_url columns to local keys for files on disk");
+  if (failed === 0 && !hasRemoteImageUrls()) {
+    setMeta("images_mirrored_at", new Date().toISOString());
+  }
 }
 
 function backfillAndIndex() {
@@ -480,14 +538,9 @@ function backfillAndIndex() {
   const productCount =
     db.query<{ c: number }, []>(`SELECT COUNT(*) AS c FROM products`).get()?.c ?? 0;
 
-  db.query(
-    `INSERT INTO meta(key, value) VALUES('seeded_at', ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-  ).run(new Date().toISOString());
-  db.query(
-    `INSERT INTO meta(key, value) VALUES('product_count', ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-  ).run(String(productCount));
+  const now = new Date().toISOString();
+  setMeta("seeded_at", now);
+  setMeta("product_count", String(productCount));
 
   log(`ready — ${productCount.toLocaleString()} products indexed`);
 }
@@ -495,14 +548,38 @@ function backfillAndIndex() {
 async function main() {
   const started = Date.now();
   log(`database: ${DATABASE_PATH}`);
-  await importSql();
+  const didImport = await importSql();
+  const forceIndex = process.env.FORCE_RESEED === "1" || process.env.FORCE_SEED_INDEX === "1";
   // Index before the optional image download so a mirror failure cannot
   // leave the catalog unmarked and trigger another full import.
-  backfillAndIndex();
+  if (didImport || forceIndex || !catalogIndexingComplete()) {
+    if (!didImport && !forceIndex) {
+      log("catalog indexing incomplete; running backfill/FTS");
+    }
+    backfillAndIndex();
+  } else {
+    log("catalog already indexed; skip backfill/FTS (FORCE_SEED_INDEX=1 to rebuild)");
+  }
+
   if (process.env.SEED_MIRROR_IMAGES === "false") {
     log("skipping image mirror; pages use the dataset image URLs");
   } else {
     await mirrorImages();
+  }
+
+  if (process.env.WARM_IMAGE_CACHE === "false") {
+    log("skipping image cache warm");
+  } else if (process.env.FORCE_IMAGE_WARM !== "1" && isImageCacheComplete()) {
+    log("image cache complete; skip warm (FORCE_IMAGE_WARM=1 to rebuild)");
+    if (!getMeta("image_cache_warmed_at")) {
+      setMeta("image_cache_warmed_at", new Date().toISOString());
+    }
+  } else {
+    log("warming image cache (WebP variants)");
+    const warm = await warmImageCacheFromDisk(log);
+    if (warm.failed === 0 && (warm.generated > 0 || isImageCacheComplete())) {
+      setMeta("image_cache_warmed_at", new Date().toISOString());
+    }
   }
   log(`finished in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 }

@@ -14,14 +14,16 @@ COPY . .
 RUN bun run precompress:static
 
 RUN chmod +x docker-entrypoint.sh \
-  && mkdir -p /data/originals /data/img-cache
+  && mkdir -p /data
 
 ENV PORT=3000 \
     DATA_DIR=/data \
     DATABASE_PATH=/data/starmaster.db \
-    ORIGINALS_DIR=/data/originals \
-    IMAGE_CACHE_DIR=/data/img-cache \
+    ORIGINALS_DIR=/app/data/originals \
+    IMAGE_CACHE_DIR=/app/data/img-cache \
     SEED_ZIP_PATH=/data/data.zip \
+    SEED_MIRROR_IMAGES=true \
+    WARM_IMAGE_CACHE=false \
     AUTO_SEED=true \
     NODE_ENV=production
 

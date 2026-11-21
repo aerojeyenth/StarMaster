@@ -1186,42 +1186,42 @@ input {
 .product-grid {
   --catalog-grid-max-cols: 4;
   grid-template-columns: repeat(
-    auto-fill,
-    minmax(
-      min(
-        100%,
-        max(
-          12rem,
-          calc(
-            (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-3)) /
+      auto-fill,
+      minmax(
+        min(
+          100%,
+          max(
+            12rem,
+            calc(
+              (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-3)) /
               var(--catalog-grid-max-cols)
+            )
           )
-        )
-      ),
-      1fr
-    )
-  );
+        ),
+        1fr
+      )
+    );
   gap: var(--space-4);
 }
 
 .category-grid {
   --catalog-grid-max-cols: 4;
   grid-template-columns: repeat(
-    auto-fill,
-    minmax(
-      min(
-        100%,
-        max(
-          6.75rem,
-          calc(
-            (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-3)) /
+      auto-fill,
+      minmax(
+        min(
+          100%,
+          max(
+            6.75rem,
+            calc(
+              (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-3)) /
               var(--catalog-grid-max-cols)
+            )
           )
-        )
-      ),
-      1fr
-    )
-  );
+        ),
+        1fr
+      )
+    );
 }
 
 .category-tile {
@@ -1466,21 +1466,21 @@ input {
 .related-products .product-grid {
   --catalog-grid-max-cols: 4;
   grid-template-columns: repeat(
-    auto-fill,
-    minmax(
-      min(
-        100%,
-        max(
-          14rem,
-          calc(
-            (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-4)) /
+      auto-fill,
+      minmax(
+        min(
+          100%,
+          max(
+            14rem,
+            calc(
+              (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-4)) /
               var(--catalog-grid-max-cols)
+            )
           )
-        )
-      ),
-      1fr
-    )
-  );
+        ),
+        1fr
+      )
+    );
 }
 
 .page-heading {
@@ -2594,9 +2594,15 @@ input {
 }
 
 /* WebKit: #301609 / #320220 — masked pseudo-icons may not paint until interaction */
-@keyframes webkit-icon-mask-fix {}
+@keyframes webkit-icon-mask-fix {
+}
 
-@supports ((-webkit-nbsp-mode: normal) or (-webkit-touch-callout: none) or (font: -apple-system-body)) and (content-visibility: auto) {
+@supports (
+    (-webkit-nbsp-mode: normal) or
+    (-webkit-touch-callout: none) or
+    (font: -apple-system-body)
+  ) and
+  (content-visibility: auto) {
   @layer webkit-icon-fixes {
     :where(.icon-start, .icon:empty)::before,
     :where(.icon-end)::after,
