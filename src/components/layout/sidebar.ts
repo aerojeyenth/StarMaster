@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
+import { categoriesNavPersistScroll, persistScrollAttr } from "../../lib/persist-scroll";
 
 export type SidebarActiveCollection = {
   slug: string;
@@ -7,8 +8,15 @@ export type SidebarActiveCollection = {
 };
 
 export function Sidebar(collections: Collection[], activeCollection?: SidebarActiveCollection) {
+  const persist = categoriesNavPersistScroll();
+
   return html`
-    <nav id="categories-nav" class="sidebar" aria-label="Categories">
+    <nav
+      id="categories-nav"
+      class="sidebar"
+      aria-label="Categories"
+      ${persistScrollAttr(persist.storageKey)}
+    >
       <h2>Choose a Category</h2>
       <ul role="list">
         ${collections.map((c) => {

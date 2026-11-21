@@ -111,6 +111,15 @@ app.get("/datastar.js", async (c) => {
   );
 });
 
+app.get("/datastar-persist-scroll.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "datastar-persist-scroll.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_IMMUTABLE,
+    })) ?? c.notFound()
+  );
+});
+
 app.get("/theme.js", async (c) => {
   return (
     (await servePrecompressed(c, "theme.js", {

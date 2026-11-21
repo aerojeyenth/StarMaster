@@ -267,6 +267,7 @@ pages.get("/:collection", (c) => {
     slug === "architecture" ||
     slug === "styles.css" ||
     slug === "datastar.js" ||
+    slug === "datastar-persist-scroll.js" ||
     slug === "theme.js" ||
     slug === "popover.min.js" ||
     slug === "placeholder.svg" ||

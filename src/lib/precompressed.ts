@@ -8,6 +8,7 @@ const PRECOMPRESSED_DIR = join(import.meta.dir, "../../public/precompressed");
 export type PrecompressedAssetKey =
   | "styles.css"
   | "datastar.js"
+  | "datastar-persist-scroll.js"
   | "theme.js"
   | "popover.min.js"
   | "placeholder.svg";

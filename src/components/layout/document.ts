@@ -2,6 +2,12 @@ import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
+import {
+  categoriesNavPersistScroll,
+  type PersistScrollTarget,
+  persistScrollHeadSnippet,
+  persistScrollRestoreSnippet,
+} from "../../lib/persist-scroll";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";
@@ -28,6 +34,13 @@ export type LayoutOpts = {
   breadcrumbs?: BreadcrumbItem[];
   activeCollectionSlug?: string;
   activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
+  /**
+   * Extra scroll regions to restore (beyond the categories sidebar when
+   * `withSidebar`). Each needs a matching `data-persist-scroll` on the element
+   * and a restore snippet immediately after it in the page body if not listed
+   * only for head pending.
+   */
+  persistScroll?: PersistScrollTarget[];
 };
 
 export function layout(opts: LayoutOpts) {
@@ -52,6 +65,12 @@ export function layout(opts: LayoutOpts) {
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
       ? { slug: opts.activeCollectionSlug, ariaCurrent: opts.activeCollectionAriaCurrent }
       : undefined;
+
+  const sidebarPersist = withSidebar ? categoriesNavPersistScroll() : undefined;
+  const persistScrollTargets: PersistScrollTarget[] = [
+    ...(sidebarPersist ? [sidebarPersist] : []),
+    ...(opts.persistScroll ?? []),
+  ];
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -89,9 +108,10 @@ export function layout(opts: LayoutOpts) {
         if (event.persisted) location.reload();
       });
     })();
+    ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
-  <link rel="preload" href="/styles.css?v=26" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=26" />
+  <link rel="preload" href="/styles.css?v=29" as="style" />
+  <link rel="stylesheet" href="/styles.css?v=29" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import("/popover.min.js");
@@ -108,7 +128,7 @@ export function layout(opts: LayoutOpts) {
 
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
     ${
-      withSidebar
+      withSidebar && sidebarPersist
         ? html`<label for="sidebar-toggle" class="visually-hidden"
           >Categories menu</label
         >
@@ -121,7 +141,8 @@ export function layout(opts: LayoutOpts) {
         <label class="sidebar-scrim" for="sidebar-toggle">
           <span class="visually-hidden">Close categories</span>
         </label>
-        ${Sidebar(opts.collections, activeCollection)}`
+        ${Sidebar(opts.collections, activeCollection)}
+        ${persistScrollRestoreSnippet(nonce, sidebarPersist)}`
         : raw("")
     }
     <main id="main-content" class="main-content">
@@ -132,6 +153,7 @@ export function layout(opts: LayoutOpts) {
 
   ${Footer()}
   <script type="module" src="/datastar.js"></script>
+  <script type="module" src="/datastar-persist-scroll.js"></script>
 </body>
 </html>`;
 }

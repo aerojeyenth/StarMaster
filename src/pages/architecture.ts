@@ -194,6 +194,13 @@ export function ArchitecturePage() {
               <code>/theme.js</code>; <code>color-scheme</code> meta tracks system vs explicit dark.
             </li>
             <li>
+              Scrollable chrome can use <code>data-persist-scroll</code> (Datastar plugin in
+              <code>/datastar-persist-scroll.js</code>) plus sync head/inline restore helpers in
+              <code>src/lib/persist-scroll.ts</code> (anti-flash CSS is injected by the head
+              boot—no stylesheet edits) so position survives full page navigations without a
+              flash.
+            </li>
+            <li>
               Layout uses design tokens in <code>public/styles.css</code>—spacing, surfaces, icon
               masks, and breakpoints at 768px / 640px for drawer navigation.
             </li>

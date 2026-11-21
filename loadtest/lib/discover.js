@@ -15,6 +15,7 @@ const RESERVED_TOP_LEVEL = new Set([
   "products",
   "styles.css",
   "datastar.js",
+  "datastar-persist-scroll.js",
   "theme.js",
   "popover.min.js",
   "placeholder.svg",
