@@ -89,11 +89,20 @@ export async function ensureOriginalsBundleExtracted(
     return "skipped";
   }
 
+  ensureDataDirs();
+  const onDisk = localOriginalCount();
+  if (mode === "auto" && onDisk > 0 && process.env.FORCE_EXTRACT_ORIGINALS !== "1") {
+    log(
+      `${onDisk.toLocaleString()} originals already on disk under ${ORIGINALS_DIR}; skip bundle (loose files / git LFS)`,
+    );
+    return "skipped";
+  }
+
   const bundle = originalsBundlePath();
   const haveBundle = await ensureBundleDownloaded(bundle, log);
   if (!haveBundle) {
     log(
-      `originals bundle missing: ${bundle} (commit data/originals.zip, run bun run pack:originals, or set ORIGINALS_BUNDLE_URL)`,
+      `originals bundle missing: ${bundle} (use data/originals/ via git LFS, data/originals.zip, or ORIGINALS_BUNDLE_URL)`,
     );
     return "no_bundle";
   }

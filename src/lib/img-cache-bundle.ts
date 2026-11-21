@@ -89,11 +89,20 @@ export async function ensureImageCacheBundleExtracted(
     return "skipped";
   }
 
+  ensureDataDirs();
+  const onDisk = localCacheFileCount();
+  if (mode === "auto" && onDisk > 0 && process.env.FORCE_EXTRACT_IMAGE_CACHE !== "1") {
+    log(
+      `${onDisk.toLocaleString()} WebP cache files already on disk under ${IMAGE_CACHE_DIR}; skip bundle (loose files / git LFS)`,
+    );
+    return "skipped";
+  }
+
   const bundle = imageCacheBundlePath();
   const haveBundle = await ensureBundleDownloaded(bundle, log);
   if (!haveBundle) {
     log(
-      `img-cache bundle missing: ${bundle} (commit data/img-cache.zip, run bun run pack:img-cache, set IMAGE_CACHE_BUNDLE_URL, or warm on demand)`,
+      `img-cache bundle missing: ${bundle} (use data/img-cache/ via git LFS, img-cache.zip, IMAGE_CACHE_BUNDLE_URL, or warm on demand)`,
     );
     return "no_bundle";
   }

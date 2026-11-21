@@ -13,7 +13,7 @@ const originals = await ensureOriginalsBundleExtracted(originalsLog);
 const originalsMode = (process.env.EXTRACT_ORIGINALS ?? "auto").toLowerCase();
 if (originals === "no_bundle") {
   console.error(
-    "[extract-originals] no bundle on disk — pages will show placeholders until data/originals.zip is in the image or ORIGINALS_BUNDLE_URL is set",
+    "[extract-originals] no bundle — use data/originals/ (git LFS), data/originals.zip, or ORIGINALS_BUNDLE_URL",
   );
   if (originalsMode === "true" || originalsMode === "1" || originalsMode === "on") {
     process.exit(1);

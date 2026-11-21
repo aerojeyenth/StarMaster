@@ -37,26 +37,34 @@ FORCE_RESEED=1 SEED_PRODUCT_LIMIT=5000 bun run seed
 
 Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster's `data.zip`.
 
-### Bundled product images (zip in git)
+### Product images in Git LFS (loose files, recommended)
 
-Keep tens of thousands of JPGs and WebP variants out of git as loose files. Commit two archives (`data/originals.zip`, `data/img-cache.zip`; `data/originals/` and `data/img-cache/` stay ignored).
+Track `data/originals/*.jpg` and `data/img-cache/*.webp` directly in Git LFS (see `.gitattributes`). No zip pack/unpack on clone — `git lfs pull` materializes the files where the app already reads them.
 
 ```bash
-bun run seed                # mirror once (or copy files into data/originals/)
-bun run pack:originals      # → data/originals.zip
-bun run warm:images         # WebP variants under data/img-cache/
-bun run pack:img-cache      # → data/img-cache.zip
-git add data/originals.zip data/img-cache.zip
+git lfs install   # once per machine
 
-# Fresh clone / deploy: extract is automatic (idempotent)
-bun run extract:bundles     # or bun run dev / start / seed / Docker entrypoint
+bun run seed              # mirror into data/originals/ (or copy your own keys)
+bun run warm:images         # WebP variants → data/img-cache/
+
+git add data/originals data/img-cache
+git commit -m "data: originals and warmed image cache"
+git push
 ```
 
-Each extract compares the bundle sha256 to a marker under the target dir (`.originals-bundle.sha256`, `.img-cache-bundle.sha256`) and skips when unchanged. `FORCE_EXTRACT_ORIGINALS=1` / `FORCE_EXTRACT_IMAGE_CACHE=1` re-unzip; `EXTRACT_ORIGINALS=false` / `EXTRACT_IMAGE_CACHE=false` disable.
+On another machine: `git clone … && git lfs pull`, then `bun run dev`. With `EXTRACT_ORIGINALS=auto` (default), **extract is skipped** when those directories already contain files.
 
-The Docker image can ship `/app/data/originals.zip` and `/app/data/img-cache.zip`, extracted at container start (pure JS zip). On first deploy, `AUTO_SEED=true` still imports SQL; `SEED_MIRROR_IMAGES=true` rewrites `image_url` to local keys using extracted originals. With a warm cache zip, `WARM_IMAGE_CACHE=false` avoids regenerating WebP on the server.
+Set `EXTRACT_ORIGINALS=false` and `EXTRACT_IMAGE_CACHE=false` if you never use zip bundles. Docker builds can `COPY` the same dirs (they are no longer in `.dockerignore`).
 
-**Coolify / deploy without zips in git:** set `ORIGINALS_BUNDLE_URL` and/or `IMAGE_CACHE_BUNDLE_URL` to publicly reachable archives (same files `pack:originals` / `pack:img-cache` produce). The entrypoint downloads each once before extract. Skip the cache URL if you prefer on-demand resize on first `/img` hit.
+**Git / LFS limits (practical notes):** Git has no fixed “max file count,” but repos with hundreds of thousands of tracked paths get slow `git status` and large indexes. Git LFS stores each image as a small pointer in Git plus the blob in LFS storage — that scales better than one giant zip in LFS that you must unzip after every pull. GitHub enforces **per-file** limits (e.g. 100 MB hard max on GitHub; images here are far smaller) and **LFS storage/bandwidth quotas** on your plan, not a cap on how many LFS files you may have. First push of tens of thousands of files is slow but normal; batch with `git lfs migrate` if you are converting an existing repo.
+
+### Optional: zip bundles (legacy)
+
+Alternatively, commit `data/originals.zip` and `data/img-cache.zip` (also LFS-tracked) and keep loose dirs untracked. Use `bun run pack:originals` / `pack:img-cache` after seed/warm.
+
+Extract compares bundle sha256 to markers (`.originals-bundle.sha256`, `.img-cache-bundle.sha256`). `FORCE_EXTRACT_*=1` forces re-unzip. If loose files are already on disk, **auto** mode prefers them and skips the bundle.
+
+**Coolify / deploy without images in git:** set `ORIGINALS_BUNDLE_URL` and/or `IMAGE_CACHE_BUNDLE_URL` to public zip URLs. Skip the cache URL to build WebP on first `/img` hit.
 
 **Disable first-run bootstrap** (any combination):
 
