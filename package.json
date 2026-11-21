@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
-    "start": "bun src/index.ts",
+    "dev": "bun scripts/extract-image-bundle.ts && bun --watch src/index.ts",
+    "start": "bun scripts/extract-image-bundle.ts && bun src/index.ts",
     "seed": "bun scripts/seed.ts",
+    "extract:originals": "bun scripts/extract-image-bundle.ts",
+    "pack:originals": "bun scripts/pack-originals.ts",
     "warm:images": "bun scripts/warm-image-cache.ts",
     "typecheck": "tsc --noEmit",
     "format": "biome format --write .",

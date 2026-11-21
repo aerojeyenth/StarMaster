@@ -3,6 +3,10 @@ set -euo pipefail
 
 mkdir -p /data
 
+if [ "${EXTRACT_ORIGINALS:-auto}" != "false" ]; then
+  bun scripts/extract-image-bundle.ts
+fi
+
 # Start the app immediately so Coolify healthchecks pass.
 bun src/index.ts &
 APP_PID=$!

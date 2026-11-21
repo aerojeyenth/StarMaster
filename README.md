@@ -37,17 +37,23 @@ FORCE_RESEED=1 SEED_PRODUCT_LIMIT=5000 bun run seed
 
 Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster's `data.zip`.
 
-### Bundled product images (optional, for commits / Docker)
+### Bundled product images (zip in git)
 
-Originals and pre-compressed WebP variants can live in git under `data/originals/` and `data/img-cache/` (SQLite and `data.zip` stay ignored).
+Keep tens of thousands of JPGs out of git as loose files. Commit a single archive instead (`data/originals.zip`; `data/originals/` and `data/img-cache/` stay ignored).
 
 ```bash
-bun run seed              # import + mirror (SEED_MIRROR_IMAGES=true)
-bun run warm:images       # or rely on seed when WARM_IMAGE_CACHE is not false
-git add data/originals data/img-cache
+bun run seed                # mirror once (or copy files into data/originals/)
+bun run pack:originals      # → data/originals.zip
+git add data/originals.zip
+
+# Fresh clone / deploy: extract is automatic (idempotent)
+bun run extract:originals   # or bun run dev / start / seed / Docker entrypoint
+bun run warm:images         # optional WebP cache on disk (not in git)
 ```
 
-Rebuild the Docker image so those paths ship at `/app/data/...` (not on the `/data` volume). On first deploy, `AUTO_SEED=true` still imports the full catalog into the volume; `SEED_MIRROR_IMAGES=true` rewrites `image_url` to local keys using bundled files (no re-download).
+Extract compares the bundle sha256 to `data/originals/.originals-bundle.sha256` and skips when unchanged. `FORCE_EXTRACT_ORIGINALS=1` re-unzips; `EXTRACT_ORIGINALS=false` disables.
+
+The Docker image ships `/app/data/originals.zip` and unzips into `/app/data/originals` at container start (before the app and seed). On first deploy, `AUTO_SEED=true` still imports SQL; `SEED_MIRROR_IMAGES=true` rewrites `image_url` to local keys using extracted files.
 
 **Disable first-run bootstrap** (any combination):
 
@@ -59,13 +65,15 @@ Rebuild the Docker image so those paths ship at `/app/data/...` (not on the `/da
 
 ## Scripts
 
-| Command               | Description                                   |
-| --------------------- | --------------------------------------------- |
-| `bun run dev`         | Watch mode                                    |
-| `bun run start`       | Production server                             |
-| `bun run seed`        | Import catalog + mirror + optional cache warm |
-| `bun run warm:images` | Pre-build WebP cache from `data/originals`    |
-| `bun run typecheck`   | `tsc --noEmit`                                |
+| Command                     | Description                                       |
+| --------------------------- | ------------------------------------------------- |
+| `bun run dev`               | Watch mode                                        |
+| `bun run start`             | Production server                                 |
+| `bun run seed`              | Import catalog + mirror + optional cache warm     |
+| `bun run extract:originals` | Unzip `data/originals.zip` when needed            |
+| `bun run pack:originals`    | Build `data/originals.zip` from `data/originals/` |
+| `bun run warm:images`       | Pre-build WebP cache from `data/originals`        |
+| `bun run typecheck`         | `tsc --noEmit`                                    |
 
 ## Performance measurement
 

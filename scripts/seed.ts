@@ -11,6 +11,7 @@ import { createReadStream, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { isImageCacheComplete, warmImageCacheFromDisk } from "../src/lib/image-transform";
+import { ensureOriginalsBundleExtracted } from "../src/lib/originals-bundle";
 
 const ROOT = resolve(import.meta.dir, "..");
 const DATABASE_PATH = process.env.DATABASE_PATH ?? join(ROOT, "data/starmaster.db");
@@ -548,6 +549,7 @@ function backfillAndIndex() {
 async function main() {
   const started = Date.now();
   log(`database: ${DATABASE_PATH}`);
+  await ensureOriginalsBundleExtracted(log);
   const didImport = await importSql();
   const forceIndex = process.env.FORCE_RESEED === "1" || process.env.FORCE_SEED_INDEX === "1";
   // Index before the optional image download so a mirror failure cannot

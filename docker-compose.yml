@@ -11,6 +11,8 @@ services:
       DATA_DIR: /data
       DATABASE_PATH: /data/starmaster.db
       ORIGINALS_DIR: /app/data/originals
+      ORIGINALS_BUNDLE_PATH: /app/data/originals.zip
+      EXTRACT_ORIGINALS: "auto"
       IMAGE_CACHE_DIR: /app/data/img-cache
       SEED_ZIP_PATH: /data/data.zip
       # Omit SEED_PRODUCT_LIMIT for the full ~1M catalog (needs disk + time).
