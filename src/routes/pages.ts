@@ -1,307 +1,52 @@
 import { Hono } from "hono";
 import { layout } from "../components/layout/document";
-import { isCatalogReady } from "../db/client";
-import {
-  findUserByTabId,
-  getCartCount,
-  getCategoryDetails,
-  getCollectionDetails,
-  getCollections,
-  getDetailedCart,
-  getHomeCatalog,
-  getOrderHistory,
-  getProductDetails,
-  getRelatedProducts,
-  getSubcategoryDetails,
-} from "../db/queries";
-import { type AppVariables, ensureTabId, isRegisteredUser } from "../lib/auth";
-import {
-  breadcrumbsForCategory,
-  breadcrumbsForCollection,
-  breadcrumbsForProduct,
-  breadcrumbsForSubcategory,
-  collectionSlugForCategorySlug,
-} from "../lib/breadcrumbs";
-import { metaDescription } from "../lib/html";
-import { ArchitecturePage } from "../pages/architecture";
-import { CategoryPage } from "../pages/category";
-import { CollectionPage } from "../pages/collection";
-import { HomePage } from "../pages/home";
-import { NotFoundPage } from "../pages/not-found";
-import { OrderPage } from "../pages/order";
-import { OrderHistoryPage } from "../pages/order-history";
-import { ProductPage } from "../pages/product";
-import { SeedingPage } from "../pages/seeding";
-import { SubcategoryPage } from "../pages/subcategory";
+import type { AppVariables } from "../lib/auth";
+import { ensureTabId } from "../lib/auth";
+import { layoutOptsForPath } from "../lib/star-nav";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
 
-// HTML only mints/reuses tabId (cookie). No guest DB row or session write.
-// Personalized (auth/cart/tabId) — never shared-cache HTML.
 pages.use("*", async (c, next) => {
   ensureTabId(c);
   c.header("Cache-Control", "private, no-cache");
   await next();
 });
 
-function pageContext(c: {
-  get: {
-    (k: "user"): AppVariables["user"];
-    (k: "tabId"): AppVariables["tabId"];
-    (k: "secureHeadersNonce"): AppVariables["secureHeadersNonce"];
-  };
-}) {
-  const user = c.get("user");
-  const tabId = c.get("tabId");
-  // Registered: session user. Guests: existing tabId row only (no create).
-  // SSR the badge so it is visible before SSE; connect + mutations still patch.
-  const cartOwner = isRegisteredUser(user) ? user : tabId ? findUserByTabId(tabId) : null;
-  return {
-    user: isRegisteredUser(user) ? user : null,
-    tabId,
-    nonce: c.get("secureHeadersNonce") ?? "",
-    cartCount: cartOwner ? getCartCount(cartOwner.id) : 0,
-    collections: getCollections(),
-    cartOwner,
-  };
+function renderPath(c: Parameters<typeof layoutOptsForPath>[0], path: string) {
+  const resolved = layoutOptsForPath(c, path);
+  if (!resolved.ok) {
+    return c.notFound();
+  }
+  return c.html(layout(resolved.opts), resolved.status);
 }
 
-pages.get("/", (c) => {
-  if (!isCatalogReady()) {
-    return c.html(
-      layout({
-        ...pageContext(c),
-        title: "Initializing",
-        description: metaDescription(
-          "StarMaster is loading the product catalog. Please wait a moment.",
-        ),
-        withSidebar: false,
-        body: SeedingPage(),
-      }),
-    );
-  }
+pages.get("/", (c) => renderPath(c, "/"));
 
-  const { collections, productCount } = getHomeCatalog();
-  return c.html(
-    layout({
-      ...pageContext(c),
-      description: metaDescription(
-        `Explore ${productCount.toLocaleString()} products across ${collections.length} collections on StarMaster.`,
-      ),
-      body: HomePage(collections, productCount),
-    }),
-  );
-});
+pages.get("/architecture", (c) => renderPath(c, "/architecture"));
 
-pages.get("/architecture", (c) => {
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: "Architecture",
-      description: metaDescription(
-        "How StarMaster is built—server routing, catalog data, and interactive UI patterns.",
-      ),
-      withSidebar: false,
-      body: ArchitecturePage(),
-    }),
-  );
-});
+pages.get("/order", (c) => renderPath(c, "/order"));
 
-pages.get("/order", (c) => {
-  const ctx = pageContext(c);
-  // SSR lines for tab-backed guests (existing row only); SSE still patches live updates.
-  const items = ctx.cartOwner ? getDetailedCart(ctx.cartOwner.id) : [];
-  const { cartOwner: _cartOwner, ...layoutCtx } = ctx;
-
-  return c.html(
-    layout({
-      ...layoutCtx,
-      title: "Cart",
-      description: metaDescription("Review items in your cart and check out on StarMaster."),
-      withSidebar: false,
-      cartSseChannel: "order-cart",
-      body: OrderPage(items, ctx.user),
-    }),
-  );
-});
-
-pages.get("/order-history", (c) => {
-  const ctx = pageContext(c);
-  const rows = ctx.user ? getOrderHistory(ctx.user.id) : [];
-  return c.html(
-    layout({
-      ...ctx,
-      title: "Orders",
-      description: metaDescription("View your past orders and purchase history on StarMaster."),
-      withSidebar: false,
-      body: OrderHistoryPage(ctx.user, rows),
-    }),
-  );
-});
+pages.get("/order-history", (c) => renderPath(c, "/order-history"));
 
 pages.get("/products/:category/:subcategory/:product", (c) => {
-  const category = decodeURIComponent(c.req.param("category"));
-  const subcategory = decodeURIComponent(c.req.param("subcategory"));
-  const productSlug = decodeURIComponent(c.req.param("product"));
-  const product = getProductDetails(productSlug);
-
-  if (!product) {
-    return c.html(
-      layout({
-        ...pageContext(c),
-        title: "Not Found",
-        description: metaDescription("The product you requested could not be found on StarMaster."),
-        body: NotFoundPage("Product not found"),
-      }),
-      404,
-    );
-  }
-
-  const related = getRelatedProducts(subcategory, product.slug);
-  const activeCollectionSlug = collectionSlugForCategorySlug(category);
-
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: product.name,
-      description: metaDescription(`${product.name}. ${product.description}`),
-      breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
-      ...(activeCollectionSlug
-        ? {
-            activeCollectionSlug,
-            activeCollectionAriaCurrent: "location" as const,
-          }
-        : {}),
-      body: ProductPage(category, subcategory, product, related),
-    }),
-  );
+  const category = encodeURIComponent(c.req.param("category"));
+  const subcategory = encodeURIComponent(c.req.param("subcategory"));
+  const product = encodeURIComponent(c.req.param("product"));
+  return renderPath(c, `/products/${category}/${subcategory}/${product}`);
 });
 
 pages.get("/products/:category/:subcategory", (c) => {
-  const category = decodeURIComponent(c.req.param("category"));
-  const subcategorySlug = decodeURIComponent(c.req.param("subcategory"));
-  const details = getSubcategoryDetails(subcategorySlug);
-
-  if (!details) {
-    return c.html(
-      layout({
-        ...pageContext(c),
-        title: "Not Found",
-        description: metaDescription(
-          "The subcategory you requested could not be found on StarMaster.",
-        ),
-        body: NotFoundPage("Subcategory not found"),
-      }),
-      404,
-    );
-  }
-
-  const activeCollectionSlug = collectionSlugForCategorySlug(category);
-
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: details.subcategory.name,
-      description: metaDescription(
-        `Browse ${details.subcategory.product_count.toLocaleString()} products in ${details.subcategory.name} on StarMaster.`,
-      ),
-      breadcrumbs: breadcrumbsForSubcategory(category, details.subcategory),
-      ...(activeCollectionSlug
-        ? {
-            activeCollectionSlug,
-            activeCollectionAriaCurrent: "location" as const,
-          }
-        : {}),
-      body: SubcategoryPage(category, details.subcategory, details.products),
-    }),
-  );
+  const category = encodeURIComponent(c.req.param("category"));
+  const subcategory = encodeURIComponent(c.req.param("subcategory"));
+  return renderPath(c, `/products/${category}/${subcategory}`);
 });
 
 pages.get("/products/:category", (c) => {
-  const categorySlug = decodeURIComponent(c.req.param("category"));
-  const details = getCategoryDetails(categorySlug);
-
-  if (!details) {
-    return c.html(
-      layout({
-        ...pageContext(c),
-        title: "Not Found",
-        description: metaDescription(
-          "The category you requested could not be found on StarMaster.",
-        ),
-        body: NotFoundPage("Category not found"),
-      }),
-      404,
-    );
-  }
-
-  const activeCollectionSlug = collectionSlugForCategorySlug(categorySlug);
-
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: details.category.name,
-      description: metaDescription(
-        `Browse ${details.category.product_count.toLocaleString()} products in ${details.category.name} on StarMaster.`,
-      ),
-      breadcrumbs: breadcrumbsForCategory(details.category),
-      ...(activeCollectionSlug
-        ? {
-            activeCollectionSlug,
-            activeCollectionAriaCurrent: "location" as const,
-          }
-        : {}),
-      body: CategoryPage(details.category, details.subcollections),
-    }),
-  );
+  const category = encodeURIComponent(c.req.param("category"));
+  return renderPath(c, `/products/${category}`);
 });
 
 pages.get("/:collection", (c) => {
-  const slug = decodeURIComponent(c.req.param("collection"));
-
-  // Reserve non-collection paths that might collide.
-  if (
-    slug === "api" ||
-    slug === "img" ||
-    slug === "auth" ||
-    slug === "architecture" ||
-    slug === "styles.css" ||
-    slug === "datastar.js" ||
-    slug === "datastar-persist-scroll.js" ||
-    slug === "theme.js" ||
-    slug === "popover.min.js" ||
-    slug === "placeholder.svg" ||
-    slug === "healthz"
-  ) {
-    return c.notFound();
-  }
-
-  const details = getCollectionDetails(slug);
-  if (!details) {
-    return c.html(
-      layout({
-        ...pageContext(c),
-        title: "Not Found",
-        description: metaDescription(
-          "The collection you requested could not be found on StarMaster.",
-        ),
-        body: NotFoundPage("Collection not found"),
-      }),
-      404,
-    );
-  }
-
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: details.collection.name,
-      description: metaDescription(
-        `Shop the ${details.collection.name} collection—${details.categories.length} categories on StarMaster.`,
-      ),
-      breadcrumbs: breadcrumbsForCollection(details.collection),
-      activeCollectionSlug: details.collection.slug,
-      activeCollectionAriaCurrent: "page",
-      body: CollectionPage(details.collection, details.categories),
-    }),
-  );
+  const slug = c.req.param("collection");
+  return renderPath(c, `/${slug}`);
 });

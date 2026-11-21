@@ -2,8 +2,8 @@ import type { Context } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
 import { record } from "./perf";
 
-/** Channels a cart SSE connection can subscribe to. */
-export type SseChannel = "badge" | "order-cart";
+/** Channels on the body live SSE connection. */
+export type SseChannel = "badge" | "order-cart" | "nav";
 
 type TrackedStream = {
   stream: SSEStreamingApi;
@@ -22,10 +22,11 @@ export const tabStreamKey = (tabId: string): StreamKey => `tab:${tabId}`;
 /** Open SSE writers keyed by cart identity. */
 export const userStreams = new Map<StreamKey, Set<TrackedStream>>();
 
-export type PatchElementsMode = "outer" | "replace";
+export type PatchElementsMode = "outer" | "replace" | "inner" | "remove";
 
 export type WritePatchOptions = {
   mode?: PatchElementsMode;
+  selector?: string;
 };
 
 function instrumentFirstPatch(
@@ -47,10 +48,10 @@ function instrumentFirstPatch(
 }
 
 export function writePatch(stream: SSEStreamingApi, html: string, options?: WritePatchOptions) {
-  // Hono's writeSSE already prefixes each line with `data: `.
-  // Only add Datastar's `elements ` line prefix here — otherwise multiline
-  // patches become `data: data: elements ...` and Datastar ignores them.
   const lines: string[] = [];
+  if (options?.selector) {
+    lines.push(`selector ${options.selector}`);
+  }
   if (options?.mode) {
     lines.push(`mode ${options.mode}`);
   }
@@ -70,10 +71,36 @@ export function writeSignals(stream: SSEStreamingApi, signals: Record<string, un
   });
 }
 
+export type PatchFragment =
+  | string
+  | {
+      html: string;
+      channel: SseChannel;
+      mode?: PatchElementsMode;
+      selector?: string;
+    };
+
+function normalizeFragment(fragment: PatchFragment): {
+  html: string;
+  channel: SseChannel;
+  mode?: PatchElementsMode;
+  selector?: string;
+} {
+  if (typeof fragment === "string") {
+    return { html: fragment, channel: "badge" };
+  }
+  return fragment;
+}
+
+async function writeFragment(stream: SSEStreamingApi, fragment: PatchFragment) {
+  const patch = normalizeFragment(fragment);
+  await writePatch(stream, patch.html, { mode: patch.mode, selector: patch.selector });
+}
+
 /** One-shot SSE response that patches elements (and optional signals), then closes. */
 export function sseElementPatches(
   c: Context,
-  htmlFragments: string[],
+  htmlFragments: PatchFragment[],
   signals?: Record<string, unknown>,
 ) {
   return streamSSE(c, async (stream) => {
@@ -82,8 +109,8 @@ export function sseElementPatches(
     instrumentFirstPatch(stream, connectStart, (ms) => {
       record("sse.oneshot", ms, { path }, "sse:oneshot");
     });
-    for (const html of htmlFragments) {
-      await writePatch(stream, html);
+    for (const fragment of htmlFragments) {
+      await writeFragment(stream, fragment);
     }
     if (signals) {
       await writeSignals(stream, signals);
@@ -91,29 +118,18 @@ export function sseElementPatches(
   });
 }
 
-export type PatchFragment =
-  | string
-  | {
-      html: string;
-      channel: SseChannel;
-      mode?: PatchElementsMode;
-    };
-
-function normalizeFragment(fragment: PatchFragment): {
-  html: string;
-  channel: SseChannel;
-  mode?: PatchElementsMode;
-} {
-  // Bare strings default to badge — every page has #cart-badge.
-  if (typeof fragment === "string") {
-    return { html: fragment, channel: "badge" };
-  }
-  return fragment;
+export function hasActiveStream(key: StreamKey): boolean {
+  const streams = userStreams.get(key);
+  return streams != null && streams.size > 0;
 }
 
-export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment[]) {
+export async function pushToStreams(
+  key: StreamKey,
+  htmlFragments: PatchFragment[],
+  signals?: Record<string, unknown>,
+) {
   const streams = userStreams.get(key);
-  if (!streams || streams.size === 0) return;
+  if (!streams || streams.size === 0) return false;
 
   const patches = htmlFragments.map(normalizeFragment);
 
@@ -121,7 +137,13 @@ export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment
     try {
       for (const patch of patches) {
         if (!tracked.channels.has(patch.channel)) continue;
-        await writePatch(tracked.stream, patch.html, { mode: patch.mode });
+        await writePatch(tracked.stream, patch.html, {
+          mode: patch.mode,
+          selector: patch.selector,
+        });
+      }
+      if (signals) {
+        await writeSignals(tracked.stream, signals);
       }
     } catch {
       streams.delete(tracked);
@@ -131,6 +153,7 @@ export async function pushToStreams(key: StreamKey, htmlFragments: PatchFragment
   if (streams.size === 0) {
     userStreams.delete(key);
   }
+  return true;
 }
 
 export function pushToUser(userId: number, htmlFragments: PatchFragment[]) {
@@ -147,7 +170,6 @@ export function openSse(
   channels: SseChannel[],
   onOpen: (stream: SSEStreamingApi) => Promise<void> | void,
 ) {
-  // Disable Bun's default idle timeout for long-lived SSE.
   const server = (c.env as { server?: BunServer } | undefined)?.server;
   server?.timeout?.(c.req.raw, 0);
 

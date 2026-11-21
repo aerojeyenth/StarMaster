@@ -9,6 +9,7 @@ const STYLES_PATH = join(PUBLIC, "styles.css");
 const RAW_ASSETS = [
   "datastar.js",
   "datastar-persist-scroll.js",
+  "datastar-star-navigate.js",
   "theme.js",
   "popover.min.js",
   "placeholder.svg",

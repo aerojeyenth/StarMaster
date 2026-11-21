@@ -1,6 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import { categoriesNavPersistScroll, persistScrollAttr } from "../../lib/persist-scroll";
+import { starNavigateAttr } from "../../lib/star-nav";
 
 export type SidebarActiveCollection = {
   slug: string;
@@ -39,7 +40,7 @@ export function Sidebar(collections: Collection[], activeCollection?: SidebarAct
           const scrollInit = isActive ? activeCategoryScrollInit : raw("");
           return html`
             <li>
-              <a href="/${c.slug}" ${ariaCurrent} ${scrollInit}>${c.name}</a>
+              <a href="/${c.slug}" ${starNavigateAttr()} ${ariaCurrent} ${scrollInit}>${c.name}</a>
             </li>
           `;
         })}

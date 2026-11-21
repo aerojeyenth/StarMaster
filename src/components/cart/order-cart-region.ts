@@ -47,7 +47,7 @@ function OrderCartActions(items: CartLine[], user: AuthUser | null) {
   const registered = isRegisteredUser(user);
 
   if (!registered) {
-    // Kept out of OrderCartRegionString guest patches so cart SSE cannot
+    // Kept out of OrderCartRegionString guest patches so live SSE cannot
     // replace the form and wipe inline auth errors.
     return html`
       <div id="order-cart-actions">
@@ -91,7 +91,7 @@ function stringify(node: unknown): string {
 }
 
 /**
- * Cart SSE / mutation patches. Guests only get items + summary so the login
+ * Live SSE / mutation patches. Guests only get items + summary so the login
  * form (and any inline auth errors) is never replaced by a cart update.
  */
 export function OrderCartRegionString(items: CartLine[], user: AuthUser | null): string {

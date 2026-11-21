@@ -45,19 +45,15 @@ import {
 } from "../lib/auth";
 import { openSse, pushToStreams, pushToUser, sseElementPatches, writePatch } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
+import { htmlToString } from "../lib/html-string";
 import { serveOptimizedImage } from "../lib/images";
+import { pageContext } from "../lib/page-context";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
+import { layoutOptsForPath, starNavigationPatches, starNavigationSignals } from "../lib/star-nav";
 import { authRedirectTarget, isValidProductSlug } from "../lib/validate";
 
 export const api = new Hono<{ Variables: AppVariables }>();
-
-function htmlString(node: unknown): string {
-  if (typeof node === "string") return node;
-  if (Array.isArray(node)) return node.map(htmlString).join("");
-  if (node == null || typeof node === "boolean") return "";
-  return String(node);
-}
 
 function isDatastarRequest(c: Context): boolean {
   return Boolean(c.req.header("Datastar-Request"));
@@ -159,25 +155,61 @@ api.get("/api/search", async (c) => {
   return c.body(SearchResultsHtml(results), 200, cacheHeaders);
 });
 
-api.get("/api/sse/cart", async (c) => {
+function liveSseChannels(wantsOrderCart: boolean): ("badge" | "order-cart" | "nav")[] {
+  return wantsOrderCart ? ["badge", "order-cart", "nav"] : ["badge", "nav"];
+}
+
+api.get("/api/sse/cart", (c) => c.redirect("/api/sse/live", 308));
+
+api.get("/api/sse/live", async (c) => {
   const streamKey = cartStreamKeyFromContext(c);
   if (!streamKey) return c.text("Bad Request", 400);
   const user = cartOwnerForRead(c);
 
-  // order-cart also includes badge so /order can use a single SSE connection.
   const wantsOrderCart = c.req.query("channel") === "order-cart";
-  const channels = wantsOrderCart ? (["badge", "order-cart"] as const) : (["badge"] as const);
+  const channels = liveSseChannels(wantsOrderCart);
 
-  return openSse(c, streamKey, [...channels], async (stream) => {
+  return openSse(c, streamKey, channels, async (stream) => {
     await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
 
     if (!wantsOrderCart) return;
 
     await writePatch(
       stream,
-      htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
+      htmlToString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
     );
   });
+});
+
+api.post("/api/star/navigate", async (c) => {
+  if (!isDatastarRequest(c)) return c.text("Bad Request", 400);
+
+  let path = String(c.req.query("path") ?? "").trim();
+  if (!path) {
+    const body = await c.req.parseBody();
+    path = String(body.path ?? "").trim();
+  }
+  if (!path) return c.text("Bad Request", 400);
+
+  const resolved = layoutOptsForPath(c, path);
+  if (!resolved.ok) {
+    return c.text("Not Found", resolved.status);
+  }
+
+  const pathname = path.includes("?") ? path.slice(0, path.indexOf("?")) : path;
+  const ctx = pageContext(c);
+  const patches = starNavigationPatches(resolved.opts, ctx.cartOwner);
+  const signals = starNavigationSignals(resolved.opts, pathname);
+
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.text("Bad Request", 400);
+
+  const pushed = await pushToStreams(streamKey, patches, signals);
+  if (pushed) {
+    return c.body(null, 204);
+  }
+
+  return sseElementPatches(c, patches, signals);
 });
 
 api.post("/api/cart/add", async (c) => {
@@ -198,7 +230,7 @@ api.post("/api/cart/add", async (c) => {
   if (!streamKey) return c.body(null, 204);
 
   const { count, lines: cart } = getCartSummary(cartUser.id);
-  const orderCart = htmlString(OrderCartRegionString(cart, cartUser));
+  const orderCart = htmlToString(OrderCartRegionString(cart, cartUser));
 
   await pushToStreams(streamKey, [
     liveCartBadgePatch(count),
@@ -225,7 +257,7 @@ api.post("/api/cart/remove", async (c) => {
   if (!streamKey) return c.body(null, 204);
 
   const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
-  const orderCart = htmlString(OrderCartRegionString(cart, user));
+  const orderCart = htmlToString(OrderCartRegionString(cart, user));
 
   await pushToStreams(streamKey, [
     liveCartBadgePatch(count),
@@ -268,7 +300,7 @@ api.post("/api/cart/adjust", async (c) => {
   if (!streamKey) return c.body(null, 204);
 
   const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
-  const orderCart = htmlString(OrderCartRegionString(cart, user));
+  const orderCart = htmlToString(OrderCartRegionString(cart, user));
 
   await pushToStreams(streamKey, [
     liveCartBadgePatch(count),

@@ -93,12 +93,18 @@ export function ArchitecturePage() {
           <h2 id="realtime-heading">Live updates</h2>
           <ul class="architecture-list">
             <li>
-              Every document opens one cart SSE stream after load
-              (<code>GET /api/sse/cart</code>) so Lighthouse does not count it on the critical path.
+              Every document opens one <strong>live SSE</strong> stream after load
+              (<code>GET /api/sse/live</code>) so Lighthouse does not count it on the critical path.
             </li>
             <li>
-              The badge channel patches <code>#cart-badge</code>; the cart page adds
-              <code>?channel=order-cart</code> for full line-item updates on the same connection.
+              Channels: <code>badge</code>, <code>nav</code> (soft navigation), and
+              <code>order-cart</code> on <code>/order</code> via
+              <code>?channel=order-cart</code>.
+            </li>
+            <li>
+              Links with <code>data-star-navigate="true"</code> POST
+              <code>/api/star/navigate</code> and receive shell patches on the live stream (with
+              <code>history.pushState</code>).
             </li>
             <li>
               Add-to-cart and quantity changes push UI fragments over SSE and return

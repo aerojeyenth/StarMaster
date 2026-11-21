@@ -6,7 +6,7 @@ import { SearchBox } from "./search-box";
 
 export function Header(user: AuthUser | null, cartCount: number, showCategoryNav = false) {
   return html`
-    <header class="site-header">
+    <header id="site-header" class="site-header">
       <div class="header-bar">
         <div class="header-start">
           ${

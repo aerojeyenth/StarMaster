@@ -26,11 +26,11 @@ export type LayoutOpts = {
   body: ReturnType<typeof html> | string;
   withSidebar?: boolean;
   /**
-   * Cart SSE channel. Omit for badge-only (default on every page).
+   * Live SSE channel. Omit for badge-only (default on every page).
    * Pass `"order-cart"` on /order so one body-level stream also receives
    * order-cart patches.
    */
-  cartSseChannel?: "order-cart";
+  liveSseChannel?: "order-cart";
   breadcrumbs?: BreadcrumbItem[];
   activeCollectionSlug?: string;
   activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
@@ -43,28 +43,70 @@ export type LayoutOpts = {
   persistScroll?: PersistScrollTarget[];
 };
 
-export function layout(opts: LayoutOpts) {
-  const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
-  const description = opts.description ?? DEFAULT_META_DESCRIPTION;
-  const withSidebar = opts.withSidebar !== false;
-  const nonce = opts.nonce;
-  // Server supplies a fallback only when the client has no $tabId yet.
-  // Subsequent navigations keep the signal (and tab_id cookie); no DB involved.
-  const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
-  // Single body-level cart SSE. Query param only when the page needs
-  // order-cart patches in addition to the badge.
-  const cartSsePath =
-    opts.cartSseChannel === "order-cart" ? "/api/sse/cart?channel=order-cart" : "/api/sse/cart";
-  // Cart badge HTML is server-rendered; SSE is only for live updates. Start after
-  // load so the long-lived stream is not on Lighthouse's critical request chain.
-  const cartSseAttr = raw(
-    `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
-  );
+export function layoutDocumentTitle(opts: LayoutOpts): string {
+  return opts.title ? `${opts.title} | StarMaster` : "StarMaster";
+}
 
+export function PageShell(opts: {
+  collections: Collection[];
+  body: ReturnType<typeof html> | string;
+  breadcrumbs?: BreadcrumbItem[];
+  withSidebar?: boolean;
+  activeCollectionSlug?: string;
+  activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
+  nonce: string;
+  /** Include scroll-restore script after sidebar (full document only). */
+  includeSidebarScrollRestore?: boolean;
+}) {
+  const withSidebar = opts.withSidebar !== false;
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
       ? { slug: opts.activeCollectionSlug, ariaCurrent: opts.activeCollectionAriaCurrent }
       : undefined;
+  const sidebarPersist = withSidebar ? categoriesNavPersistScroll() : undefined;
+
+  return html`<div id="page-shell" class="page ${withSidebar ? "with-sidebar" : ""}">
+    ${
+      withSidebar && sidebarPersist
+        ? html`<label for="sidebar-toggle" class="visually-hidden"
+          >Categories menu</label
+        >
+        <input
+          type="checkbox"
+          id="sidebar-toggle"
+          class="visually-hidden sidebar-toggle-input"
+          aria-controls="categories-nav"
+        />
+        <label class="sidebar-scrim" for="sidebar-toggle">
+          <span class="visually-hidden">Close categories</span>
+        </label>
+        ${Sidebar(opts.collections, activeCollection)}
+        ${
+          opts.includeSidebarScrollRestore
+            ? persistScrollRestoreSnippet(opts.nonce, sidebarPersist)
+            : raw("")
+        }`
+        : raw("")
+    }
+    <main id="main-content" class="main-content">
+      ${opts.breadcrumbs?.length ? Breadcrumbs(opts.breadcrumbs) : raw("")}
+      ${typeof opts.body === "string" ? raw(opts.body) : opts.body}
+    </main>
+  </div>`;
+}
+
+export function layout(opts: LayoutOpts) {
+  const title = layoutDocumentTitle(opts);
+  const description = opts.description ?? DEFAULT_META_DESCRIPTION;
+  const withSidebar = opts.withSidebar !== false;
+  const nonce = opts.nonce;
+  const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
+  const liveSsePath =
+    opts.liveSseChannel === "order-cart" ? "/api/sse/live?channel=order-cart" : "/api/sse/live";
+  const liveSseAttr = raw(
+    `data-init="@get('${liveSsePath}', { requestCancellation: window.sseController() })"`,
+  );
+  const liveSseChannelAttr = raw(`data-signals:live-sse-channel__ifmissing="''"`);
 
   const sidebarPersist = withSidebar ? categoriesNavPersistScroll() : undefined;
   const persistScrollTargets: PersistScrollTarget[] = [
@@ -79,7 +121,7 @@ export function layout(opts: LayoutOpts) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="${description}" />
-  <title>${title}</title>
+  <title id="doc-title">${title}</title>
   <script nonce="${nonce}">
     (() => {
       try {
@@ -100,9 +142,12 @@ export function layout(opts: LayoutOpts) {
         controllers.add(controller);
         return controller;
       };
-      addEventListener("pagehide", () => {
+      window.sseAbortAll = () => {
         for (const controller of controllers) controller.abort();
         controllers.clear();
+      };
+      addEventListener("pagehide", () => {
+        window.sseAbortAll();
       });
       addEventListener("pageshow", (event) => {
         if (event.persisted) location.reload();
@@ -121,39 +166,27 @@ export function layout(opts: LayoutOpts) {
 </head>
 <body
   ${tabIdAttr}
-  ${cartSseAttr}
+  ${liveSseChannelAttr}
+  ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount, withSidebar)}
 
-  <div class="page ${withSidebar ? "with-sidebar" : ""}">
-    ${
-      withSidebar && sidebarPersist
-        ? html`<label for="sidebar-toggle" class="visually-hidden"
-          >Categories menu</label
-        >
-        <input
-          type="checkbox"
-          id="sidebar-toggle"
-          class="visually-hidden sidebar-toggle-input"
-          aria-controls="categories-nav"
-        />
-        <label class="sidebar-scrim" for="sidebar-toggle">
-          <span class="visually-hidden">Close categories</span>
-        </label>
-        ${Sidebar(opts.collections, activeCollection)}
-        ${persistScrollRestoreSnippet(nonce, sidebarPersist)}`
-        : raw("")
-    }
-    <main id="main-content" class="main-content">
-      ${opts.breadcrumbs?.length ? Breadcrumbs(opts.breadcrumbs) : raw("")}
-      ${typeof opts.body === "string" ? raw(opts.body) : opts.body}
-    </main>
-  </div>
+  ${PageShell({
+    collections: opts.collections,
+    body: opts.body,
+    breadcrumbs: opts.breadcrumbs,
+    withSidebar: opts.withSidebar,
+    activeCollectionSlug: opts.activeCollectionSlug,
+    activeCollectionAriaCurrent: opts.activeCollectionAriaCurrent,
+    nonce,
+    includeSidebarScrollRestore: true,
+  })}
 
   ${Footer()}
   <script type="module" src="/datastar.js"></script>
   <script type="module" src="/datastar-persist-scroll.js"></script>
+  <script type="module" src="/datastar-star-navigate.js"></script>
 </body>
 </html>`;
 }

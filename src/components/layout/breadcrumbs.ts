@@ -1,4 +1,5 @@
 import { html, raw } from "hono/html";
+import { starNavigateAttr } from "../../lib/star-nav";
 
 export type BreadcrumbItem = {
   label: string;
@@ -23,6 +24,7 @@ export function Breadcrumbs(items: BreadcrumbItem[]) {
             <li>
               <a
                 href="${item.href}"
+                ${starNavigateAttr()}
                 class="${linkClass}"
                 title="${item.label}"
                 ${index === lastIndex ? raw('aria-current="page"') : raw("")}

@@ -9,6 +9,7 @@ export type PrecompressedAssetKey =
   | "styles.css"
   | "datastar.js"
   | "datastar-persist-scroll.js"
+  | "datastar-star-navigate.js"
   | "theme.js"
   | "popover.min.js"
   | "placeholder.svg";

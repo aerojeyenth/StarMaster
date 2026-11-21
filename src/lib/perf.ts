@@ -173,7 +173,7 @@ export function isPerfEndpointPublic(): boolean {
   return true;
 }
 
-/** Long-lived cart SSE: middleware must not wait on wall time for http.page. */
+/** Long-lived live SSE: middleware must not wait on wall time for http.page. */
 export function isLongLivedSsePath(path: string): boolean {
-  return path === "/api/sse/cart";
+  return path === "/api/sse/live" || path === "/api/sse/cart";
 }
