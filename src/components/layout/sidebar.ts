@@ -7,6 +7,17 @@ export type SidebarActiveCollection = {
   ariaCurrent: "page" | "location";
 };
 
+/** Scroll the active category link into view only when clipped by `#categories-nav`. */
+const activeCategoryScrollInit = raw(`data-init="(() => {
+  const nav = el.closest('#categories-nav');
+  if (!nav) return;
+  const link = el.getBoundingClientRect();
+  const view = nav.getBoundingClientRect();
+  if (link.bottom > view.bottom || link.top < view.top) {
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  }
+})()"`);
+
 export function Sidebar(collections: Collection[], activeCollection?: SidebarActiveCollection) {
   const persist = categoriesNavPersistScroll();
 
@@ -25,9 +36,10 @@ export function Sidebar(collections: Collection[], activeCollection?: SidebarAct
             isActive && activeCollection
               ? raw(`aria-current="${activeCollection.ariaCurrent}"`)
               : raw("");
+          const scrollInit = isActive ? activeCategoryScrollInit : raw("");
           return html`
             <li>
-              <a href="/${c.slug}" ${ariaCurrent}>${c.name}</a>
+              <a href="/${c.slug}" ${ariaCurrent} ${scrollInit}>${c.name}</a>
             </li>
           `;
         })}
