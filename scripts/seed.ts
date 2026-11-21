@@ -572,14 +572,14 @@ async function main() {
   const originals = countOriginalsOnDisk();
   if (originals === 0) {
     log(
-      "no originals on disk — git lfs pull, or run seed with SEED_MIRROR_IMAGES=true to download blobs",
+      "no originals on disk — run seed with SEED_MIRROR_IMAGES=true to mirror blobs, or copy into ORIGINALS_DIR",
     );
   } else {
     log(`originals on disk: ${originals.toLocaleString()}`);
   }
   if (originals === 0 && dbReferencesLocalImageKeys()) {
     log(
-      "database already uses local image keys but originals are missing; git lfs pull or re-import with remote URLs",
+      "database already uses local image keys but originals are missing; re-run mirror or re-import with remote URLs",
     );
   }
   const didImport = await importSql();

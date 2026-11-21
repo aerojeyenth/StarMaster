@@ -37,24 +37,19 @@ FORCE_RESEED=1 SEED_PRODUCT_LIMIT=5000 bun run seed
 
 Uses `../NextFaster/data/data.sql` when present; otherwise downloads NextFaster's `data.zip`.
 
-### Product images (local → Git LFS)
+### Product images (not in git)
 
-Track `data/originals/*.jpg` and `data/img-cache/*.webp` in Git LFS (`.gitattributes`). The app reads those folders directly — no image zips.
+`data/originals/` and `data/img-cache/` are **gitignored**. Generate them on each machine or persist them on the server volume — commits are **code only**, so deploys do not download tens of thousands of image files.
 
 ```bash
-git lfs install   # once per machine
-
-bun run seed                # mirror JPGs → data/originals/
-bun run warm:images         # WebP variants → data/img-cache/
-
-git add data/originals data/img-cache
-git commit -m "data: originals and warmed image cache"
-git push
+bun run seed                # mirror JPGs → data/originals/ (SEED_MIRROR_IMAGES=true)
+bun run warm:images         # optional: WebP variants → data/img-cache/
 ```
 
-On another machine: `git clone … && git lfs pull`, then `bun run dev`. `seed` also runs `warm` when `WARM_IMAGE_CACHE` is not `false`; use `bun run warm:images` alone to rebuild WebP without re-importing SQL.
+`seed` also warms when `WARM_IMAGE_CACHE` is not `false` (default locally). Use `bun run warm:images` to rebuild WebP without re-importing SQL. The app still serves `/img/*` on demand if the cache is incomplete.
 
-Docker images include `data/originals` and `data/img-cache` from the build context (run `git lfs pull` before `docker build`).
+**Removing images already tracked in git:** after pulling this change, run  
+`git rm -r --cached data/originals data/img-cache` once, then commit. History may still contain old blobs; use `git filter-repo` only if you need to shrink the remote.
 
 **Disable first-run bootstrap** (any combination):
 
@@ -71,7 +66,7 @@ Docker images include `data/originals` and `data/img-cache` from the build conte
 | `bun run dev`               | Watch mode                                        |
 | `bun run start`             | Production server                                 |
 | `bun run seed`              | Import catalog + mirror + optional cache warm     |
-| `bun run warm:images`       | Pre-build WebP cache from `data/originals` (commit via Git LFS) |
+| `bun run warm:images`       | Pre-build WebP cache from `data/originals` (gitignored)         |
 | `bun run typecheck`         | `tsc --noEmit`                                    |
 
 ## Performance measurement
@@ -122,17 +117,17 @@ Histograms are **per process**; multiple replicas each hold their own sample win
 Compose uses `expose: 3000` (no host port bind) so Coolify’s proxy can route traffic without fighting over `0.0.0.0:3000`.
 
 ```bash
-# Local: publish the port yourself
+# Local: publish the port yourself (compose mounts DB + image dirs on named volumes)
 docker compose run --rm --service-ports -p 3000:3000 starmaster
-# or
-docker build -t starmaster . && docker run --rm -p 3000:3000 -v starmaster_data:/data starmaster
 ```
+
+Compose persists **`/data`** (SQLite), **`/app/data/originals`**, and **`/app/data/img-cache`** on named volumes so redeploys do not re-download images.
 
 In Coolify (Docker Compose resource):
 
-- Port / expose **3000**, persistent volume on `/data` (SQLite + catalog `data.zip` cache — product images live under `/app/data` baked into the image)
+- Port / expose **3000**; map the three compose volumes (`starmaster_data`, `starmaster_originals`, `starmaster_img_cache`) to persistent storage
 - Set `APP_ORIGIN` to the public origin (`https://your-host`). A trailing slash is fine
-- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false` (pre-built `data/img-cache` in the image). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
+- Defaults: `AUTO_SEED=true`, `SEED_MIRROR_IMAGES=true`, `WARM_IMAGE_CACHE=false` (WebP on demand or run `bun run warm:images` once inside the container). Set `SEED_MIRROR_IMAGES=false` to keep hotlinked blob URLs
 - Full catalog seeds in the background on an empty volume. A restart resumes empty tables and does not wipe rows already imported. `meta.seeded_at` is written after the SQL import and indexes, not after image mirror/warm
 - Optional: set `SEED_PRODUCT_LIMIT` in Coolify to cap product count
 - Watch progress: `tail -f /data/seed.log` inside the container

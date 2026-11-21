@@ -6,6 +6,8 @@ node_modules
 data/*.db
 data/*.db-*
 data/data.zip
+data/originals
+data/img-cache
 *.log
 .DS_Store
 .env

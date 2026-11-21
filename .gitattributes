@@ -1,2 +1,0 @@
-data/originals/** filter=lfs diff=lfs merge=lfs -text
-data/img-cache/** filter=lfs diff=lfs merge=lfs -text

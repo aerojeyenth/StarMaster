@@ -35,6 +35,8 @@ services:
       STYLES_MINIFY: "${STYLES_MINIFY:-}"
     volumes:
       - starmaster_data:/data
+      - starmaster_originals:/app/data/originals
+      - starmaster_img_cache:/app/data/img-cache
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
       interval: 15s
@@ -45,3 +47,5 @@ services:
 
 volumes:
   starmaster_data:
+  starmaster_originals:
+  starmaster_img_cache:
