@@ -68,7 +68,7 @@ bun run warm:images         # optional: WebP variants → data/img-cache/
 | `bun run start`              | Production server                                                                                  |
 | `bun run seed`               | Import catalog + mirror + optional cache warm                                                      |
 | `bun run warm:images`        | Pre-build WebP cache from `data/originals` (gitignored)                                            |
-| `bun run cf:r2:init`         | Create R2 bucket via Wrangler (one-time; token or `wrangler login`) |
+| `bun run cf:r2:init`         | Create R2 bucket via Wrangler (one-time; token or `wrangler login`)                                |
 | `bun run sync:cdn`           | Upload static + WebP cache to Cloudflare R2 (see [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md)) |
 | `bun run precompress:static` | Build-time `.br`/`.gz` sidecars for origin static                                                  |
 | `bun run typecheck`          | `tsc --noEmit`                                                                                     |

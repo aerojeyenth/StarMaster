@@ -45,6 +45,7 @@ console.log(`
   1. R2 → "${bucket}" → Settings → Public access → Connect domain (e.g. cdn.yourdomain.com), DNS proxied (orange cloud).
   2. Zone → Caching → Cache Rules — add rules for paths /static/* and /img/* on the CDN host (see docs/cloudflare-cdn.md).
   3. Create R2 S3 API token → R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / CLOUDFLARE_ACCOUNT_ID.
-  4. bun run warm:images && bun run sync:cdn
-  5. Set STATIC_CDN_BASE_URL and IMAGE_CDN_BASE_URL on the app.
+  4. bun run cf:r2:cors (S3 credentials) — R2 CORS for cross-origin module scripts
+  5. bun run warm:images && bun run sync:cdn
+  6. Set STATIC_CDN_BASE_URL and IMAGE_CDN_BASE_URL on the app.
 `);

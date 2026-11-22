@@ -1,3 +1,14 @@
+/** Production R2 custom domain (see Dockerfile / docker-compose defaults). */
+export const STARMASTER_CDN_ORIGIN = "https://cdn.starmaster.online";
+
+/** Default app origins for R2 CORS when `CDN_CORS_ORIGINS` / `APP_ORIGIN` are unset. */
+export const STARMASTER_APP_ORIGINS = [
+  "https://starmaster.online",
+  "https://www.starmaster.online",
+  /** Coolify staging (see loadtest defaults). */
+  "https://starmaster.89.116.33.105.sslip.io",
+] as const;
+
 /** Strip trailing slashes from configured CDN base URLs. */
 export function stripCdnBase(url: string | undefined): string | undefined {
   if (!url) return undefined;
@@ -28,6 +39,30 @@ export function staticSrc(file: string, version?: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 }
 
+/**
+ * Same-origin URL for `type="module"` scripts and dynamic `import()`.
+ * Cross-origin modules require R2 CORS; `datastar-persist-scroll.js` imports `/datastar.js`.
+ */
+export function staticModuleSrc(file: string): string {
+  const name = file.startsWith("/") ? file.slice(1) : file;
+  return `/${name}`;
+}
+
+function originsFromCommaList(raw: string | undefined): string[] {
+  const origins: string[] = [];
+  if (!raw?.trim()) return origins;
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim().replace(/\/+$/, "");
+    if (!trimmed) continue;
+    try {
+      origins.push(new URL(trimmed).origin);
+    } catch {
+      origins.push(trimmed);
+    }
+  }
+  return origins;
+}
+
 /** CSP `script-src` / `style-src` / `img-src` entries for configured CDN hosts. */
 export function cdnAllowedOrigins(): string[] {
   const origins = new Set<string>();
@@ -39,6 +74,44 @@ export function cdnAllowedOrigins(): string[] {
       // ignore invalid env
     }
   }
+
+  const usesCdn =
+    origins.size > 0 ||
+    process.env.NODE_ENV === "production" ||
+    process.env.STATIC_CDN_BASE_URL?.includes("cdn.starmaster.online") ||
+    process.env.IMAGE_CDN_BASE_URL?.includes("cdn.starmaster.online");
+
+  if (usesCdn) {
+    origins.add(STARMASTER_CDN_ORIGIN);
+  }
+
+  return [...origins];
+}
+
+/**
+ * Origins allowed to read R2 objects (CORS `Access-Control-Allow-Origin`).
+ * Set `CDN_CORS_ORIGINS` (comma-separated) and/or `APP_ORIGIN`; local dev ports are always included.
+ */
+export function cdnCorsAllowedOrigins(): string[] {
+  const origins = new Set<string>();
+  for (const o of originsFromCommaList(process.env.CDN_CORS_ORIGINS)) {
+    origins.add(o);
+  }
+  for (const o of originsFromCommaList(process.env.APP_ORIGIN)) {
+    origins.add(o);
+  }
+
+  if (!process.env.CDN_CORS_ORIGINS?.trim() && !process.env.APP_ORIGIN?.trim()) {
+    for (const o of STARMASTER_APP_ORIGINS) {
+      origins.add(o);
+    }
+  }
+
+  for (const host of ["localhost", "127.0.0.1"]) {
+    origins.add(`http://${host}:3000`);
+    origins.add(`http://${host}:3344`);
+  }
+
   return [...origins];
 }
 

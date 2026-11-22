@@ -5,7 +5,7 @@ Hybrid setup: **Coolify** serves HTML, API, auth, and SSE; **Cloudflare R2** beh
 ## One-time Cloudflare dashboard setup
 
 1. **R2 bucket** — Create `starmaster-assets` (or set `R2_BUCKET_NAME` to match).
-2. **R2 API token** — Cloudflare dashboard → R2 → Manage API tokens → create token with Object Read & Write on that bucket. Save `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+2. **R2 API token** — Cloudflare dashboard → R2 → Manage API tokens → create token with **Admin Read & Write** (or Object Read & Write plus permission to edit bucket CORS) on that bucket. Save `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
 3. **Account ID** — Copy from R2 overview → `CLOUDFLARE_ACCOUNT_ID`.
 4. **Public custom domain** — Bucket → Settings → Public access → Connect domain → e.g. `cdn.yourdomain.com`. DNS record must be **proxied** (orange cloud).
 5. **Cache rules** (zone that serves the CDN hostname → **Caching** → **Cache Rules** → Create rule):
@@ -29,7 +29,24 @@ Hybrid setup: **Coolify** serves HTML, API, auth, and SSE; **Cloudflare R2** beh
    - *When:* Hostname equals `cdn.yourdomain.com` and URI Path does not start with `/static/` or `/img/`
    - *Then:* **Bypass cache**
 
-6. **CLI bucket create (optional)** — with `CLOUDFLARE_API_TOKEN` set:
+6. **R2 CORS** (optional for this app — ES modules load from the app origin via `staticModuleSrc()` in [`src/lib/cdn.ts`](../src/lib/cdn.ts); CSS/defer JS still use the CDN). Required only if you point `type="module"` or dynamic `import()` at the CDN:
+
+   ```bash
+   # Prefer CLOUDFLARE_API_TOKEN (R2 Edit). Object Read & Write S3 keys often cannot set CORS.
+   export CLOUDFLARE_API_TOKEN=...
+   # Optional: APP_ORIGIN=https://starmaster.89.116.33.105.sslip.io (staging) — merged into allowlist
+   bun run cf:r2:cors
+   ```
+
+   Verify (staging host must appear in bucket CORS):
+
+   ```bash
+   curl -sI -H "Origin: https://starmaster.89.116.33.105.sslip.io" \
+     "https://cdn.starmaster.online/static/datastar.js" | grep -i access-control
+   # Access-Control-Allow-Origin: https://starmaster.89.116.33.105.sslip.io
+   ```
+
+7. **CLI bucket create (optional)** — with `CLOUDFLARE_API_TOKEN` set:
 
    ```bash
    bun run cf:r2:init
@@ -61,16 +78,20 @@ IMAGE_CDN_BASE_URL=https://cdn.yourdomain.com/img
 | `R2_BUCKET_NAME` | Sync job only | Default `starmaster-assets` |
 | `R2_ACCESS_KEY_ID` | Sync job only | Upload credentials |
 | `R2_SECRET_ACCESS_KEY` | Sync job only | Upload credentials |
+| `CDN_CORS_ORIGINS` | `cf:r2:cors` only | App origins for R2 `Access-Control-Allow-Origin` (defaults: `APP_ORIGIN` + localhost) |
 
 The **app container does not need** R2 credentials at runtime.
+
+**CSP:** With `STATIC_CDN_BASE_URL` / `IMAGE_CDN_BASE_URL` (Docker default `https://cdn.starmaster.online/...`), [`src/index.ts`](../src/index.ts) allows `https://cdn.starmaster.online` in `script-src`, `style-src`, and `img-src` via [`cdnAllowedOrigins()`](../src/lib/cdn.ts).
 
 ## Deploy order
 
 1. Build image (`precompress:static` runs in Dockerfile).
 2. Seed / `bun run warm:images` so `data/img-cache/` has all variants.
-3. `bun run sync:cdn` (with R2 env vars). Image uploads log progress every 500 files and every 30s (`R2_SYNC_PROGRESS_EVERY`, `R2_SYNC_PROGRESS_INTERVAL_MS`).
-4. Set `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` on the app service.
-5. Redeploy app.
+3. `bun run cf:r2:cors` once per bucket / when app origins change.
+4. `bun run sync:cdn` (with R2 env vars). Image uploads log progress every 500 files and every 30s (`R2_SYNC_PROGRESS_EVERY`, `R2_SYNC_PROGRESS_INTERVAL_MS`).
+5. Set `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` on the app service.
+6. Redeploy app.
 
 ## Verification
 
