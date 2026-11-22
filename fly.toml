@@ -1,0 +1,33 @@
+# fly.toml app configuration file generated for starmaster on 2026-11-20T23:48:31Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'starmaster'
+primary_region = 'lhr'
+
+[build]
+
+# SQLite + seed artifacts (starmaster.db, data.zip, img-cache). Create the volume before deploy:
+#   fly volumes create data -a starmaster --region lhr --size 20
+# One machine only — a Fly volume attaches to a single VM.
+[mounts]
+  source = 'data'
+  destination = '/data'
+
+[env]
+  APP_ORIGIN = 'https://starmaster.fly.dev'
+  SEED_MIRROR_IMAGES = 'true'
+  STATIC_CDN_BASE_URL = 'https://cdn.starmaster.online/static'
+  IMAGE_CDN_BASE_URL = 'https://cdn.starmaster.online/img'
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  min_machines_running = 1
+  processes = ['app']
+
+[[vm]]
+  memory = '2gb'
+  cpu_kind = 'shared'
+  cpus = 1
