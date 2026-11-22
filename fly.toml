@@ -17,7 +17,8 @@ primary_region = 'lhr'
 
 [env]
   APP_ORIGIN = 'https://starmaster.fly.dev'
-  SEED_MIRROR_IMAGES = 'true'
+  AUTO_SEED = 'false'
+  SEED_MIRROR_IMAGES = 'false'
   STATIC_CDN_BASE_URL = 'https://cdn.starmaster.online/static'
   IMAGE_CDN_BASE_URL = 'https://cdn.starmaster.online/img'
 
@@ -27,7 +28,14 @@ primary_region = 'lhr'
   min_machines_running = 1
   processes = ['app']
 
+  [[http_service.checks]]
+    interval = '15s'
+    timeout = '5s'
+    grace_period = '30s'
+    method = 'GET'
+    path = '/healthz'
+
 [[vm]]
-  memory = '2gb'
+  memory = '4gb'
   cpu_kind = 'shared'
-  cpus = 1
+  cpus = 2

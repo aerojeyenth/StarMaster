@@ -5,6 +5,8 @@ node_modules
 .claude
 data/*.db
 data/*.db-*
+*.db.bak
+starmaster-fly.db.bak
 data/data.zip
 data/originals
 data/img-cache
