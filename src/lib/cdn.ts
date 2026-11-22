@@ -54,6 +54,23 @@ function originsFromCommaList(raw: string | undefined): string[] {
   return origins;
 }
 
+/**
+ * CDN host origins for `<link rel="preconnect">` when assets are off the app origin.
+ * Empty in local dev (same-origin `/styles.css`, etc.).
+ */
+export function cdnPreconnectOrigins(): string[] {
+  const origins = new Set<string>();
+  for (const base of [staticCdnBase(), imageCdnBase()]) {
+    if (!base) continue;
+    try {
+      origins.add(new URL(base).origin);
+    } catch {
+      // ignore invalid env
+    }
+  }
+  return [...origins];
+}
+
 /** CSP `script-src` / `style-src` / `img-src` entries for configured CDN hosts. */
 export function cdnAllowedOrigins(): string[] {
   const origins = new Set<string>();

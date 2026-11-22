@@ -109,7 +109,7 @@ curl -s "https://your-app/..." | grep -E 'cdn\.|styles\.css'
 
 - [`src/lib/cdn.ts`](../src/lib/cdn.ts) — `staticSrc`, `cdnAllowedOrigins`, `placeholderSrc`
 - [`src/lib/images.ts`](../src/lib/images.ts) — flat WebP filenames when `IMAGE_CDN_BASE_URL` is set
-- [`src/components/layout/document.ts`](../src/components/layout/document.ts) — CDN static URLs
+- [`src/components/layout/document.ts`](../src/components/layout/document.ts) — CDN static URLs; `preconnect` to configured CDN origin(s) when `STATIC_CDN_BASE_URL` / `IMAGE_CDN_BASE_URL` are set
 - [`src/index.ts`](../src/index.ts) — CSP allows CDN origin
 - [`scripts/sync-r2.ts`](../scripts/sync-r2.ts) — `bun run sync:cdn`
 

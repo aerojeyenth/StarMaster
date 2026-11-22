@@ -1,7 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
-import { staticSrc } from "../../lib/cdn";
+import { cdnPreconnectOrigins, staticSrc } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
@@ -60,6 +60,10 @@ export function layout(opts: LayoutOpts) {
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="${description}" />
   <title>${title}</title>
+  ${cdnPreconnectOrigins().flatMap((origin) => [
+    html`<link rel="preconnect" href="${origin}" />`,
+    html`<link rel="preconnect" href="${origin}" crossorigin />`,
+  ])}
   <script nonce="${nonce}">
     (() => {
       try {
