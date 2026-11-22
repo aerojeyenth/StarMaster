@@ -81,7 +81,7 @@ Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99 / 
 | `http.api`    | Non-HTML API handlers (`/api/*`, search, cart, …)     |
 | `http.static` | Bundled JS/CSS/SVG (`/datastar.js`, `/styles.css`, …) |
 | `http.image`  | On-demand WebP at `/img/:key` (disk cache + resize)   |
-| `sse.initial` | `GET /api/sse/cart` until the first SSE patch         |
+| `sse.initial` | `GET /api/sse/live` until the first SSE patch         |
 | `sse.oneshot` | Datastar one-shot SSE (e.g. auth form errors)         |
 
 **Local snapshot:** `curl -s http://localhost:3344/healthz/perf | jq`

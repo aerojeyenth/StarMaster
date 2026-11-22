@@ -54,7 +54,7 @@ export function layout(opts: LayoutOpts) {
   // Single body-level cart SSE. Query param only when the page needs
   // order-cart patches in addition to the badge.
   const cartSsePath =
-    opts.cartSseChannel === "order-cart" ? "/api/sse/cart?channel=order-cart" : "/api/sse/cart";
+    opts.cartSseChannel === "order-cart" ? "/api/sse/live?channel=order-cart" : "/api/sse/live";
   // Cart badge HTML is server-rendered; SSE is only for live updates. Start after
   // load so the long-lived stream is not on Lighthouse's critical request chain.
   const cartSseAttr = raw(

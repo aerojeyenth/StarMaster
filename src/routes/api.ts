@@ -159,7 +159,7 @@ api.get("/api/search", async (c) => {
   return c.body(SearchResultsHtml(results), 200, cacheHeaders);
 });
 
-api.get("/api/sse/cart", async (c) => {
+api.get("/api/sse/live", async (c) => {
   const streamKey = cartStreamKeyFromContext(c);
   if (!streamKey) return c.text("Bad Request", 400);
   const user = cartOwnerForRead(c);

@@ -94,7 +94,7 @@ export function ArchitecturePage() {
           <ul class="architecture-list">
             <li>
               Every document opens one cart SSE stream after load
-              (<code>GET /api/sse/cart</code>) so Lighthouse does not count it on the critical path.
+              (<code>GET /api/sse/live</code>) so Lighthouse does not count it on the critical path.
             </li>
             <li>
               The badge channel patches <code>#cart-badge</code>; the cart page adds
