@@ -45,9 +45,6 @@ startGuestCleanup();
 warmCatalogCache();
 await warmImageCacheIfNeeded();
 startWalCheckpointWorker();
-void getMinifiedStylesCss().then(() => {
-  console.log("[boot] styles cache warm");
-});
 
 const app = new Hono<{ Variables: AppVariables }>();
 
