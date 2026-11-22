@@ -4,19 +4,17 @@ import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth";
 import { bunCompress } from "./lib/compress";
+import { imageCacheMissingCount, warmImageCacheFromDisk } from "./lib/image-transform";
 import { getMinifiedStylesCss } from "./lib/minified-styles";
 import { ensureDataDirs } from "./lib/paths";
 import { servePrecompressed } from "./lib/precompressed";
-import {
-  imageCacheMissingCount,
-  warmImageCacheFromDisk,
-} from "./lib/image-transform";
 import { isOptimizedImagePath, isStaticAssetPath } from "./lib/static-paths";
 import "./db/client";
 import { warmCatalogCache } from "./db/catalog-cache";
 import { startWalCheckpointWorker } from "./db/checkpoint";
 import { requestTimingMiddleware } from "./db/timing";
 import { api } from "./routes/api";
+import { live } from "./routes/live";
 import { pages } from "./routes/pages";
 
 async function warmImageCacheIfNeeded(): Promise<void> {
@@ -175,6 +173,7 @@ app.get("/placeholder.svg", async (c) => {
 });
 
 app.route("/", api);
+app.route("/", live);
 app.route("/", pages);
 
 const port = Number(process.env.PORT ?? 3344);

@@ -93,20 +93,22 @@ export function ArchitecturePage() {
           <h2 id="realtime-heading">Live updates</h2>
           <ul class="architecture-list">
             <li>
-              Every document opens one cart SSE stream after load
-              (<code>GET /api/sse/live</code>) so Lighthouse does not count it on the critical path.
+              Every document opens one live SSE stream after load
+              (<code>GET /live?topics=…</code>) so Lighthouse does not count it on the critical path.
             </li>
             <li>
-              The badge channel patches <code>#cart-badge</code>; the cart page adds
-              <code>?channel=order-cart</code> for full line-item updates on the same connection.
+              Pages declare a <code>liveProfile</code>: catalog pages subscribe to
+              <code>cart.badge</code>; <code>/order</code> adds <code>cart.lines</code> on the same
+              connection.
             </li>
             <li>
-              Add-to-cart and quantity changes push UI fragments over SSE and return
-              <code>204</code>—no response body for Datastar actions.
+              Cart badge and line-item patches fan out on <code>/live</code> (mutations return
+              <code>204</code>). Add-to-cart success on the product page is request-local one-shot SSE
+              on <code>POST /api/cart/add</code> so other tabs do not show the toast.
             </li>
             <li>
               Fan-out is keyed by registered <code>${"user:${id}"}</code> or guest
-              <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync.
+              <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync for shared cart state.
             </li>
           </ul>
         </section>

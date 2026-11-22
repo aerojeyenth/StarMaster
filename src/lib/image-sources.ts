@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { db } from "../db/client";
-import { isValidImageKey } from "./image-transform";
 import { imageKeyFromUrl } from "./image-key";
+import { isValidImageKey } from "./image-transform";
 import { ORIGINALS_DIR } from "./paths";
 
 export function ensureImageSourcesTable(): void {
@@ -25,7 +25,9 @@ export function upsertImageSource(key: string, url: string): void {
 
 export function getImageSourceUrl(key: string): string | null {
   ensureImageSourcesTable();
-  const row = db.query<{ url: string }, [string]>("SELECT url FROM image_sources WHERE key = ?").get(key);
+  const row = db
+    .query<{ url: string }, [string]>("SELECT url FROM image_sources WHERE key = ?")
+    .get(key);
   return row?.url ?? null;
 }
 

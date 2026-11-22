@@ -5,12 +5,7 @@ import {
   AuthNavHtml,
   safeFormPrefix,
 } from "../components/auth/login-forms";
-import {
-  CartBadgeHtml,
-  liveAddToCartMsgPatch,
-  liveCartBadgePatch,
-} from "../components/cart/cart-badge";
-import { OrderCartRegionString } from "../components/cart/order-cart-region";
+import { addToCartFeedbackSsePatch, liveCartBadgePatch } from "../components/cart/cart-badge";
 import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
   addToCart,
@@ -18,8 +13,6 @@ import {
   deleteUser,
   findUserByUsername,
   getCartCount,
-  getCartSummary,
-  getDetailedCart,
   mergeUserCart,
   placeOrder,
   promoteGuestUser,
@@ -43,21 +36,15 @@ import {
   validatePassword,
   validateUsername,
 } from "../lib/auth";
-import { openSse, pushToStreams, pushToUser, sseElementPatches, writePatch } from "../lib/datastar";
+import { pushToUser, sseElementPatches } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
+import { publishCartPrincipalUpdate } from "../lib/live-publish";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
 import { authRedirectTarget, isValidProductSlug } from "../lib/validate";
 
 export const api = new Hono<{ Variables: AppVariables }>();
-
-function htmlString(node: unknown): string {
-  if (typeof node === "string") return node;
-  if (Array.isArray(node)) return node.map(htmlString).join("");
-  if (node == null || typeof node === "boolean") return "";
-  return String(node);
-}
 
 function isDatastarRequest(c: Context): boolean {
   return Boolean(c.req.header("Datastar-Request"));
@@ -159,27 +146,6 @@ api.get("/api/search", async (c) => {
   return c.body(SearchResultsHtml(results), 200, cacheHeaders);
 });
 
-api.get("/api/sse/live", async (c) => {
-  const streamKey = cartStreamKeyFromContext(c);
-  if (!streamKey) return c.text("Bad Request", 400);
-  const user = cartOwnerForRead(c);
-
-  // order-cart also includes badge so /order can use a single SSE connection.
-  const wantsOrderCart = c.req.query("channel") === "order-cart";
-  const channels = wantsOrderCart ? (["badge", "order-cart"] as const) : (["badge"] as const);
-
-  return openSse(c, streamKey, [...channels], async (stream) => {
-    await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
-
-    if (!wantsOrderCart) return;
-
-    await writePatch(
-      stream,
-      htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
-    );
-  });
-});
-
 api.post("/api/cart/add", async (c) => {
   const productSlug = String(c.req.query("productSlug") ?? "");
   if (!isValidProductSlug(productSlug)) return c.text("Bad Request", 400);
@@ -195,17 +161,13 @@ api.post("/api/cart/add", async (c) => {
   }
 
   const streamKey = cartStreamKeyFromContext(c);
-  if (!streamKey) return c.body(null, 204);
+  if (streamKey) {
+    await publishCartPrincipalUpdate(streamKey, cartUser);
+  }
 
-  const { count, lines: cart } = getCartSummary(cartUser.id);
-  const orderCart = htmlString(OrderCartRegionString(cart, cartUser));
-
-  await pushToStreams(streamKey, [
-    liveCartBadgePatch(count),
-    liveAddToCartMsgPatch("Item added to cart"),
-    { channel: "order-cart", html: orderCart },
-  ]);
-
+  if (isDatastarRequest(c)) {
+    return sseElementPatches(c, [addToCartFeedbackSsePatch("Item added to cart")]);
+  }
   return c.body(null, 204);
 });
 
@@ -222,15 +184,9 @@ api.post("/api/cart/remove", async (c) => {
   if (user) removeFromCart(user.id, productSlug);
 
   const streamKey = cartStreamKeyFromContext(c);
-  if (!streamKey) return c.body(null, 204);
-
-  const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
-  const orderCart = htmlString(OrderCartRegionString(cart, user));
-
-  await pushToStreams(streamKey, [
-    liveCartBadgePatch(count),
-    { channel: "order-cart", html: orderCart },
-  ]);
+  if (streamKey) {
+    await publishCartPrincipalUpdate(streamKey, user);
+  }
 
   return c.body(null, 204);
 });
@@ -265,15 +221,9 @@ api.post("/api/cart/adjust", async (c) => {
   if (user) adjustCartQuantity(user.id, productSlug, delta);
 
   const streamKey = cartStreamKeyFromContext(c);
-  if (!streamKey) return c.body(null, 204);
-
-  const { count, lines: cart } = user ? getCartSummary(user.id) : { count: 0, lines: [] };
-  const orderCart = htmlString(OrderCartRegionString(cart, user));
-
-  await pushToStreams(streamKey, [
-    liveCartBadgePatch(count),
-    { channel: "order-cart", html: orderCart },
-  ]);
+  if (streamKey) {
+    await publishCartPrincipalUpdate(streamKey, user);
+  }
 
   return c.body(null, 204);
 });

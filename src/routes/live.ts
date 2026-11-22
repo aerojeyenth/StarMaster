@@ -1,0 +1,39 @@
+import { Hono } from "hono";
+import { CartBadgeHtml } from "../components/cart/cart-badge";
+import { OrderCartRegionString } from "../components/cart/order-cart-region";
+import { getCartCount, getDetailedCart } from "../db/queries";
+import { type AppVariables, cartOwnerForRead, cartStreamKeyFromContext } from "../lib/auth";
+import { openLiveSse, writePatch } from "../lib/datastar";
+import { parseLiveTopicsQuery } from "../lib/live-profile";
+
+export const live = new Hono<{ Variables: AppVariables }>();
+
+function htmlString(node: unknown): string {
+  if (typeof node === "string") return node;
+  if (Array.isArray(node)) return node.map(htmlString).join("");
+  if (node == null || typeof node === "boolean") return "";
+  return String(node);
+}
+
+live.get("/live", async (c) => {
+  const streamKey = cartStreamKeyFromContext(c);
+  if (!streamKey) return c.text("Bad Request", 400);
+
+  const topics = parseLiveTopicsQuery(c.req.query("topics"));
+  if (!topics) return c.text("Bad Request", 400);
+
+  const user = cartOwnerForRead(c);
+
+  return openLiveSse(c, streamKey, topics, async (stream) => {
+    if (topics.includes("cart.badge")) {
+      await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
+    }
+
+    if (topics.includes("cart.lines")) {
+      await writePatch(
+        stream,
+        htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
+      );
+    }
+  });
+});

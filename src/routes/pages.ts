@@ -119,7 +119,7 @@ pages.get("/order", (c) => {
       title: "Cart",
       description: metaDescription("Review items in your cart and check out on StarMaster."),
       withSidebar: false,
-      cartSseChannel: "order-cart",
+      liveProfile: "order",
       body: OrderPage(items, ctx.user),
     }),
   );
@@ -165,6 +165,7 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
       ...pageContext(c),
       title: product.name,
       description: metaDescription(`${product.name}. ${product.description}`),
+      liveProfile: "product",
       breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
       ...(activeCollectionSlug
         ? {

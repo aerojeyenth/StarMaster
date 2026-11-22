@@ -53,22 +53,22 @@ bun run warm:images         # optional: WebP variants → data/img-cache/
 
 **Disable first-run bootstrap** (any combination):
 
-| Variable             | Effect when `false`                                                     |
-| -------------------- | ----------------------------------------------------------------------- |
-| `AUTO_SEED`          | No background SQL import                                                |
-| `SEED_MIRROR_IMAGES` | No download / no DB rewrite to local keys                               |
-| `WARM_IMAGE_CACHE`   | No WebP pre-generation during seed (Docker default: `false` when cache is baked into the image) |
-| `WARM_IMAGE_CACHE_ON_BOOT` | No blocking WebP warm at process start (Docker default: `false`)        |
+| Variable                   | Effect when `false`                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| `AUTO_SEED`                | No background SQL import                                                                        |
+| `SEED_MIRROR_IMAGES`       | No download / no DB rewrite to local keys                                                       |
+| `WARM_IMAGE_CACHE`         | No WebP pre-generation during seed (Docker default: `false` when cache is baked into the image) |
+| `WARM_IMAGE_CACHE_ON_BOOT` | No blocking WebP warm at process start (Docker default: `false`)                                |
 
 ## Scripts
 
-| Command                     | Description                                       |
-| --------------------------- | ------------------------------------------------- |
-| `bun run dev`               | Watch mode                                        |
-| `bun run start`             | Production server                                 |
-| `bun run seed`              | Import catalog + mirror + optional cache warm     |
-| `bun run warm:images`       | Pre-build WebP cache from `data/originals` (gitignored)         |
-| `bun run typecheck`         | `tsc --noEmit`                                    |
+| Command               | Description                                             |
+| --------------------- | ------------------------------------------------------- |
+| `bun run dev`         | Watch mode                                              |
+| `bun run start`       | Production server                                       |
+| `bun run seed`        | Import catalog + mirror + optional cache warm           |
+| `bun run warm:images` | Pre-build WebP cache from `data/originals` (gitignored) |
+| `bun run typecheck`   | `tsc --noEmit`                                          |
 
 ## Performance measurement
 
@@ -81,8 +81,8 @@ Instrumentation is always on: rolling histograms (min / max / P50 / P90 / P99 / 
 | `http.api`    | Non-HTML API handlers (`/api/*`, search, cart, …)     |
 | `http.static` | Bundled JS/CSS/SVG (`/datastar.js`, `/styles.css`, …) |
 | `http.image`  | On-demand WebP at `/img/:key` (disk cache + resize)   |
-| `sse.initial` | `GET /api/sse/live` until the first SSE patch         |
-| `sse.oneshot` | Datastar one-shot SSE (e.g. auth form errors)         |
+| `sse.initial` | `GET /live?topics=…` until the first SSE patch        |
+| `sse.oneshot` | Datastar one-shot SSE (auth errors, add-to-cart msg)  |
 
 **Local snapshot:** `curl -s http://localhost:3344/healthz/perf | jq`
 
