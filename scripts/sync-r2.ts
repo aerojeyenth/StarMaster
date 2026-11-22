@@ -41,6 +41,14 @@ function contentTypeFor(name: string): string {
   return (CONTENT_TYPES as Record<string, string>)[ext] ?? "application/octet-stream";
 }
 
+/** Drop `sourceMappingURL` from JS uploaded to R2 (maps are not synced; avoids CDN fetch + CSP noise). */
+function stripSourceMapDirective(bytes: Uint8Array): Uint8Array {
+  const text = new TextDecoder().decode(bytes);
+  const stripped = text.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/m, "");
+  if (stripped === text) return bytes;
+  return new Uint8Array(Buffer.from(stripped, "utf-8"));
+}
+
 function requireEnv(name: string): string {
   const v = process.env[name]?.trim();
   if (!v) {
@@ -114,7 +122,10 @@ async function syncStatic(): Promise<number> {
   for (const name of STATIC_FILES) {
     const path = join(PUBLIC, name);
     try {
-      const body = new Uint8Array(readFileSync(path));
+      const raw = readFileSync(path);
+      const body = name.endsWith(".js")
+        ? stripSourceMapDirective(new Uint8Array(raw))
+        : new Uint8Array(raw);
       const key = `static/${name}`;
       const result = await putIfChanged(key, body, contentTypeFor(name));
       if (result === "put") put++;

@@ -82,7 +82,7 @@ IMAGE_CDN_BASE_URL=https://cdn.yourdomain.com/img
 
 The **app container does not need** R2 credentials at runtime.
 
-**CSP:** With `STATIC_CDN_BASE_URL` / `IMAGE_CDN_BASE_URL` (Docker default `https://cdn.starmaster.online/...`), [`src/index.ts`](../src/index.ts) allows `https://cdn.starmaster.online` in `script-src`, `style-src`, and `img-src` via [`cdnAllowedOrigins()`](../src/lib/cdn.ts).
+**CSP:** With `STATIC_CDN_BASE_URL` / `IMAGE_CDN_BASE_URL` (Docker default `https://cdn.starmaster.online/...`), [`src/index.ts`](../src/index.ts) allows `https://cdn.starmaster.online` in `script-src`, `style-src`, `img-src`, and `connect-src` via [`cdnAllowedOrigins()`](../src/lib/cdn.ts). `sync:cdn` strips `sourceMappingURL` from uploaded JS (`.map` files are not on R2).
 
 ## Deploy order
 

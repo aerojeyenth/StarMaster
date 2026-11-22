@@ -57,7 +57,7 @@ const documentSecureHeaders = secureHeaders({
   contentSecurityPolicy: {
     defaultSrc: ["'self'"],
     baseUri: ["'self'"],
-    connectSrc: ["'self'"],
+    connectSrc: ["'self'", ...cdnOrigins],
     fontSrc: ["'self'", ...cdnOrigins],
     formAction: ["'self'"],
     frameAncestors: ["'self'"],
