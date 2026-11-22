@@ -51,6 +51,7 @@ export function layout(opts: LayoutOpts) {
     ...(sidebarPersist ? [sidebarPersist] : []),
     ...(opts.persistScroll ?? []),
   ];
+  const needsPersistScrollPlugin = persistScrollTargets.length > 0;
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -78,6 +79,15 @@ export function layout(opts: LayoutOpts) {
   </script>
   <link rel="preload" href="${staticSrc("styles.css", "29")}" as="style" />
   <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
+  ${
+    needsPersistScrollPlugin
+      ? html`<link
+          rel="modulepreload"
+          href="${staticSrc("datastar-persist-scroll.js")}"
+          crossorigin
+        />`
+      : raw("")
+  }
   <link rel="stylesheet" href="${staticSrc("styles.css", "29")}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
@@ -127,7 +137,11 @@ export function layout(opts: LayoutOpts) {
     )}
   </script>
   <script type="module" src="${staticSrc("datastar.js")}"></script>
-  <script type="module" src="${staticSrc("datastar-persist-scroll.js")}"></script>
+  ${
+    needsPersistScrollPlugin
+      ? html`<script type="module" src="${staticSrc("datastar-persist-scroll.js")}"></script>`
+      : raw("")
+  }
 </body>
 </html>`;
 }
