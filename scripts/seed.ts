@@ -11,7 +11,11 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fetchOriginalToDisk } from "../src/lib/fetch-original";
 import { imageKeyFromUrl } from "../src/lib/image-key";
-import { isImageCacheComplete, isValidImageKey, warmImageCacheFromDisk } from "../src/lib/image-transform";
+import {
+  isImageCacheComplete,
+  isValidImageKey,
+  warmImageCacheFromDisk,
+} from "../src/lib/image-transform";
 import { ensureDataDirs } from "../src/lib/paths";
 import { extractZipMemberToFile } from "../src/lib/zip-fs";
 
@@ -431,11 +435,7 @@ async function ingestImageSourcesFromSql(): Promise<number> {
       current = null;
       continue;
     }
-    if (
-      current !== "categories" &&
-      current !== "subcategories" &&
-      current !== "products"
-    ) {
+    if (current !== "categories" && current !== "subcategories" && current !== "products") {
       continue;
     }
 
@@ -665,8 +665,8 @@ function countOriginalsOnDisk(): number {
 function dbReferencesLocalImageKeys(): boolean {
   try {
     const row = db
-    .query<{ c: number }, []>(
-      `
+      .query<{ c: number }, []>(
+        `
       SELECT COUNT(*) AS c FROM (
         SELECT image_url FROM categories
         UNION ALL SELECT image_url FROM subcategories
@@ -674,8 +674,8 @@ function dbReferencesLocalImageKeys(): boolean {
       )
       WHERE image_url GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].jpg'
       `,
-    )
-    .get();
+      )
+      .get();
     return (row?.c ?? 0) > 0;
   } catch {
     return false;
