@@ -58,7 +58,7 @@ export function layout(opts: LayoutOpts) {
   // Cart badge HTML is server-rendered; SSE is only for live updates. Start after
   // load so the long-lived stream is not on Lighthouse's critical request chain.
   const cartSseAttr = raw(
-    `data-init="@get('${cartSsePath}', { requestCancellation: window.sseController() })"`,
+    `data-init="@get('${cartSsePath}')"`,
   );
 
   const activeCollection: SidebarActiveCollection | undefined =
@@ -89,24 +89,6 @@ export function layout(opts: LayoutOpts) {
           meta.content = stored;
         }
       } catch (_) {}
-    })();
-    // Long-lived SSE fetches must not outlive the page: Chrome caps HTTP/1.1
-    // at 6 connections per host, and streams kept alive by pages in the
-    // back/forward cache would otherwise block navigation after ~6 pages.
-    (() => {
-      const controllers = new Set();
-      window.sseController = () => {
-        const controller = new AbortController();
-        controllers.add(controller);
-        return controller;
-      };
-      addEventListener("pagehide", () => {
-        for (const controller of controllers) controller.abort();
-        controllers.clear();
-      });
-      addEventListener("pageshow", (event) => {
-        if (event.persisted) location.reload();
-      });
     })();
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
