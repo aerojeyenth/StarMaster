@@ -1,7 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
-import { staticModuleSrc, staticSrc } from "../../lib/cdn";
+import { staticSrc } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
@@ -76,7 +76,7 @@ export function layout(opts: LayoutOpts) {
   <link rel="stylesheet" href="${staticSrc("styles.css", "29")}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import(${raw(JSON.stringify(staticModuleSrc("popover.min.js")))});
+      import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
     }
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
@@ -114,8 +114,8 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
-  <script type="module" src="${staticModuleSrc("datastar.js")}"></script>
-  <script type="module" src="${staticModuleSrc("datastar-persist-scroll.js")}"></script>
+  <script type="module" src="${staticSrc("datastar.js")}"></script>
+  <script type="module" src="${staticSrc("datastar-persist-scroll.js")}"></script>
 </body>
 </html>`;
 }

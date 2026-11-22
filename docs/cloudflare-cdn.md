@@ -29,7 +29,7 @@ Hybrid setup: **Coolify** serves HTML, API, auth, and SSE; **Cloudflare R2** beh
    - *When:* Hostname equals `cdn.yourdomain.com` and URI Path does not start with `/static/` or `/img/`
    - *Then:* **Bypass cache**
 
-6. **R2 CORS** (optional for this app — ES modules load from the app origin via `staticModuleSrc()` in [`src/lib/cdn.ts`](../src/lib/cdn.ts); CSS/defer JS still use the CDN). Required only if you point `type="module"` or dynamic `import()` at the CDN:
+6. **R2 CORS** (required for cross-origin `type="module"` scripts and `import()` from the app origin):
 
    ```bash
    # Prefer CLOUDFLARE_API_TOKEN (R2 Edit). Object Read & Write S3 keys often cannot set CORS.

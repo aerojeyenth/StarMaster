@@ -39,15 +39,6 @@ export function staticSrc(file: string, version?: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 }
 
-/**
- * Same-origin URL for `type="module"` scripts and dynamic `import()`.
- * Cross-origin modules require R2 CORS; `datastar-persist-scroll.js` imports `/datastar.js`.
- */
-export function staticModuleSrc(file: string): string {
-  const name = file.startsWith("/") ? file.slice(1) : file;
-  return `/${name}`;
-}
-
 function originsFromCommaList(raw: string | undefined): string[] {
   const origins: string[] = [];
   if (!raw?.trim()) return origins;
