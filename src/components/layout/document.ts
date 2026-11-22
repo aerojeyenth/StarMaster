@@ -77,6 +77,7 @@ export function layout(opts: LayoutOpts) {
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
   <link rel="preload" href="${staticSrc("styles.css", "29")}" as="style" />
+  <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
   <link rel="stylesheet" href="${staticSrc("styles.css", "29")}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {

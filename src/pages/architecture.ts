@@ -93,8 +93,8 @@ export function ArchitecturePage() {
           <h2 id="realtime-heading">Live updates</h2>
           <ul class="architecture-list">
             <li>
-              Every document opens one live SSE stream after load
-              (<code>GET /live?topics=…</code>) so Lighthouse does not count it on the critical path.
+              Every document opens one live SSE stream on init via
+              <code>data-init="@get('/live?topics=…')"</code> on <code>&lt;body&gt;</code>.
             </li>
             <li>
               Pages declare a <code>liveProfile</code>: catalog pages subscribe to
