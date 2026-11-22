@@ -1,6 +1,7 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
+import { staticSrc } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
@@ -73,14 +74,14 @@ export function layout(opts: LayoutOpts) {
     })();
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
-  <link rel="preload" href="/styles.css?v=29" as="style" />
-  <link rel="stylesheet" href="/styles.css?v=29" />
+  <link rel="preload" href="${staticSrc("styles.css", "29")}" as="style" />
+  <link rel="stylesheet" href="${staticSrc("styles.css", "29")}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import("/popover.min.js");
+      import(${JSON.stringify(staticSrc("popover.min.js"))});
     }
   </script>
-  <script src="/theme.js" defer></script>
+  <script src="${staticSrc("theme.js")}" defer></script>
 </head>
 <body
   ${tabIdAttr}
@@ -115,8 +116,8 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
-  <script type="module" src="/datastar.js"></script>
-  <script type="module" src="/datastar-persist-scroll.js"></script>
+  <script type="module" src="${staticSrc("datastar.js")}"></script>
+  <script type="module" src="${staticSrc("datastar-persist-scroll.js")}"></script>
 </body>
 </html>`;
 }
