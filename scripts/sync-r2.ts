@@ -7,6 +7,7 @@
  * Flags:
  *   --static-only  JS/CSS/SVG under static/ (no img/)
  *   --images-only  WebP cache under img/ (no static/)
+ *   --no-purge     Skip Cloudflare zone purge after uploads (see CDN_PURGE)
  */
 
 import { createHash } from "node:crypto";
@@ -16,6 +17,7 @@ import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s
 import { isValidWebpCacheName } from "../src/lib/image-transform";
 import { getMinifiedStylesCss } from "../src/lib/minified-styles";
 import { IMAGE_CACHE_DIR } from "../src/lib/paths";
+import { cdnPurgeEnabled, purgeCdnUrls, r2KeysToCdnUrls } from "./cf-purge-cache";
 
 const CACHE_CONTROL = "public, max-age=31536000, immutable";
 
@@ -107,17 +109,22 @@ function logResult(prefix: string, put: number, skip: number, fail: number) {
   console.log(`[sync-r2] ${prefix}: uploaded=${put}, skipped=${skip}, failed=${fail}`);
 }
 
-async function syncStatic(): Promise<number> {
+type SyncSectionResult = { fail: number; putKeys: string[] };
+
+async function syncStatic(): Promise<SyncSectionResult> {
   let put = 0;
   let skip = 0;
   let fail = 0;
+  const putKeys: string[] = [];
 
   try {
     const { body } = await getMinifiedStylesCss();
     const key = "static/styles.css";
     const result = await putIfChanged(key, body, "text/css; charset=utf-8");
-    if (result === "put") put++;
-    else skip++;
+    if (result === "put") {
+      put++;
+      putKeys.push(key);
+    } else skip++;
   } catch (error) {
     fail++;
     console.error("[sync-r2] styles.css:", error);
@@ -132,8 +139,10 @@ async function syncStatic(): Promise<number> {
         : new Uint8Array(raw);
       const key = `static/${name}`;
       const result = await putIfChanged(key, body, contentTypeFor(name));
-      if (result === "put") put++;
-      else skip++;
+      if (result === "put") {
+        put++;
+        putKeys.push(key);
+      } else skip++;
     } catch (error) {
       fail++;
       console.error(`[sync-r2] ${name}:`, error);
@@ -141,7 +150,7 @@ async function syncStatic(): Promise<number> {
   }
 
   logResult("static", put, skip, fail);
-  return fail;
+  return { fail, putKeys };
 }
 
 function logImgProgress(
@@ -157,17 +166,18 @@ function logImgProgress(
   );
 }
 
-async function syncImages(): Promise<number> {
+async function syncImages(): Promise<SyncSectionResult> {
   let put = 0;
   let skip = 0;
   let fail = 0;
+  const putKeys: string[] = [];
 
   let names: string[];
   try {
     names = readdirSync(IMAGE_CACHE_DIR).filter((n) => isValidWebpCacheName(n));
   } catch {
     console.warn(`[sync-r2] no image cache at ${IMAGE_CACHE_DIR} — skipping img/`);
-    return 0;
+    return { fail: 0, putKeys };
   }
 
   const total = names.length;
@@ -183,7 +193,7 @@ async function syncImages(): Promise<number> {
   );
   if (total === 0) {
     logResult("img (0 files)", put, skip, fail);
-    return fail;
+    return { fail, putKeys };
   }
 
   let index = 0;
@@ -216,8 +226,10 @@ async function syncImages(): Promise<number> {
         const body = new Uint8Array(readFileSync(path));
         const key = `img/${name}`;
         const result = await putIfChanged(key, body, "image/webp");
-        if (result === "put") put++;
-        else skip++;
+        if (result === "put") {
+          put++;
+          putKeys.push(key);
+        } else skip++;
       } catch (error) {
         fail++;
         if (fail <= 20) console.error(`[sync-r2] ${name}:`, error);
@@ -236,7 +248,7 @@ async function syncImages(): Promise<number> {
   }
 
   logResult(`img (${total} files)`, put, skip, fail);
-  return fail;
+  return { fail, putKeys };
 }
 
 const args = new Set(process.argv.slice(2));
@@ -254,10 +266,31 @@ console.log(
   `[sync-r2] bucket=${bucket} account=${accountId}${staticOnly ? " (static only)" : imagesOnly ? " (images only)" : ""}`,
 );
 
+const argv = process.argv.slice(2);
+const putKeys: string[] = [];
 let fails = 0;
-if (runStatic) fails += await syncStatic();
-if (runImages) fails += await syncImages();
+if (runStatic) {
+  const result = await syncStatic();
+  fails += result.fail;
+  putKeys.push(...result.putKeys);
+}
+if (runImages) {
+  const result = await syncImages();
+  fails += result.fail;
+  putKeys.push(...result.putKeys);
+}
 if (fails > 0) {
   process.exit(1);
 }
+
+if (putKeys.length > 0 && cdnPurgeEnabled(argv)) {
+  const urls = r2KeysToCdnUrls(putKeys);
+  if (urls.length > 0) {
+    console.log(`[sync-r2] purging ${urls.length} cdn url(s) after upload`);
+    await purgeCdnUrls(urls);
+  }
+} else if (putKeys.length > 0) {
+  console.log(`[sync-r2] skipping cache purge (${putKeys.length} upload(s); use CDN_PURGE or omit --no-purge)`);
+}
+
 console.log("[sync-r2] done");

@@ -30,7 +30,6 @@
   function renderedTheme() {
     return readOverride() ?? systemTheme();
   }
-
   function applyTheme() {
     const meta = document.querySelector('meta[name="color-scheme"]');
     const override = readOverride();
