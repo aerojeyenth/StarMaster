@@ -23,7 +23,7 @@ export function Header(user: AuthUser | null, cartCount: number, showCategoryNav
         </div>
         <div class="header-search">${SearchBox()}</div>
         <nav class="header-actions" aria-label="Account and shopping">
-          <a href="/order" class="cart-link icon-start">
+          <a href="/order" class="cart-link icon-start" aria-label="Cart">
             <span class="cart-link-label">Cart</span>
             ${raw(CartBadgeHtml(cartCount))}
           </a>
