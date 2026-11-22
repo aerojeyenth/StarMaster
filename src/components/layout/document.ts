@@ -118,6 +118,13 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
+  <script type="importmap" nonce="${nonce}">
+    ${raw(
+      JSON.stringify({
+        imports: { datastar: staticSrc("datastar.js") },
+      }),
+    )}
+  </script>
   <script type="module" src="${staticSrc("datastar.js")}"></script>
   <script type="module" src="${staticSrc("datastar-persist-scroll.js")}"></script>
 </body>

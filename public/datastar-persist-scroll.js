@@ -3,7 +3,7 @@
  * Saves el.scrollTop to localStorage on scroll (throttled) and click.
  * Anti-flash CSS + restore run via server sync scripts (see src/lib/persist-scroll.ts).
  */
-import { attribute } from "./datastar.js";
+import { attribute } from "datastar";
 
 const THROTTLE_MS = 100;
 

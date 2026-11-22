@@ -3,6 +3,10 @@
  *
  * Requires: CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
  * Optional: R2_BUCKET_NAME (default starmaster-assets), IMAGE_CACHE_DIR, DATA_DIR
+ *
+ * Flags:
+ *   --static-only  JS/CSS/SVG under static/ (no img/)
+ *   --images-only  WebP cache under img/ (no static/)
  */
 
 import { createHash } from "node:crypto";
@@ -235,10 +239,25 @@ async function syncImages(): Promise<number> {
   return fail;
 }
 
-console.log(`[sync-r2] bucket=${bucket} account=${accountId}`);
-const staticFails = await syncStatic();
-const imageFails = await syncImages();
-if (staticFails + imageFails > 0) {
+const args = new Set(process.argv.slice(2));
+const staticOnly = args.has("--static-only");
+const imagesOnly = args.has("--images-only");
+if (staticOnly && imagesOnly) {
+  console.error("[sync-r2] use at most one of --static-only, --images-only");
+  process.exit(1);
+}
+
+const runStatic = !imagesOnly;
+const runImages = !staticOnly;
+
+console.log(
+  `[sync-r2] bucket=${bucket} account=${accountId}${staticOnly ? " (static only)" : imagesOnly ? " (images only)" : ""}`,
+);
+
+let fails = 0;
+if (runStatic) fails += await syncStatic();
+if (runImages) fails += await syncImages();
+if (fails > 0) {
   process.exit(1);
 }
 console.log("[sync-r2] done");

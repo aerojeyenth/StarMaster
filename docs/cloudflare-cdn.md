@@ -89,7 +89,7 @@ The **app container does not need** R2 credentials at runtime.
 1. Build image (`precompress:static` runs in Dockerfile).
 2. Seed / `bun run warm:images` so `data/img-cache/` has all variants.
 3. `bun run cf:r2:cors` once per bucket / when app origins change.
-4. `bun run sync:cdn` (with R2 env vars). Image uploads log progress every 500 files and every 30s (`R2_SYNC_PROGRESS_EVERY`, `R2_SYNC_PROGRESS_INTERVAL_MS`).
+4. `bun run sync:cdn` (with R2 env vars). For JS/CSS/SVG only (skip ~31k images): `bun run sync:cdn:static`. Image uploads log progress every 500 files and every 30s (`R2_SYNC_PROGRESS_EVERY`, `R2_SYNC_PROGRESS_INTERVAL_MS`).
 5. Set `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` on the app service.
 6. Redeploy app.
 
