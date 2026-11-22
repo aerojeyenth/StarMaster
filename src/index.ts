@@ -60,7 +60,7 @@ const documentSecureHeaders = secureHeaders({
     frameAncestors: ["'self'"],
     imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com", ...cdnOrigins],
     objectSrc: ["'none'"],
-    scriptSrc: ["'self'", NONCE, ...cdnOrigins],
+    scriptSrc: ["'self'", "'inline-speculation-rules'", NONCE, ...cdnOrigins],
     styleSrc: ["'self'", "'unsafe-inline'", ...cdnOrigins],
     trustedTypes: ["datastar"],
     requireTrustedTypesFor: ["'script'"],

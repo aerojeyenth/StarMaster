@@ -61,10 +61,40 @@ export function layout(opts: LayoutOpts) {
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="${description}" />
   <title>${title}</title>
+  <script type="importmap" nonce="${nonce}">
+    ${raw(
+      JSON.stringify({
+        imports: { datastar: staticSrc("datastar.js") },
+      }),
+    )}
+  </script>
   ${cdnPreconnectOrigins().flatMap((origin) => [
     html`<link rel="preconnect" href="${origin}" />`,
     html`<link rel="preconnect" href="${origin}" crossorigin />`,
   ])}
+  <script type="speculationrules" nonce="${nonce}">
+  {
+    "tag": "starmaster-prefetch",
+    "prefetch": [
+      {
+        "where": {
+          "and": [
+            { "href_matches": "/*" },
+            {
+              "not": {
+                "href_matches": ["/api/*", "/live", "/healthz", "/healthz/*", "/img/*"]
+              }
+            },
+            { "not": { "selector_matches": ".no-prefetch" } },
+            { "not": { "selector_matches": "[data-no-prefetch]" } },
+            { "not": { "selector_matches": "[rel~=nofollow]" } }
+          ]
+        },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+</script>
   <script nonce="${nonce}">
     (() => {
       try {
@@ -129,17 +159,14 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
-  <script type="importmap" nonce="${nonce}">
-    ${raw(
-      JSON.stringify({
-        imports: { datastar: staticSrc("datastar.js") },
-      }),
-    )}
-  </script>
-  <script type="module" src="${staticSrc("datastar.js")}"></script>
+  <script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>
   ${
     needsPersistScrollPlugin
-      ? html`<script type="module" src="${staticSrc("datastar-persist-scroll.js")}"></script>`
+      ? html`<script
+          type="module"
+          src="${staticSrc("datastar-persist-scroll.js")}"
+          crossorigin
+        ></script>`
       : raw("")
   }
 </body>
