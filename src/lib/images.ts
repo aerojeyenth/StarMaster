@@ -1,8 +1,15 @@
 import { statSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
+import { imageCdnBase, placeholderSrc } from "./cdn";
 import { hydrateOriginalIfNeeded } from "./fetch-original";
-import { clampQuality, isValidImageKey, snapWidth, transformOriginal } from "./image-transform";
+import {
+  clampQuality,
+  imageCacheName,
+  isValidImageKey,
+  snapWidth,
+  transformOriginal,
+} from "./image-transform";
 import { ensureDataDirs, IMAGE_CACHE_DIR } from "./paths";
 
 const BLOB_HOST_RE = /^(?:[a-z0-9-]+\.)*public\.blob\.vercel-storage\.com$/i;
@@ -31,15 +38,15 @@ export function imgSrc(
 ): string {
   if (!isValidImageKey(imageKey)) {
     // The dump stores https blob URLs. Render those until a local key exists.
-    return remoteBlobUrl(imageKey) ?? "/placeholder.svg";
+    return remoteBlobUrl(imageKey) ?? placeholderSrc();
   }
 
   const width = snapWidth(opts.width);
   const quality = clampQuality(opts.quality);
 
-  const cdn = process.env.IMAGE_CDN_BASE_URL?.replace(/\/$/, "");
+  const cdn = imageCdnBase();
   if (cdn) {
-    return `${cdn}/${imageKey}?w=${width}&q=${quality}`;
+    return `${cdn}/${imageCacheName(imageKey, width, quality)}`;
   }
 
   return `/img/${imageKey}?w=${width}&q=${quality}`;
@@ -103,7 +110,7 @@ export async function serveOptimizedImage(
       },
     });
   } catch {
-    return Response.redirect("/placeholder.svg", 302);
+    return Response.redirect(placeholderSrc(), 302);
   }
 }
 

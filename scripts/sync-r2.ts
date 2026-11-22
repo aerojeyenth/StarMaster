@@ -1,0 +1,233 @@
+/**
+ * Upload bundled static assets and pre-warmed WebP images to Cloudflare R2.
+ *
+ * Requires: CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+ * Optional: R2_BUCKET_NAME (default starmaster-assets), IMAGE_CACHE_DIR, DATA_DIR
+ */
+
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { isValidWebpCacheName } from "../src/lib/image-transform";
+import { getMinifiedStylesCss } from "../src/lib/minified-styles";
+import { IMAGE_CACHE_DIR } from "../src/lib/paths";
+
+const CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+const STATIC_FILES = [
+  "datastar.js",
+  "datastar-persist-scroll.js",
+  "theme.js",
+  "popover.min.js",
+  "placeholder.svg",
+] as const;
+
+const PUBLIC = join(import.meta.dir, "../public");
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+};
+
+function md5Hex(bytes: Uint8Array): string {
+  return createHash("md5").update(bytes).digest("hex");
+}
+
+function contentTypeFor(name: string): string {
+  const ext = name.includes(".") ? `.${name.split(".").pop()}` : "";
+  return (CONTENT_TYPES as Record<string, string>)[ext] ?? "application/octet-stream";
+}
+
+function requireEnv(name: string): string {
+  const v = process.env[name]?.trim();
+  if (!v) {
+    console.error(`[sync-r2] missing ${name}`);
+    process.exit(1);
+  }
+  return v;
+}
+
+const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID");
+const accessKeyId = requireEnv("R2_ACCESS_KEY_ID");
+const secretAccessKey = requireEnv("R2_SECRET_ACCESS_KEY");
+const bucket = process.env.R2_BUCKET_NAME?.trim() || "starmaster-assets";
+
+const client = new S3Client({
+  region: "auto",
+  endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+  credentials: { accessKeyId, secretAccessKey },
+});
+
+async function remoteEtag(key: string): Promise<string | undefined> {
+  try {
+    const out = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return out.ETag?.replace(/"/g, "");
+  } catch {
+    return undefined;
+  }
+}
+
+async function putIfChanged(
+  key: string,
+  body: Uint8Array,
+  contentType: string,
+): Promise<"put" | "skip"> {
+  const localEtag = md5Hex(body);
+  const remote = await remoteEtag(key);
+  if (remote === localEtag) return "skip";
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: CACHE_CONTROL,
+    }),
+  );
+  return "put";
+}
+
+function logResult(prefix: string, put: number, skip: number, fail: number) {
+  console.log(`[sync-r2] ${prefix}: uploaded=${put}, skipped=${skip}, failed=${fail}`);
+}
+
+async function syncStatic(): Promise<number> {
+  let put = 0;
+  let skip = 0;
+  let fail = 0;
+
+  try {
+    const { body } = await getMinifiedStylesCss();
+    const key = "static/styles.css";
+    const result = await putIfChanged(key, body, "text/css; charset=utf-8");
+    if (result === "put") put++;
+    else skip++;
+  } catch (error) {
+    fail++;
+    console.error("[sync-r2] styles.css:", error);
+  }
+
+  for (const name of STATIC_FILES) {
+    const path = join(PUBLIC, name);
+    try {
+      const body = new Uint8Array(readFileSync(path));
+      const key = `static/${name}`;
+      const result = await putIfChanged(key, body, contentTypeFor(name));
+      if (result === "put") put++;
+      else skip++;
+    } catch (error) {
+      fail++;
+      console.error(`[sync-r2] ${name}:`, error);
+    }
+  }
+
+  logResult("static", put, skip, fail);
+  return fail;
+}
+
+function logImgProgress(
+  processed: number,
+  total: number,
+  put: number,
+  skip: number,
+  fail: number,
+): void {
+  const pct = total > 0 ? ((processed / total) * 100).toFixed(1) : "100.0";
+  console.log(
+    `[sync-r2] img progress: ${processed}/${total} (${pct}%) uploaded=${put} skipped=${skip} failed=${fail}`,
+  );
+}
+
+async function syncImages(): Promise<number> {
+  let put = 0;
+  let skip = 0;
+  let fail = 0;
+
+  let names: string[];
+  try {
+    names = readdirSync(IMAGE_CACHE_DIR).filter((n) => isValidWebpCacheName(n));
+  } catch {
+    console.warn(`[sync-r2] no image cache at ${IMAGE_CACHE_DIR} — skipping img/`);
+    return 0;
+  }
+
+  const total = names.length;
+  const concurrency = Math.max(1, Number(process.env.R2_SYNC_CONCURRENCY ?? 8));
+  const progressEvery = Math.max(1, Number(process.env.R2_SYNC_PROGRESS_EVERY ?? 500));
+  const progressIntervalMs = Math.max(
+    0,
+    Number(process.env.R2_SYNC_PROGRESS_INTERVAL_MS ?? 30_000),
+  );
+
+  console.log(
+    `[sync-r2] img: syncing ${total} files from ${IMAGE_CACHE_DIR} (concurrency=${concurrency})`,
+  );
+  if (total === 0) {
+    logResult("img (0 files)", put, skip, fail);
+    return fail;
+  }
+
+  let index = 0;
+  let processed = 0;
+  logImgProgress(0, total, put, skip, fail);
+
+  const progressTimer =
+    progressIntervalMs > 0
+      ? setInterval(() => {
+          logImgProgress(processed, total, put, skip, fail);
+        }, progressIntervalMs)
+      : undefined;
+
+  async function worker(): Promise<void> {
+    for (;;) {
+      const i = index++;
+      if (i >= names.length) return;
+      const name = names[i];
+      if (!name) continue;
+      const path = join(IMAGE_CACHE_DIR, name);
+      try {
+        const st = statSync(path);
+        if (!st.isFile() || st.size === 0) {
+          processed++;
+          if (processed % progressEvery === 0 || processed === total) {
+            logImgProgress(processed, total, put, skip, fail);
+          }
+          continue;
+        }
+        const body = new Uint8Array(readFileSync(path));
+        const key = `img/${name}`;
+        const result = await putIfChanged(key, body, "image/webp");
+        if (result === "put") put++;
+        else skip++;
+      } catch (error) {
+        fail++;
+        if (fail <= 20) console.error(`[sync-r2] ${name}:`, error);
+      }
+      processed++;
+      if (processed % progressEvery === 0 || processed === total) {
+        logImgProgress(processed, total, put, skip, fail);
+      }
+    }
+  }
+
+  try {
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  } finally {
+    if (progressTimer) clearInterval(progressTimer);
+  }
+
+  logResult(`img (${total} files)`, put, skip, fail);
+  return fail;
+}
+
+console.log(`[sync-r2] bucket=${bucket} account=${accountId}`);
+const staticFails = await syncStatic();
+const imageFails = await syncImages();
+if (staticFails + imageFails > 0) {
+  process.exit(1);
+}
+console.log("[sync-r2] done");

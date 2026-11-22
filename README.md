@@ -62,13 +62,16 @@ bun run warm:images         # optional: WebP variants → data/img-cache/
 
 ## Scripts
 
-| Command               | Description                                             |
-| --------------------- | ------------------------------------------------------- |
-| `bun run dev`         | Watch mode                                              |
-| `bun run start`       | Production server                                       |
-| `bun run seed`        | Import catalog + mirror + optional cache warm           |
-| `bun run warm:images` | Pre-build WebP cache from `data/originals` (gitignored) |
-| `bun run typecheck`   | `tsc --noEmit`                                          |
+| Command                      | Description                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `bun run dev`                | Watch mode                                                                                         |
+| `bun run start`              | Production server                                                                                  |
+| `bun run seed`               | Import catalog + mirror + optional cache warm                                                      |
+| `bun run warm:images`        | Pre-build WebP cache from `data/originals` (gitignored)                                            |
+| `bun run cf:r2:init`         | Create R2 bucket via Wrangler (one-time; token or `wrangler login`) |
+| `bun run sync:cdn`           | Upload static + WebP cache to Cloudflare R2 (see [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md)) |
+| `bun run precompress:static` | Build-time `.br`/`.gz` sidecars for origin static                                                  |
+| `bun run typecheck`          | `tsc --noEmit`                                                                                     |
 
 ## Performance measurement
 
@@ -112,6 +115,16 @@ With `PERF_TOKEN` set, send **either** (not both required) a Bearer header or `?
 6. HTML responses include `Server-Timing: total;dur=…, db;dur=…` (visible in browser DevTools).
 
 Histograms are **per process**; multiple replicas each hold their own sample window.
+
+### Cloudflare CDN (R2)
+
+Static JS/CSS/SVG and pre-warmed WebP images can be served from a **proxied custom domain** on Cloudflare (global edge). The app on Coolify keeps HTML, API, auth, and SSE.
+
+1. One-time dashboard setup: [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md)
+2. `bun run warm:images` then `bun run sync:cdn` (R2 API credentials on the job only)
+3. CDN URLs default in [Dockerfile](Dockerfile) / [docker-compose.yml](docker-compose.yml) to `https://cdn.starmaster.online/static` and `.../img` (override in Coolify if needed).
+
+Leave both CDN env vars empty in `.env` for local `bun run dev` (same-origin `/styles.css`, `/img/...`). For local Docker without CDN, set `STATIC_CDN_BASE_URL=` and `IMAGE_CDN_BASE_URL=` in compose env.
 
 ## Docker / Coolify
 

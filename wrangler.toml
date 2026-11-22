@@ -1,0 +1,14 @@
+# R2 bucket for StarMaster static assets and WebP images.
+# Upload objects with: bun run sync:cdn (uses S3 API + env credentials).
+# Optional: wrangler r2 object list starmaster-assets
+
+name = "starmaster-cdn"
+compatibility_date = "2024-09-23"
+
+# Set CLOUDFLARE_ACCOUNT_ID in env or uncomment:
+# account_id = ""
+
+[[r2_buckets]]
+binding = "ASSETS"
+bucket_name = "starmaster-assets"
+preview_bucket_name = "starmaster-assets"

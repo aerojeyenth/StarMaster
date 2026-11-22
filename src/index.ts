@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth";
+import { cdnAllowedOrigins } from "./lib/cdn";
 import { bunCompress } from "./lib/compress";
 import { imageCacheMissingCount, warmImageCacheFromDisk } from "./lib/image-transform";
 import { getMinifiedStylesCss } from "./lib/minified-styles";
@@ -50,18 +51,20 @@ void getMinifiedStylesCss().then(() => {
 
 const app = new Hono<{ Variables: AppVariables }>();
 
+const cdnOrigins = cdnAllowedOrigins();
+
 const documentSecureHeaders = secureHeaders({
   contentSecurityPolicy: {
     defaultSrc: ["'self'"],
     baseUri: ["'self'"],
     connectSrc: ["'self'"],
-    fontSrc: ["'self'"],
+    fontSrc: ["'self'", ...cdnOrigins],
     formAction: ["'self'"],
     frameAncestors: ["'self'"],
-    imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com"],
+    imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com", ...cdnOrigins],
     objectSrc: ["'none'"],
-    scriptSrc: ["'self'", NONCE],
-    styleSrc: ["'self'", "'unsafe-inline'"],
+    scriptSrc: ["'self'", NONCE, ...cdnOrigins],
+    styleSrc: ["'self'", "'unsafe-inline'", ...cdnOrigins],
     trustedTypes: ["datastar"],
     requireTrustedTypesFor: ["'script'"],
   },
