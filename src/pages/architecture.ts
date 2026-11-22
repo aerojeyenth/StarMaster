@@ -98,13 +98,15 @@ export function ArchitecturePage() {
             </li>
             <li>
               Pages declare a <code>liveProfile</code>: catalog pages subscribe to
-              <code>cart.badge</code>; <code>/order</code> adds <code>cart.lines</code> on the same
-              connection.
+              <code>cart.badge</code>; <code>/order</code> adds <code>cart.lines</code>;
+              <code>/order-history</code> adds <code>orders.history</code> on the same connection.
             </li>
             <li>
-              Cart badge and line-item patches fan out on <code>/live</code> (mutations return
-              <code>204</code>). Add-to-cart success on the product page is request-local one-shot SSE
-              on <code>POST /api/cart/add</code> so other tabs do not show the toast.
+              Cart badge, cart lines, and order history patches fan out on <code>/live</code>
+              (cart mutations return <code>204</code>). Checkout runs
+              <code>publishOrderPlacedUpdate</code> (badge always; cart lines and history only when
+              subscribed). Add-to-cart success on the product page is request-local one-shot SSE on
+              <code>POST /api/cart/add</code> so other tabs do not show the toast.
             </li>
             <li>
               Fan-out is keyed by registered <code>${"user:${id}"}</code> or guest

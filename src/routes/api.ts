@@ -36,10 +36,10 @@ import {
   validatePassword,
   validateUsername,
 } from "../lib/auth";
-import { pushToUser, sseElementPatches } from "../lib/datastar";
+import { pushToUser, sseElementPatches, userStreamKey } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
-import { publishCartPrincipalUpdate } from "../lib/live-publish";
+import { publishCartPrincipalUpdate, publishOrderPlacedUpdate } from "../lib/live-publish";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
 import { authRedirectTarget, isValidProductSlug } from "../lib/validate";
@@ -299,7 +299,8 @@ api.post("/api/orders/place", async (c) => {
 
   try {
     placeOrder(user.id);
-    await pushToUser(user.id, [liveCartBadgePatch(0)]);
+    const streamKey = cartStreamKeyFromContext(c) ?? userStreamKey(user.id);
+    await publishOrderPlacedUpdate(streamKey, user.id, user);
     return c.redirect("/order-history", 303);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";

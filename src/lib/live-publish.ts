@@ -1,6 +1,7 @@
 import { liveCartBadgePatch } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
-import { getCartSummary } from "../db/queries";
+import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
+import { getCartSummary, getOrderHistory } from "../db/queries";
 import type { AuthUser } from "./auth";
 import { type LivePatch, liveBus, type StreamKey } from "./datastar";
 
@@ -26,6 +27,28 @@ export async function publishCartPrincipalUpdate(
       topic: "cart.lines",
       html: htmlString(OrderCartRegionString(cart, cartUser)),
     });
+  }
+
+  await liveBus.publish(streamKey, patches);
+}
+
+/** Principal fan-out after checkout (badge always; cart lines / history only if subscribed). */
+export async function publishOrderPlacedUpdate(
+  streamKey: StreamKey,
+  userId: number,
+  user: AuthUser,
+): Promise<void> {
+  const patches: LivePatch[] = [liveCartBadgePatch(0)];
+
+  if (liveBus.hasSubscribers(streamKey, "cart.lines")) {
+    patches.push({
+      topic: "cart.lines",
+      html: htmlString(OrderCartRegionString([], user)),
+    });
+  }
+
+  if (liveBus.hasSubscribers(streamKey, "orders.history")) {
+    patches.push(liveOrderHistoryPatch(getOrderHistory(userId)));
   }
 
   await liveBus.publish(streamKey, patches);

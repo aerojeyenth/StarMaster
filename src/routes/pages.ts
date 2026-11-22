@@ -134,6 +134,7 @@ pages.get("/order-history", (c) => {
       title: "Orders",
       description: metaDescription("View your past orders and purchase history on StarMaster."),
       withSidebar: false,
+      liveProfile: "history",
       body: OrderHistoryPage(ctx.user, rows),
     }),
   );

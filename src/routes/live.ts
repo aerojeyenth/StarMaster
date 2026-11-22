@@ -1,8 +1,14 @@
 import { Hono } from "hono";
 import { CartBadgeHtml } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
-import { getCartCount, getDetailedCart } from "../db/queries";
-import { type AppVariables, cartOwnerForRead, cartStreamKeyFromContext } from "../lib/auth";
+import { OrderHistoryRegionString } from "../components/orders/order-history-region";
+import { getCartCount, getDetailedCart, getOrderHistory } from "../db/queries";
+import {
+  type AppVariables,
+  cartOwnerForRead,
+  cartStreamKeyFromContext,
+  isRegisteredUser,
+} from "../lib/auth";
 import { openLiveSse, writePatch } from "../lib/datastar";
 import { parseLiveTopicsQuery } from "../lib/live-profile";
 
@@ -34,6 +40,10 @@ live.get("/live", async (c) => {
         stream,
         htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
       );
+    }
+
+    if (topics.includes("orders.history") && user && isRegisteredUser(user)) {
+      await writePatch(stream, OrderHistoryRegionString(getOrderHistory(user.id)));
     }
   });
 });
