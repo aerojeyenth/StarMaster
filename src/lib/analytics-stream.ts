@@ -123,29 +123,51 @@ function sparklinePath(values: number[], width: number, height: number): string 
   return points.join(" ");
 }
 
+function sparklineAreaPath(values: number[], width: number, height: number): string {
+  const pts = sparklinePath(values, width, height);
+  if (!pts) return "";
+  const linePath = pts
+    .split(" ")
+    .map((pair, index) => (index === 0 ? `M ${pair}` : `L ${pair}`))
+    .join(" ");
+  const lastX = values.length > 1 ? width : 0;
+  return `${linePath} L ${lastX},${height} L 0,${height} Z`;
+}
+
 function sparklineSvg(id: string, title: string, values: number[], unit: string): string {
   const pts = sparklinePath(values, SPARK_W, SPARK_H);
+  const area = sparklineAreaPath(values, SPARK_W, SPARK_H);
   const last = values.length ? values[values.length - 1]! : 0;
-  return `<div id="${id}" class="analytics-sparkline" role="img" aria-label="${escapeHtml(title)}">
-  <div class="analytics-sparkline-header">
-    <span class="analytics-sparkline-label">${escapeHtml(title)}</span>
-    <span class="analytics-sparkline-value">${last}${escapeHtml(unit)}</span>
+  const gradId = `analytics-spark-grad-${id}`;
+  return `<div id="${id}" class="analytics-chart-card" role="img" aria-label="${escapeHtml(title)}">
+  <div class="analytics-chart-head">
+    <span class="analytics-chart-label">${escapeHtml(title)}</span>
+    <span class="analytics-chart-value">${last}${escapeHtml(unit)}</span>
   </div>
-  <svg class="analytics-sparkline-svg" viewBox="0 0 ${SPARK_W} ${SPARK_H}" preserveAspectRatio="none" aria-hidden="true">
-    <polyline class="analytics-sparkline-line" fill="none" points="${pts}" />
+  <div class="analytics-chart-canvas">
+  <svg class="analytics-chart-svg" viewBox="0 0 ${SPARK_W} ${SPARK_H}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--accent1)" stop-opacity="0.35" />
+        <stop offset="100%" stop-color="var(--accent1)" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    ${area ? `<path class="analytics-chart-area" fill="url(#${gradId})" d="${area}" />` : ""}
+    <polyline class="analytics-chart-line" fill="none" points="${pts}" />
   </svg>
+  </div>
 </div>`;
 }
 
 function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[] {
   const mem = payload.memory;
   return [
-    `<p id="analytics-kpi-viewers" class="analytics-kpi-value">${payload.activeViewerCount}</p>`,
-    `<p id="analytics-kpi-pageviews" class="analytics-kpi-value">${payload.pageViews.toLocaleString()}</p>`,
-    `<p id="analytics-kpi-cpu" class="analytics-kpi-value">${payload.processCpuPercent}<span class="analytics-unit">%</span></p>`,
-    `<p id="analytics-kpi-rss" class="analytics-kpi-value">${mem.rssMb}<span class="analytics-unit"> MB</span></p>`,
-    `<p id="analytics-kpi-sse" class="analytics-kpi-value">${payload.live.sseConnections + payload.live.analyticsStreamClients}</p>`,
-    `<p id="analytics-kpi-load" class="analytics-kpi-value muted">${payload.loadAvg.map((n) => n.toFixed(2)).join(" · ")}</p>`,
+    `<p id="analytics-kpi-viewers" class="analytics-metric-value">${payload.activeViewerCount}</p>`,
+    `<p id="analytics-kpi-pageviews" class="analytics-metric-value">${payload.pageViews.toLocaleString()}</p>`,
+    `<p id="analytics-kpi-cpu" class="analytics-metric-value">${payload.processCpuPercent}<span class="analytics-metric-unit">%</span></p>`,
+    `<p id="analytics-kpi-rss" class="analytics-metric-value">${mem.rssMb}<span class="analytics-metric-unit"> MB</span></p>`,
+    `<p id="analytics-kpi-sse" class="analytics-metric-value">${payload.live.sseConnections + payload.live.analyticsStreamClients}</p>`,
+    `<p id="analytics-kpi-load" class="analytics-metric-value analytics-metric-value--subtle">${payload.loadAvg.map((n) => n.toFixed(2)).join(" · ")}</p>`,
   ];
 }
 
@@ -199,16 +221,17 @@ function perfTablePatches(payload: ReturnType<typeof buildDashboardPayload>): st
 function viewerListPatch(payload: ReturnType<typeof buildDashboardPayload>): string[] {
   const items =
     payload.viewers.length === 0
-      ? `<li class="muted">No recent HTML pageviews in the last 45s</li>`
+      ? `<li class="analytics-viewer-empty">No recent HTML pageviews in the last 45s</li>`
       : payload.viewers
           .map(
             (v) =>
-              `<li><span class="analytics-viewer-label">${escapeHtml(v.label)}</span>
-              <span class="muted"> · ${escapeHtml(v.tabId.slice(0, 8))}…</span></li>`,
+              `<li class="analytics-viewer-row">
+              <span class="analytics-viewer-label">${escapeHtml(v.label)}</span>
+              <span class="analytics-viewer-tab">${escapeHtml(v.tabId.slice(0, 8))}…</span></li>`,
           )
           .join("");
   return [
-    `<ul id="analytics-viewer-list" class="analytics-viewer-list">${items}</ul>`,
+    `<ul id="analytics-viewer-list" class="analytics-viewer-list analytics-viewer-list--playground">${items}</ul>`,
     `<script type="application/json" id="analytics-viewers-json">${JSON.stringify(payload.viewers)}</script>`,
   ];
 }
