@@ -159,6 +159,17 @@ function sparklineSvg(id: string, title: string, values: number[], unit: string)
 </div>`;
 }
 
+function loadKpiHtml(loadAvg: number[]): string {
+  const windows = ["1m", "5m", "15m"] as const;
+  const items = loadAvg
+    .map((n, i) => {
+      const win = windows[i] ?? `${i + 1}`;
+      return `<div class="analytics-load-item"><span class="analytics-load-window">${win}</span><span class="analytics-load-val">${n.toFixed(2)}</span></div>`;
+    })
+    .join("");
+  return `<div id="analytics-kpi-load" class="analytics-load-triple" role="group" aria-label="Load average over 1, 5, and 15 minutes">${items}</div>`;
+}
+
 function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[] {
   const mem = payload.memory;
   return [
@@ -167,7 +178,7 @@ function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[]
     `<p id="analytics-kpi-cpu" class="analytics-metric-value">${payload.processCpuPercent}<span class="analytics-metric-unit">%</span></p>`,
     `<p id="analytics-kpi-rss" class="analytics-metric-value">${mem.rssMb}<span class="analytics-metric-unit"> MB</span></p>`,
     `<p id="analytics-kpi-sse" class="analytics-metric-value">${payload.live.sseConnections + payload.live.analyticsStreamClients}</p>`,
-    `<p id="analytics-kpi-load" class="analytics-metric-value analytics-metric-value--subtle">${payload.loadAvg.map((n) => n.toFixed(2)).join(" · ")}</p>`,
+    loadKpiHtml(payload.loadAvg),
   ];
 }
 

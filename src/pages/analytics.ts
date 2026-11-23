@@ -10,22 +10,45 @@ export function AnalyticsPage(nonce: string) {
       ${raw(`data-signals:analytics_page_views="'0'"`)}
       ${raw(`data-signals:analytics_active_viewers="'0'"`)}
       ${raw(`data-signals:analytics_viewers_json="'[]'"`)}
+      ${raw(`data-signals:analytics_stream_status="'connecting'"`)}
+      ${raw(
+        `data-on:datastar-fetch="const d=evt.detail; if (d.el?.id !== 'analytics-dashboard') return; if (d.type === 'retrying') $analytics_stream_status = 'reconnecting'; else if (d.type === 'retries-failed' || d.type === 'error') $analytics_stream_status = 'offline'; else if (d.type === 'started') $analytics_stream_status = 'connecting';"`,
+      )}
+      ${raw(
+        `data-on:datastar-signal-patch="if (evt.detail && 'analytics_page_views' in evt.detail) $analytics_stream_status = 'live';"`,
+      )}
+      ${raw(`data-on:offline__window="$analytics_stream_status = 'offline'"`)}
     >
       <header class="analytics-hero">
         <div class="analytics-hero-copy">
           <p class="analytics-eyebrow">Operations</p>
-          <h1 id="main-heading" tabindex="-1">Live analytics</h1>
+          <div class="analytics-hero-title-row">
+            <h1 id="main-heading" tabindex="-1">Live analytics</h1>
+            <div
+              id="analytics-stream-status"
+              class="analytics-status analytics-status--connecting"
+              role="status"
+              aria-live="polite"
+              ${raw(`data-class:analytics-status--live="$analytics_stream_status === 'live'"`)}
+              ${raw(`data-class:analytics-status--reconnecting="$analytics_stream_status === 'reconnecting'"`)}
+              ${raw(`data-class:analytics-status--offline="$analytics_stream_status === 'offline'"`)}
+              ${raw(`data-class:analytics-status--connecting="$analytics_stream_status === 'connecting'"`)}
+            >
+              <span class="analytics-status-dot" aria-hidden="true"></span>
+              <span
+                class="analytics-status-label"
+                ${raw(
+                  `data-text="$analytics_stream_status === 'live' ? 'Streaming' : $analytics_stream_status === 'reconnecting' ? 'Reconnecting…' : $analytics_stream_status === 'offline' ? 'Offline' : 'Connecting…'"`,
+                )}
+                >Connecting…</span
+              >
+            </div>
+          </div>
           <p class="analytics-hero-lede">
             Single-process health, traffic, and latency from an in-memory feed. Every dashboard tab
             shares one <code>/analytics/stream</code> channel—patches arrive every few seconds.
           </p>
         </div>
-        <aside class="analytics-hero-rail" aria-label="Dashboard stream">
-          <div class="analytics-status" role="status">
-            <span class="analytics-status-dot" aria-hidden="true"></span>
-            <span class="analytics-status-label">Streaming</span>
-          </div>
-        </aside>
       </header>
 
       <section class="analytics-metrics analytics-metrics--strip" aria-label="Key metrics">
@@ -59,11 +82,28 @@ export function AnalyticsPage(nonce: string) {
           <p class="analytics-metric-hint">Cart live + dashboard</p>
           <p id="analytics-kpi-sse" class="analytics-metric-value">—</p>
         </article>
-        <article class="analytics-metric">
+        <article class="analytics-metric analytics-metric--load">
           <span class="analytics-metric-kicker">Host</span>
           <h2 class="analytics-metric-title">Load average</h2>
-          <p class="analytics-metric-hint">1m · 5m · 15m</p>
-          <p id="analytics-kpi-load" class="analytics-metric-value analytics-metric-value--subtle">—</p>
+          <div
+            id="analytics-kpi-load"
+            class="analytics-load-triple"
+            role="group"
+            aria-label="Load average over 1, 5, and 15 minutes"
+          >
+            <div class="analytics-load-item">
+              <span class="analytics-load-window">1m</span>
+              <span class="analytics-load-val">—</span>
+            </div>
+            <div class="analytics-load-item">
+              <span class="analytics-load-window">5m</span>
+              <span class="analytics-load-val">—</span>
+            </div>
+            <div class="analytics-load-item">
+              <span class="analytics-load-window">15m</span>
+              <span class="analytics-load-val">—</span>
+            </div>
+          </div>
         </article>
       </section>
 

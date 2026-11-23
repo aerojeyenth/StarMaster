@@ -3042,8 +3042,6 @@ input {
 }
 
 .analytics-hero {
-  display: grid;
-  gap: var(--space-5);
   margin-inline: calc(-1 * var(--space-2));
   padding: var(--space-6) var(--space-5);
   border: 1px solid var(--border);
@@ -3060,9 +3058,6 @@ input {
 
 @media (min-width: 52rem) {
   .analytics-hero {
-    grid-template-columns: minmax(0, 1.4fr) minmax(11rem, 17rem);
-    align-items: end;
-    gap: var(--space-6);
     padding: var(--space-7) var(--space-6);
   }
 }
@@ -3071,23 +3066,12 @@ input {
   min-inline-size: 0;
 }
 
-.analytics-hero-rail {
+.analytics-hero-title-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  border-block-start: 1px solid var(--border);
-  padding-block-start: var(--space-4);
-}
-
-@media (min-width: 52rem) {
-  .analytics-hero-rail {
-    border-block-start: 0;
-    border-inline-start: 1px solid var(--border);
-    padding-block-start: 0;
-    padding-inline-start: var(--space-5);
-    align-self: stretch;
-    justify-content: space-between;
-  }
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-3);
 }
 
 .analytics-eyebrow {
@@ -3100,8 +3084,10 @@ input {
   color: var(--accent1);
 }
 
-.analytics-hero h1 {
-  margin: 0 0 var(--space-3);
+.analytics-hero-title-row h1 {
+  margin: 0;
+  flex: 1 1 auto;
+  min-inline-size: min(100%, 12rem);
   font-family: var(--font-serif);
   font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.35rem);
   font-weight: 600;
@@ -3127,11 +3113,11 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  align-self: flex-start;
+  flex-shrink: 0;
   padding: 0.45rem 0.85rem;
-  border: 1px solid color-mix(in srgb, #22c55e 35%, var(--border));
+  border: 1px solid color-mix(in srgb, #eab308 35%, var(--border));
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, #22c55e 8%, var(--surface));
+  background: color-mix(in srgb, #eab308 8%, var(--surface));
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-secondary);
@@ -3142,9 +3128,45 @@ input {
   inline-size: 0.45rem;
   block-size: 0.45rem;
   border-radius: 50%;
+  background: #eab308;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #eab308 30%, transparent);
+  animation: analytics-pulse 1.6s ease-in-out infinite;
+}
+
+.analytics-status--live {
+  border-color: color-mix(in srgb, #22c55e 35%, var(--border));
+  background: color-mix(in srgb, #22c55e 8%, var(--surface));
+}
+
+.analytics-status--live .analytics-status-dot {
   background: #22c55e;
   box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 30%, transparent);
   animation: analytics-pulse 2.4s ease-in-out infinite;
+}
+
+.analytics-status--reconnecting,
+.analytics-status--connecting {
+  border-color: color-mix(in srgb, #eab308 35%, var(--border));
+  background: color-mix(in srgb, #eab308 8%, var(--surface));
+}
+
+.analytics-status--reconnecting .analytics-status-dot,
+.analytics-status--connecting .analytics-status-dot {
+  background: #eab308;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #eab308 30%, transparent);
+  animation: analytics-pulse 1.1s ease-in-out infinite;
+}
+
+.analytics-status--offline {
+  border-color: color-mix(in srgb, #ef4444 35%, var(--border));
+  background: color-mix(in srgb, #ef4444 8%, var(--surface));
+}
+
+.analytics-status--offline .analytics-status-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #ef4444 25%, transparent);
+  animation: none;
+  opacity: 0.85;
 }
 
 @keyframes analytics-pulse {
@@ -3158,35 +3180,19 @@ input {
 }
 
 .analytics-bento {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  grid-template-areas:
-    "charts"
-    "presence"
-    "perf";
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
-@media (min-width: 58rem) {
-  .analytics-bento {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "charts presence"
-      "perf presence";
-    align-items: start;
-  }
-}
-
-.analytics-panel--charts {
-  grid-area: charts;
-}
-
-.analytics-panel--latency {
-  grid-area: perf;
+.analytics-bento > * {
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .analytics-playground {
-  grid-area: presence;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -3195,15 +3201,6 @@ input {
   flex-direction: column;
   gap: var(--space-4);
   box-shadow: var(--shadow-sm);
-}
-
-@media (min-width: 58rem) {
-  .analytics-playground {
-    position: sticky;
-    top: calc(var(--header-h) + var(--space-4));
-    max-block-size: calc(100dvh - var(--header-h) - var(--space-6));
-    overflow: hidden;
-  }
 }
 
 .analytics-playground-intro {
@@ -3248,7 +3245,21 @@ input {
   min-block-size: 16rem;
 }
 
-@media (max-width: 48rem) {
+@media (min-width: 48rem) {
+  .analytics-globe-split {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    min-block-size: 18.5rem;
+  }
+}
+
+@media (min-width: 72rem) {
+  .analytics-globe-split {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    min-block-size: 21rem;
+  }
+}
+
+@media (max-width: 47.99rem) {
   .analytics-globe-split {
     grid-template-columns: 1fr;
   }
@@ -3331,6 +3342,39 @@ input {
 .analytics-metric-value--subtle {
   font-size: clamp(1rem, 0.9rem + 0.4vw, 1.25rem);
   font-weight: 550;
+  color: var(--text-secondary);
+}
+
+.analytics-load-triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: auto 0 0;
+  width: 100%;
+}
+
+.analytics-load-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.analytics-load-window {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.analytics-load-val {
+  font-family: var(--font-mono);
+  font-size: clamp(1.05rem, 0.9rem + 0.45vw, 1.35rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   color: var(--text-secondary);
 }
 
@@ -3492,6 +3536,16 @@ input {
 @media (min-width: 56rem) {
   .analytics-globe-shell {
     inline-size: min(100%, 20rem);
+  }
+}
+
+@media (min-width: 72rem) {
+  .analytics-globe-shell {
+    inline-size: min(100%, 24rem);
+  }
+
+  .analytics-viewer-list--playground {
+    max-block-size: min(24rem, 50vh);
   }
 }
 
