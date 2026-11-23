@@ -14,7 +14,8 @@
       "*.json",
       "*.md",
       "!**/public/datastar.js",
-      "!**/public/popover.min.js"
+      "!**/public/popover.min.js",
+      "!**/public/vendor"
     ]
   },
   "formatter": {

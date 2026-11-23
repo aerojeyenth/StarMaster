@@ -112,6 +112,12 @@ export function ArchitecturePage() {
               Fan-out is keyed by registered <code>${"user:${id}"}</code> or guest
               <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync for shared cart state.
             </li>
+            <li>
+              <a href="/analytics"><code>/analytics</code></a> opens a second SSE channel,
+              <code>/analytics/stream</code>, that broadcasts the same ops metrics to every viewer
+              (Datastar signals plus element patches for charts)—separate from per-user cart
+              streams.
+            </li>
           </ul>
         </section>
 

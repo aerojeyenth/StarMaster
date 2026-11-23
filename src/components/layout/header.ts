@@ -4,7 +4,24 @@ import { CartBadgeHtml } from "../cart/cart-badge";
 import { AuthPopover } from "./auth-popover";
 import { SearchBox } from "./search-box";
 
-export function Header(user: AuthUser | null, cartCount: number, showCategoryNav = false) {
+export function Header(
+  user: AuthUser | null,
+  cartCount: number,
+  showCategoryNav = false,
+  logoOnly = false,
+) {
+  if (logoOnly) {
+    return html`
+      <header class="site-header">
+        <div class="header-bar header-bar--logo-only">
+          <div class="header-start">
+            <a href="/" class="logo">StarMaster</a>
+          </div>
+        </div>
+      </header>
+    `;
+  }
+
   return html`
     <header class="site-header">
       <div class="header-bar">

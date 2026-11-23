@@ -30,6 +30,10 @@ export type LayoutOpts = {
   activeCollectionSlug?: string;
   activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
   persistScroll?: PersistScrollTarget[];
+  /** Sticky header with logo only — no search, cart, or auth. */
+  logoOnlyHeader?: boolean;
+  /** Subscribe to `GET /live` on `<body>` (cart badge, etc.). */
+  liveSubscribe?: boolean;
 };
 
 export function layout(opts: LayoutOpts) {
@@ -38,8 +42,9 @@ export function layout(opts: LayoutOpts) {
   const withSidebar = opts.withSidebar !== false;
   const nonce = opts.nonce;
   const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
+  const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = raw(`data-init="@get('${livePath}')"`);
+  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -82,7 +87,14 @@ export function layout(opts: LayoutOpts) {
             { "href_matches": "/*" },
             {
               "not": {
-                "href_matches": ["/api/*", "/live", "/healthz", "/healthz/*", "/img/*"]
+                "href_matches": [
+                  "/api/*",
+                  "/live",
+                  "/analytics/stream",
+                  "/healthz",
+                  "/healthz/*",
+                  "/img/*"
+                ]
               }
             },
             { "not": { "selector_matches": ".no-prefetch" } },
@@ -131,7 +143,7 @@ export function layout(opts: LayoutOpts) {
   ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
-  ${Header(opts.user, opts.cartCount, withSidebar)}
+  ${Header(opts.user, opts.cartCount, withSidebar, opts.logoOnlyHeader === true)}
 
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
     ${

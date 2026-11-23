@@ -368,6 +368,11 @@ input {
   grid-template-areas: "start search actions";
 }
 
+.header-bar--logo-only {
+  grid-template-columns: 1fr;
+  grid-template-areas: "start";
+}
+
 .header-start {
   grid-area: start;
   display: flex;
@@ -2562,6 +2567,173 @@ input {
     min-block-size: 36px;
     min-inline-size: 36px;
   }
+}
+
+/* /analytics dashboard */
+.analytics-page .analytics-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  margin-block: 1.5rem 2rem;
+}
+
+.analytics-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.analytics-kpi-title {
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.analytics-kpi-hint {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.analytics-kpi-value {
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  margin: 0.25rem 0 0;
+}
+
+.analytics-unit {
+  font-size: 0.95rem;
+  font-weight: normal;
+}
+
+.analytics-globe-section {
+  margin-block-end: 1.5rem;
+}
+
+.analytics-globe-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  margin-block: 1rem;
+  max-inline-size: 100%;
+}
+
+/* Cobe inserts a host div (inline width/height 100%) — pin both to the same square. */
+.analytics-globe-wrap > div {
+  inline-size: min(100%, 22rem) !important;
+  block-size: auto !important;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+
+.analytics-globe-wrap canvas {
+  display: block;
+  border-radius: 50%;
+  inline-size: min(100%, 22rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  max-inline-size: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.analytics-globe-wrap canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.analytics-globe-wrap canvas:focus-visible {
+  outline: 2px solid var(--accent1);
+  outline-offset: 4px;
+}
+
+.analytics-globe-hint {
+  margin: -0.35rem 0 0;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.analytics-viewer-list {
+  columns: 2;
+  font-size: 0.9rem;
+  gap: 0.5rem 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.analytics-viewer-list li {
+  break-inside: avoid;
+  margin-block-end: 0.35rem;
+}
+
+.analytics-sparklines {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  margin-block: 1.5rem;
+}
+
+.analytics-sparkline {
+  margin: 0;
+  padding: 1rem;
+}
+
+.analytics-sparkline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+}
+
+.analytics-sparkline-label {
+  font-size: 0.9rem;
+}
+
+.analytics-sparkline-value {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-sparkline-svg {
+  block-size: 3rem;
+  inline-size: 100%;
+}
+
+.analytics-sparkline-line {
+  stroke: var(--accent, #c45c26);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.analytics-perf-wrap {
+  overflow-x: auto;
+}
+
+.analytics-perf-table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  inline-size: 100%;
+}
+
+.analytics-perf-table th,
+.analytics-perf-table td {
+  border-block-end: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  padding: 0.45rem 0.65rem;
+  text-align: end;
+}
+
+.analytics-perf-table th:first-child,
+.analytics-perf-table td:first-child {
+  text-align: start;
+}
+
+.analytics-perf-table thead th {
+  font-weight: 600;
+}
+
+#analytics-viewers-json {
+  display: none;
 }
 
 /* WebKit: #301609 / #320220 — masked pseudo-icons may not paint until interaction */

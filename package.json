@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@hono/bun": "^1.0.1",
+    "cobe": "^2.0.1",
     "hono": "^4.7.2",
     "lightningcss": "^1.33.0",
     "yauzl": "^3.4.0"

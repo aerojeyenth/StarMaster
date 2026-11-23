@@ -1,0 +1,184 @@
+import os from "node:os";
+import type { PercentileSummary, PerfMetric } from "./perf";
+import { snapshot } from "./perf";
+
+const PRESENCE_MAX_AGE_MS = 45_000;
+const SERIES_LEN = 60;
+
+export type MockViewer = {
+  tabId: string;
+  label: string;
+  lat: number;
+  lng: number;
+};
+
+type PresenceEntry = MockViewer & { lastSeen: number };
+
+const MOCK_HUBS = [
+  { label: "London", lat: 51.5074, lng: -0.1278 },
+  { label: "Paris", lat: 48.8566, lng: 2.3522 },
+  { label: "New York", lat: 40.7128, lng: -74.006 },
+  { label: "Tokyo", lat: 35.6762, lng: 139.6503 },
+  { label: "Singapore", lat: 1.3521, lng: 103.8198 },
+  { label: "Sydney", lat: -33.8688, lng: 151.2093 },
+  { label: "São Paulo", lat: -23.5505, lng: -46.6333 },
+  { label: "Mumbai", lat: 19.076, lng: 72.8777 },
+] as const;
+
+function hashTabId(tabId: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < tabId.length; i++) {
+    h ^= tabId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function mockGeo(tabId: string): Omit<MockViewer, "tabId"> {
+  const h = hashTabId(tabId);
+  const hub = MOCK_HUBS[h % MOCK_HUBS.length]!;
+  const jitterLat = ((h % 1000) - 500) / 5000;
+  const jitterLng = (((h >>> 10) % 1000) - 500) / 5000;
+  return {
+    label: hub.label,
+    lat: hub.lat + jitterLat,
+    lng: hub.lng + jitterLng,
+  };
+}
+
+let pageViews = 0;
+const presence = new Map<string, PresenceEntry>();
+
+export function incrementPageViews(): void {
+  pageViews += 1;
+}
+
+export function touchPresence(tabId: string): void {
+  const geo = mockGeo(tabId);
+  presence.set(tabId, {
+    tabId,
+    ...geo,
+    lastSeen: Date.now(),
+  });
+}
+
+export function prunePresence(maxAgeMs = PRESENCE_MAX_AGE_MS): void {
+  const cutoff = Date.now() - maxAgeMs;
+  for (const [key, entry] of presence) {
+    if (entry.lastSeen < cutoff) presence.delete(key);
+  }
+}
+
+export function activeViewers(): MockViewer[] {
+  prunePresence();
+  return [...presence.values()].map(({ tabId, label, lat, lng }) => ({
+    tabId,
+    label,
+    lat,
+    lng,
+  }));
+}
+
+export type LiveBusStats = {
+  sseConnections: number;
+  distinctPrincipals: number;
+  analyticsStreamClients: number;
+};
+
+export type MemorySnapshot = {
+  rssMb: number;
+  heapUsedMb: number;
+  heapTotalMb: number;
+  externalMb: number;
+  machineFreeMb: number;
+  machineTotalMb: number;
+};
+
+export type AnalyticsSeries = {
+  httpPageP50: number[];
+  rssMb: number[];
+  sseConnections: number[];
+};
+
+let lastCpu = process.cpuUsage();
+let lastCpuAt = performance.now();
+
+function sampleProcessCpuPercent(): number {
+  const now = performance.now();
+  const elapsedMs = now - lastCpuAt;
+  if (elapsedMs < 1) return 0;
+
+  const current = process.cpuUsage(lastCpu);
+  lastCpu = process.cpuUsage();
+  lastCpuAt = now;
+
+  const micros = current.user + current.system;
+  const pct = (micros / 1000 / elapsedMs) * 100;
+  return Math.round(pct * 10) / 10;
+}
+
+function memorySnapshot(): MemorySnapshot {
+  const mem = process.memoryUsage();
+  const toMb = (n: number) => Math.round((n / 1024 / 1024) * 10) / 10;
+  return {
+    rssMb: toMb(mem.rss),
+    heapUsedMb: toMb(mem.heapUsed),
+    heapTotalMb: toMb(mem.heapTotal),
+    externalMb: toMb(mem.external),
+    machineFreeMb: toMb(os.freemem()),
+    machineTotalMb: toMb(os.totalmem()),
+  };
+}
+
+const series: AnalyticsSeries = {
+  httpPageP50: [],
+  rssMb: [],
+  sseConnections: [],
+};
+
+function pushSeries(metric: keyof AnalyticsSeries, value: number) {
+  const buf = series[metric];
+  buf.push(value);
+  if (buf.length > SERIES_LEN) buf.splice(0, buf.length - SERIES_LEN);
+}
+
+export type DashboardPayload = {
+  pageViews: number;
+  activeViewerCount: number;
+  viewers: MockViewer[];
+  perf: Record<PerfMetric, PercentileSummary>;
+  memory: MemorySnapshot;
+  processCpuPercent: number;
+  loadAvg: [number, number, number];
+  live: LiveBusStats;
+  series: AnalyticsSeries;
+};
+
+export function buildDashboardPayload(live: LiveBusStats): DashboardPayload {
+  prunePresence();
+  const viewers = activeViewers();
+  const perf = snapshot();
+  const memory = memorySnapshot();
+  const cpu = sampleProcessCpuPercent();
+  const sseTotal = live.sseConnections + live.analyticsStreamClients;
+
+  pushSeries("httpPageP50", perf["http.page"].p50);
+  pushSeries("rssMb", memory.rssMb);
+  pushSeries("sseConnections", sseTotal);
+
+  return {
+    pageViews,
+    activeViewerCount: viewers.length,
+    viewers,
+    perf,
+    memory,
+    processCpuPercent: cpu,
+    loadAvg: os.loadavg() as [number, number, number],
+    live,
+    series: {
+      httpPageP50: [...series.httpPageP50],
+      rssMb: [...series.rssMb],
+      sseConnections: [...series.sseConnections],
+    },
+  };
+}

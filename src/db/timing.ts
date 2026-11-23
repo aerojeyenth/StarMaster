@@ -1,5 +1,6 @@
 import type { Database, Statement } from "bun:sqlite";
 import type { Context, Next } from "hono";
+import { incrementPageViews } from "../lib/analytics";
 import {
   isLongLivedSsePath,
   PERF_SLOW_MS,
@@ -120,6 +121,9 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
     const existing = c.res.headers.get("Server-Timing");
     const timing = `total;dur=${total.toFixed(1)}, db;dur=${stats.dbMs.toFixed(1)}, queries;desc="${stats.queries}"`;
     c.header("Server-Timing", existing ? `${existing}, ${timing}` : timing);
+    if (c.res.status >= 200 && c.res.status < 300 && c.req.path !== "/analytics") {
+      incrementPageViews();
+    }
   }
 }
 

@@ -7,6 +7,7 @@ export function Footer() {
         <nav class="footer-links" aria-label="Site">
           <a href="/" class="footer-link">Home</a>
           <a href="/architecture" class="footer-link">Architecture</a>
+          <a href="/analytics" class="footer-link">Analytics</a>
         </nav>
         <p class="footer-legal">
           <span class="footer-brand">StarMaster</span>
