@@ -154,7 +154,11 @@ export type DashboardPayload = {
   series: AnalyticsSeries;
 };
 
-export function buildDashboardPayload(live: LiveBusStats): DashboardPayload {
+export function buildDashboardPayload(
+  live: LiveBusStats,
+  options?: { recordSample?: boolean },
+): DashboardPayload {
+  const recordSample = options?.recordSample !== false;
   prunePresence();
   const viewers = activeViewers();
   const perf = snapshot();
@@ -162,9 +166,11 @@ export function buildDashboardPayload(live: LiveBusStats): DashboardPayload {
   const cpu = sampleProcessCpuPercent();
   const sseTotal = live.sseConnections + live.analyticsStreamClients;
 
-  pushSeries("httpPageP50", perf["http.page"].p50);
-  pushSeries("rssMb", memory.rssMb);
-  pushSeries("sseConnections", sseTotal);
+  if (recordSample) {
+    pushSeries("httpPageP50", perf["http.page"].p50);
+    pushSeries("rssMb", memory.rssMb);
+    pushSeries("sseConnections", sseTotal);
+  }
 
   return {
     pageViews,

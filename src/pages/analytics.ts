@@ -1,7 +1,10 @@
 import { html, raw } from "hono/html";
+import { renderSparklineCards } from "../lib/analytics-stream";
+import type { DashboardPayload } from "../lib/analytics";
 import { staticSrc } from "../lib/cdn";
 
-export function AnalyticsPage(nonce: string) {
+export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
+  const sparklines = initial ? renderSparklineCards(initial) : null;
   return html`
     <div
       id="analytics-dashboard"
@@ -121,32 +124,48 @@ export function AnalyticsPage(nonce: string) {
             </div>
           </div>
           <div class="analytics-chart-grid" aria-label="Live charts">
-            <div id="analytics-sparkline-page" class="analytics-chart-card" role="img" aria-label="HTTP page p50">
-              <div class="analytics-chart-head">
-                <span class="analytics-chart-label">HTTP page p50</span>
-                <span class="analytics-chart-value">—</span>
-              </div>
-              <div class="analytics-chart-canvas" aria-hidden="true"></div>
-            </div>
-            <div id="analytics-sparkline-rss" class="analytics-chart-card" role="img" aria-label="Process RSS">
-              <div class="analytics-chart-head">
-                <span class="analytics-chart-label">Process RSS</span>
-                <span class="analytics-chart-value">—</span>
-              </div>
-              <div class="analytics-chart-canvas" aria-hidden="true"></div>
-            </div>
-            <div
-              id="analytics-sparkline-sse"
-              class="analytics-chart-card"
-              role="img"
-              aria-label="SSE connections"
-            >
-              <div class="analytics-chart-head">
-                <span class="analytics-chart-label">SSE connections</span>
-                <span class="analytics-chart-value">—</span>
-              </div>
-              <div class="analytics-chart-canvas" aria-hidden="true"></div>
-            </div>
+            ${
+              sparklines
+                ? raw(sparklines.join(""))
+                : html`
+                    <div
+                      id="analytics-sparkline-page"
+                      class="analytics-chart-card"
+                      role="img"
+                      aria-label="HTTP page p50"
+                    >
+                      <div class="analytics-chart-head">
+                        <span class="analytics-chart-label">HTTP page p50</span>
+                        <span class="analytics-chart-value">—</span>
+                      </div>
+                      <div class="analytics-chart-canvas" aria-hidden="true"></div>
+                    </div>
+                    <div
+                      id="analytics-sparkline-rss"
+                      class="analytics-chart-card"
+                      role="img"
+                      aria-label="Process RSS"
+                    >
+                      <div class="analytics-chart-head">
+                        <span class="analytics-chart-label">Process RSS</span>
+                        <span class="analytics-chart-value">—</span>
+                      </div>
+                      <div class="analytics-chart-canvas" aria-hidden="true"></div>
+                    </div>
+                    <div
+                      id="analytics-sparkline-sse"
+                      class="analytics-chart-card"
+                      role="img"
+                      aria-label="SSE connections"
+                    >
+                      <div class="analytics-chart-head">
+                        <span class="analytics-chart-label">SSE connections</span>
+                        <span class="analytics-chart-value">—</span>
+                      </div>
+                      <div class="analytics-chart-canvas" aria-hidden="true"></div>
+                    </div>
+                  `
+            }
           </div>
         </section>
 

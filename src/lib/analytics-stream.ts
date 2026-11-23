@@ -1,6 +1,10 @@
 import type { Context } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
-import { buildDashboardPayload } from "./analytics";
+import {
+  buildDashboardPayload,
+  type DashboardPayload,
+  type LiveBusStats,
+} from "./analytics";
 import { liveBus, writePatch, writeSignals } from "./datastar";
 import { escapeHtml } from "./html";
 import type { PerfMetric } from "./perf";
@@ -35,19 +39,10 @@ class AnalyticsStreamHub {
     this.ticker = null;
   }
 
-  private liveStats() {
-    const cart = liveBus.stats();
-    return {
-      sseConnections: cart.sseConnections,
-      distinctPrincipals: cart.distinctPrincipals,
-      analyticsStreamClients: this.clients.size,
-    };
-  }
-
   private async broadcastTick() {
     if (this.clients.size === 0) return;
 
-    const payload = buildDashboardPayload(this.liveStats());
+    const payload = buildDashboardPayload(dashboardLiveStats());
     const signals = dashboardSignals(payload);
     const patches = [
       ...kpiPatches(payload),
@@ -79,7 +74,7 @@ class AnalyticsStreamHub {
   }
 
   async sendInitial(stream: SSEStreamingApi) {
-    const payload = buildDashboardPayload(this.liveStats());
+    const payload = buildDashboardPayload(dashboardLiveStats());
     await writeSignals(stream, dashboardSignals(payload));
     for (const patch of [
       ...kpiPatches(payload),
@@ -93,6 +88,24 @@ class AnalyticsStreamHub {
 }
 
 export const analyticsStreamHub = new AnalyticsStreamHub();
+
+function dashboardLiveStats(): LiveBusStats {
+  const cart = liveBus.stats();
+  return {
+    sseConnections: cart.sseConnections,
+    distinctPrincipals: cart.distinctPrincipals,
+    analyticsStreamClients: analyticsStreamHub.clientCount(),
+  };
+}
+
+/** Read current dashboard metrics for HTML SSR without appending a trend sample. */
+export function snapshotDashboardForSsr(): DashboardPayload {
+  return buildDashboardPayload(dashboardLiveStats(), { recordSample: false });
+}
+
+export function renderSparklineCards(payload: DashboardPayload): string[] {
+  return sparklinePatches(payload);
+}
 
 function dashboardSignals(
   payload: ReturnType<typeof buildDashboardPayload>,

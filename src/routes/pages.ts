@@ -24,6 +24,7 @@ import {
   collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
 import { metaDescription } from "../lib/html";
+import { snapshotDashboardForSsr } from "../lib/analytics-stream";
 import { AnalyticsPage } from "../pages/analytics";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
@@ -116,6 +117,7 @@ pages.get("/architecture", (c) => {
 
 pages.get("/analytics", (c) => {
   const ctx = pageContext(c);
+  const dashboardInitial = snapshotDashboardForSsr();
   return c.html(
     layout({
       ...ctx,
@@ -126,7 +128,7 @@ pages.get("/analytics", (c) => {
       withSidebar: false,
       logoOnlyHeader: true,
       liveSubscribe: false,
-      body: AnalyticsPage(ctx.nonce),
+      body: AnalyticsPage(ctx.nonce, dashboardInitial),
     }),
   );
 });
