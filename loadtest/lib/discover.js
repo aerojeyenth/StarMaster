@@ -47,6 +47,48 @@ function extractMatches(html, re) {
   return out;
 }
 
+function extractFirst(html, re) {
+  re.lastIndex = 0;
+  const m = re.exec(html);
+  return m ? m[1] : null;
+}
+
+/** Resolve layout asset href (absolute CDN or same-origin path) to a fetchable URL. */
+function resolveAssetUrl(href, baseUrl) {
+  if (/^https?:\/\//i.test(href)) return href;
+  if (href.startsWith("//")) return `https:${href}`;
+  const prefix = href.startsWith("/") ? "" : "/";
+  return `${baseUrl}${prefix}${href}`;
+}
+
+/**
+ * Parse homepage HTML for stylesheet and datastar module URLs (CDN when configured).
+ * @param {string} html
+ * @param {string} baseUrl
+ */
+export function discoverStaticAssets(html, baseUrl) {
+  const stylesheet =
+    extractFirst(html, /<link[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["']/i) ||
+    extractFirst(html, /<link[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']stylesheet["']/i);
+
+  const datastar =
+    extractFirst(
+      html,
+      /<script[^>]*\btype=["']module["'][^>]*\bsrc=["']([^"']*datastar\.js[^"']*)["']/i,
+    ) ||
+    extractFirst(
+      html,
+      /<script[^>]*\bsrc=["']([^"']*datastar\.js[^"']*)["'][^>]*\btype=["']module["']/i,
+    );
+
+  if (!stylesheet || !datastar) return null;
+
+  return {
+    stylesCss: resolveAssetUrl(stylesheet, baseUrl),
+    datastarJs: resolveAssetUrl(datastar, baseUrl),
+  };
+}
+
 /**
  * Fetch live HTML and build URL pools for k6 iterations.
  * @param {string} baseUrl
@@ -97,10 +139,18 @@ export function discoverPaths(baseUrl) {
     }
   }
 
+  const staticAssets = discoverStaticAssets(html, baseUrl);
+  if (!staticAssets) {
+    throw new Error(
+      "setup: could not parse stylesheet/datastar.js from homepage HTML (layout must include both)",
+    );
+  }
+
   return {
     collections: collections.length >= 3 ? collections : FALLBACK.collections,
     categories: categories.length >= 3 ? categories : FALLBACK.categories,
     products,
+    staticAssets,
   };
 }
 

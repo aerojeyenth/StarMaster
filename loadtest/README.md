@@ -123,7 +123,7 @@ Per iteration (approximate):
 | 35% | Collection or category HTML |
 | 25% | Product (or category) HTML |
 | 20% | `GET /api/search?q=...` |
-| 10% | `styles.css` + `datastar.js` (first fetch per VU, then `If-None-Match` revalidation) |
+| 10% | `styles.css` + `datastar.js` at URLs from homepage HTML (CDN when `STATIC_CDN_BASE_URL` is set on the app; first fetch per VU, then `If-None-Match` revalidation) |
 | 10% | Product page then `POST /api/cart/add` (tab cookie + `Origin`) |
 
 Setup discovers URLs from live `/` (and drills category/subcategory if needed).
@@ -148,7 +148,7 @@ Tune in [`realistic-stress.js`](realistic-stress.js) / [`lib/env.js`](lib/env.js
 
 ## Static at the edge
 
-Origin serves precompressed sidecars (`bun run precompress:static` in the Docker build). Under high VU counts, uncached static still competes for the same Bun event loop — use **CDN or Traefik response caching** for `*.js` and `/styles.css` so `/healthz/perf` **`http.api`** reflects API/HTML work. Track origin static separately via **`http.static`**.
+Production HTML points static at the CDN; k6 discovers those URLs from `/` in setup (`discoverStaticAssets` in [`lib/discover.js`](lib/discover.js)) so stress does not hammer origin `/styles.css`. Origin may still serve static for local dev; `/healthz/perf` **`http.static`** should stay low on CDN-backed deploys while **`http.page`** / **`http.api`** reflect origin work.
 
 ## Files
 

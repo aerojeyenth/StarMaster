@@ -67,6 +67,9 @@ export function setup() {
   console.log(
     `discovered collections=${paths.collections.length} categories=${paths.categories.length} products=${paths.products.length}`,
   );
+  console.log(
+    `static assets styles=${paths.staticAssets.stylesCss} datastar=${paths.staticAssets.datastarJs}`,
+  );
 
   return {
     baseUrl: config.baseUrl,
@@ -74,6 +77,7 @@ export function setup() {
     perfToken: config.perfToken,
     searchTerms: config.searchTerms,
     paths,
+    staticAssets: paths.staticAssets,
   };
 }
 
@@ -92,13 +96,13 @@ const vuStaticCache = {
   jsEtag: null,
 };
 
-function warmStaticCache(baseUrl) {
+function warmStaticCache(staticAssets) {
   if (vuStaticCache.warmed) return;
-  const css = http.get(`${baseUrl}/styles.css`, {
+  const css = http.get(staticAssets.stylesCss, {
     tags: { name: "GET styles.css warm" },
     timeout: "30s",
   });
-  const js = http.get(`${baseUrl}/datastar.js`, {
+  const js = http.get(staticAssets.datastarJs, {
     tags: { name: "GET datastar.js warm" },
     timeout: "30s",
   });
@@ -111,15 +115,15 @@ function warmStaticCache(baseUrl) {
   vuStaticCache.warmed = true;
 }
 
-function revalidateStatic(baseUrl) {
-  warmStaticCache(baseUrl);
+function revalidateStatic(staticAssets) {
+  warmStaticCache(staticAssets);
   const headers = (etag) => (etag ? { "If-None-Match": etag } : {});
-  const css = http.get(`${baseUrl}/styles.css`, {
+  const css = http.get(staticAssets.stylesCss, {
     headers: headers(vuStaticCache.cssEtag),
     tags: { name: "GET styles.css" },
     timeout: "30s",
   });
-  const js = http.get(`${baseUrl}/datastar.js`, {
+  const js = http.get(staticAssets.datastarJs, {
     headers: headers(vuStaticCache.jsEtag),
     tags: { name: "GET datastar.js" },
     timeout: "30s",
@@ -178,7 +182,7 @@ export function browse(data) {
     });
     check(res, { "search 200": (r) => r.status === 200 });
   } else if (roll < 90) {
-    revalidateStatic(baseUrl);
+    revalidateStatic(data.staticAssets);
   } else {
     const productPath = pickRandom(paths.products);
     if (!productPath) {
