@@ -13,13 +13,23 @@ export function HomePage(
   let imageCount = 0;
   return html`
     <div class="catalog-page">
-      <h1 id="main-heading" class="catalog-banner" tabindex="-1">
-        Explore ${productCount.toLocaleString()} products
-      </h1>
+      <header class="catalog-hero">
+        <p class="catalog-eyebrow">StarMaster catalog</p>
+        <h1 id="main-heading" class="catalog-banner" tabindex="-1">
+          Explore
+          <span class="catalog-stat">${productCount.toLocaleString()}</span>
+          products
+        </h1>
+        <p class="catalog-lede">
+          Browse by collection and category. HTML from the server, live cart and search on the wire.
+        </p>
+      </header>
       ${collections.map(
         (collection) => html`
           <section class="collection-section">
-            <h2>${collection.name}</h2>
+            <header class="collection-section-head">
+              <h2>${collection.name}</h2>
+            </header>
             <div class="category-grid">
               ${collection.categories.map((category) => {
                 const index = imageCount++;

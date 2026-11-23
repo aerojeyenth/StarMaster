@@ -36,6 +36,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
 };
 
 function md5Hex(bytes: Uint8Array): string {
@@ -146,6 +147,30 @@ async function syncStatic(): Promise<SyncSectionResult> {
     } catch (error) {
       fail++;
       console.error(`[sync-r2] ${name}:`, error);
+    }
+  }
+
+  const fontsDir = join(PUBLIC, "fonts");
+  try {
+    for (const name of readdirSync(fontsDir)) {
+      if (!name.endsWith(".woff2")) continue;
+      try {
+        const body = new Uint8Array(readFileSync(join(fontsDir, name)));
+        const key = `static/fonts/${name}`;
+        const result = await putIfChanged(key, body, contentTypeFor(name));
+        if (result === "put") {
+          put++;
+          putKeys.push(key);
+        } else skip++;
+      } catch (error) {
+        fail++;
+        console.error(`[sync-r2] fonts/${name}:`, error);
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      fail++;
+      console.error("[sync-r2] fonts:", error);
     }
   }
 

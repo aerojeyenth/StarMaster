@@ -15,7 +15,9 @@ export function Header(
       <header class="site-header">
         <div class="header-bar header-bar--logo-only">
           <div class="header-start">
-            <a href="/" class="logo">StarMaster</a>
+            <a href="/" class="logo"
+              ><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a
+            >
           </div>
         </div>
       </header>
@@ -36,7 +38,9 @@ export function Header(
               </label>`
               : raw("")
           }
-          <a href="/" class="logo">StarMaster</a>
+          <a href="/" class="logo"
+            ><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a
+          >
         </div>
         <div class="header-search">${SearchBox()}</div>
         <nav class="header-actions" aria-label="Account and shopping">

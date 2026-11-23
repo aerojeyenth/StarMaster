@@ -182,6 +182,18 @@ app.get("/analytics-globe.js", async (c) => {
   );
 });
 
+app.get("/fonts/:name", async (c) => {
+  const name = c.req.param("name");
+  if (!/^[a-z0-9.-]+\.woff2$/i.test(name)) return c.notFound();
+  const path = `${import.meta.dir}/../public/fonts/${name}`;
+  const file = Bun.file(path);
+  if (!(await file.exists())) return c.notFound();
+  return c.body(file, 200, {
+    "Content-Type": "font/woff2",
+    "Cache-Control": CACHE_IMMUTABLE,
+  });
+});
+
 app.get("/vendor/cobe.mjs", async (c) => {
   const path = `${import.meta.dir}/../public/vendor/cobe.mjs`;
   const file = Bun.file(path);
