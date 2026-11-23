@@ -32,22 +32,6 @@
   --icon-light: #111111;
   --icon-dark: #e5e7eb;
 
-  --accent1: var(--accent1-light);
-  --accent2: var(--accent2-light);
-  --bg: var(--bg-light);
-  --fg: var(--fg-light);
-  --muted: var(--muted-light);
-  --border: var(--border-light);
-  --surface: var(--surface-light);
-  --surface-muted: var(--surface-muted-light);
-  --text-secondary: var(--text-secondary-light);
-  --text-strong: var(--text-strong-light);
-  --footer-border: var(--footer-border-light);
-  --shadow: var(--shadow-light);
-  --error: var(--error-light);
-  --btn-on-accent: var(--btn-on-accent-light);
-  --icon: var(--icon-light);
-
   --header-h: 72px;
   --footer-h: 2.75rem;
   --sidebar-w: 280px;
@@ -68,38 +52,18 @@
 
   --icon-style-size: 1.125em;
   --icon-style-spacing: 0.4em;
-  --icon-cart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='21' r='1'/%3E%3Ccircle cx='20' cy='21' r='1'/%3E%3Cpath d='M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6'/%3E%3C/svg%3E");
-  --icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
-  --icon-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16M4 12h16M4 19h16'/%3E%3C/svg%3E");
-  --icon-orders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3Cpath d='M9 14h6M9 18h6M9 10h6'/%3E%3C/svg%3E");
-  --icon-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
-  --icon-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'/%3E%3C/svg%3E");
-  --icon-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
-  --icon-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
-  --icon-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
-  --icon-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18'/%3E%3Cpath d='M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'/%3E%3Cpath d='M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'/%3E%3Cpath d='M10 11v6'/%3E%3Cpath d='M14 11v6'/%3E%3C/svg%3E");
-  --icon-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3Cpolyline points='9 22 9 12 15 12 15 22'/%3E%3C/svg%3E");
-
-  accent-color: var(--accent1);
-
-  @media (prefers-color-scheme: dark) {
-    --accent1: var(--accent1-dark);
-    --accent2: var(--accent2-dark);
-    --bg: var(--bg-dark);
-    --fg: var(--fg-dark);
-    --muted: var(--muted-dark);
-    --border: var(--border-dark);
-    --surface: var(--surface-dark);
-    --surface-muted: var(--surface-muted-dark);
-    --text-secondary: var(--text-secondary-dark);
-    --text-strong: var(--text-strong-dark);
-    --footer-border: var(--footer-border-dark);
-    --shadow: var(--shadow-dark);
-    --error: var(--error-dark);
-    --btn-on-accent: var(--btn-on-accent-dark);
-    --icon: var(--icon-dark);
-  }
+  --icon-cart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='9' cy='21' r='1'/%3E%3Ccircle cx='20' cy='21' r='1'/%3E%3Cpath d='M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6'/%3E%3C/svg%3E");
+  --icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+  --icon-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 5h16M4 12h16M4 19h16'/%3E%3C/svg%3E");
+  --icon-orders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3Cpath d='M9 14h6M9 18h6M9 10h6'/%3E%3C/svg%3E");
+  --icon-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+  --icon-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'/%3E%3C/svg%3E");
+  --icon-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
+  --icon-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+  --icon-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
+  --icon-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6'/%3E%3C/svg%3E");
+  --icon-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10'/%3E%3C/svg%3E");
 
   @supports (color: light-dark(white, black)) {
     --accent1: light-dark(var(--accent1-light), var(--accent1-dark));
@@ -118,64 +82,91 @@
     --btn-on-accent: light-dark(var(--btn-on-accent-light), var(--btn-on-accent-dark));
     --icon: light-dark(var(--icon-light), var(--icon-dark));
   }
+
+  accent-color: var(--accent1);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
-  --accent1: var(--accent1-dark);
-  --accent2: var(--accent2-dark);
-  --bg: var(--bg-dark);
-  --fg: var(--fg-dark);
-  --muted: var(--muted-dark);
-  --border: var(--border-dark);
-  --surface: var(--surface-dark);
-  --surface-muted: var(--surface-muted-dark);
-  --text-secondary: var(--text-secondary-dark);
-  --text-strong: var(--text-strong-dark);
-  --footer-border: var(--footer-border-dark);
-  --shadow: var(--shadow-dark);
-  --error: var(--error-dark);
-  --btn-on-accent: var(--btn-on-accent-dark);
-  --icon: var(--icon-dark);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
-  --accent1: var(--accent1-light);
-  --accent2: var(--accent2-light);
-  --bg: var(--bg-light);
-  --fg: var(--fg-light);
-  --muted: var(--muted-light);
-  --border: var(--border-light);
-  --surface: var(--surface-light);
-  --surface-muted: var(--surface-muted-light);
-  --text-secondary: var(--text-secondary-light);
-  --text-strong: var(--text-strong-light);
-  --footer-border: var(--footer-border-light);
-  --shadow: var(--shadow-light);
-  --error: var(--error-light);
-  --btn-on-accent: var(--btn-on-accent-light);
-  --icon: var(--icon-light);
 }
 
-@supports (color: light-dark(white, black)) {
-  :root:has(> head > meta[name="color-scheme"][content="dark"]),
+@supports not (color: light-dark(white, black)) {
+  :root {
+    --accent1: var(--accent1-light);
+    --accent2: var(--accent2-light);
+    --bg: var(--bg-light);
+    --fg: var(--fg-light);
+    --muted: var(--muted-light);
+    --border: var(--border-light);
+    --surface: var(--surface-light);
+    --surface-muted: var(--surface-muted-light);
+    --text-secondary: var(--text-secondary-light);
+    --text-strong: var(--text-strong-light);
+    --footer-border: var(--footer-border-light);
+    --shadow: var(--shadow-light);
+    --error: var(--error-light);
+    --btn-on-accent: var(--btn-on-accent-light);
+    --icon: var(--icon-light);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+      --accent1: var(--accent1-dark);
+      --accent2: var(--accent2-dark);
+      --bg: var(--bg-dark);
+      --fg: var(--fg-dark);
+      --muted: var(--muted-dark);
+      --border: var(--border-dark);
+      --surface: var(--surface-dark);
+      --surface-muted: var(--surface-muted-dark);
+      --text-secondary: var(--text-secondary-dark);
+      --text-strong: var(--text-strong-dark);
+      --footer-border: var(--footer-border-dark);
+      --shadow: var(--shadow-dark);
+      --error: var(--error-dark);
+      --btn-on-accent: var(--btn-on-accent-dark);
+      --icon: var(--icon-dark);
+    }
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    --accent1: var(--accent1-dark);
+    --accent2: var(--accent2-dark);
+    --bg: var(--bg-dark);
+    --fg: var(--fg-dark);
+    --muted: var(--muted-dark);
+    --border: var(--border-dark);
+    --surface: var(--surface-dark);
+    --surface-muted: var(--surface-muted-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --text-strong: var(--text-strong-dark);
+    --footer-border: var(--footer-border-dark);
+    --shadow: var(--shadow-dark);
+    --error: var(--error-dark);
+    --btn-on-accent: var(--btn-on-accent-dark);
+    --icon: var(--icon-dark);
+  }
+
   :root:has(> head > meta[name="color-scheme"][content="light"]) {
-    --accent1: light-dark(var(--accent1-light), var(--accent1-dark));
-    --accent2: light-dark(var(--accent2-light), var(--accent2-dark));
-    --bg: light-dark(var(--bg-light), var(--bg-dark));
-    --fg: light-dark(var(--fg-light), var(--fg-dark));
-    --muted: light-dark(var(--muted-light), var(--muted-dark));
-    --border: light-dark(var(--border-light), var(--border-dark));
-    --surface: light-dark(var(--surface-light), var(--surface-dark));
-    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
-    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
-    --text-strong: light-dark(var(--text-strong-light), var(--text-strong-dark));
-    --footer-border: light-dark(var(--footer-border-light), var(--footer-border-dark));
-    --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
-    --error: light-dark(var(--error-light), var(--error-dark));
-    --btn-on-accent: light-dark(var(--btn-on-accent-light), var(--btn-on-accent-dark));
-    --icon: light-dark(var(--icon-light), var(--icon-dark));
+    --accent1: var(--accent1-light);
+    --accent2: var(--accent2-light);
+    --bg: var(--bg-light);
+    --fg: var(--fg-light);
+    --muted: var(--muted-light);
+    --border: var(--border-light);
+    --surface: var(--surface-light);
+    --surface-muted: var(--surface-muted-light);
+    --text-secondary: var(--text-secondary-light);
+    --text-strong: var(--text-strong-light);
+    --footer-border: var(--footer-border-light);
+    --shadow: var(--shadow-light);
+    --error: var(--error-light);
+    --btn-on-accent: var(--btn-on-accent-light);
+    --icon: var(--icon-light);
   }
 }
 
@@ -195,15 +186,13 @@
   container-type: style;
 }
 
-:where(.icon-start, .icon:empty)::before {
+:where(.icon-start, .icon:empty)::before,
+:where(.icon-end)::after {
   content: "" / "";
   display: inline-block;
   width: var(--icon-style-size, 1em);
   height: var(--icon-style-size, 1em);
   background-color: var(--icon-style-color, currentColor);
-  --icon-glyph: var(--icon-start);
-  -webkit-mask-image: var(--icon-glyph);
-  mask-image: var(--icon-glyph);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-position: center;
@@ -220,6 +209,12 @@
   flex: none;
   pointer-events: none;
   forced-color-adjust: none;
+}
+
+:where(.icon-start, .icon:empty)::before {
+  --icon-glyph: var(--icon-start);
+  -webkit-mask-image: var(--icon-glyph);
+  mask-image: var(--icon-glyph);
 }
 
 :where(.icon-start)::before {
@@ -235,33 +230,9 @@
 }
 
 :where(.icon-end)::after {
-  content: "" / "";
-  display: inline-block;
-  width: var(--icon-style-size, 1em);
-  height: var(--icon-style-size, 1em);
-  background-color: var(--icon-style-color, currentColor);
   --icon-glyph: var(--icon-end);
   -webkit-mask-image: var(--icon-glyph);
   mask-image: var(--icon-glyph);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  -webkit-mask-size: contain;
-  mask-size: contain;
-  vertical-align: -0.125em;
-  vertical-align: calc(
-    0.5cap -
-    var(--icon-style-size, 1em) /
-    2 +
-    var(--icon-style-voffset, -0.02em)
-  );
-  flex: none;
-  pointer-events: none;
-  forced-color-adjust: none;
-}
-
-:where(.icon-end)::after {
   --icon-end: inherit;
 }
 

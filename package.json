@@ -15,6 +15,7 @@
     "loadtest:stress": "k6 run loadtest/realistic-stress.js",
     "loadtest:1k": "K6_VUS_MAX=1000 k6 run loadtest/realistic-stress.js",
     "loadtest:3k": "K6_VUS_MAX=3000 k6 run loadtest/realistic-stress.js",
+    "audit:css": "bun scripts/audit-css-classes.ts",
     "precompress:static": "bun scripts/precompress-static.ts",
     "sync:cdn": "bun scripts/sync-r2.ts",
     "sync:cdn:static": "bun scripts/sync-r2.ts --static-only",
