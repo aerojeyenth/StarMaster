@@ -36,6 +36,6 @@ primary_region = 'lhr'
     path = '/healthz'
 
 [[vm]]
-  memory = '4gb'
+  memory = '2gb'
   cpu_kind = 'shared'
-  cpus = 2
+  cpus = 1
