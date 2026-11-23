@@ -2,6 +2,9 @@ import os from "node:os";
 import type { PercentileSummary, PerfMetric } from "./perf";
 import { snapshot } from "./perf";
 
+const PAGE_VIEWS_META_KEY = "page_views_total";
+const LIFETIME_FLUSH_MS = 5_000;
+
 const PRESENCE_MAX_AGE_MS = 45_000;
 const SERIES_LEN = 60;
 
@@ -49,8 +52,50 @@ export function mockGeo(tabId: string): Omit<MockViewer, "tabId"> {
 let pageViews = 0;
 const presence = new Map<string, PresenceEntry>();
 
+function parseMetaPageViews(raw: string | null): number {
+  if (raw == null) return 0;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
+let lifetimePageViews = 0;
+let lifetimePageViewsHydrated = false;
+let lifetimePageViewsDirty = false;
+let flushTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Load meta counter after db/client is initialized (avoids client → timing → analytics cycle). */
+function hydrateLifetimePageViews(): void {
+  if (lifetimePageViewsHydrated) return;
+  lifetimePageViewsHydrated = true;
+  const { getMeta } = require("../db/client") as typeof import("../db/client");
+  lifetimePageViews = parseMetaPageViews(getMeta(PAGE_VIEWS_META_KEY));
+}
+
+function registeredUserCount(): number {
+  const { countRegisteredUsers } = require("../db/queries") as typeof import("../db/queries");
+  return countRegisteredUsers();
+}
+
+function flushLifetimePageViews(): void {
+  if (!lifetimePageViewsDirty) return;
+  hydrateLifetimePageViews();
+  const { setMeta } = require("../db/client") as typeof import("../db/client");
+  setMeta(PAGE_VIEWS_META_KEY, String(lifetimePageViews));
+  lifetimePageViewsDirty = false;
+}
+
+function ensureLifetimeFlushTimer(): void {
+  if (flushTimer) return;
+  flushTimer = setInterval(flushLifetimePageViews, LIFETIME_FLUSH_MS);
+  flushTimer.unref();
+}
+
 export function incrementPageViews(): void {
+  hydrateLifetimePageViews();
   pageViews += 1;
+  lifetimePageViews += 1;
+  lifetimePageViewsDirty = true;
+  ensureLifetimeFlushTimer();
 }
 
 export function touchPresence(tabId: string): void {
@@ -143,7 +188,11 @@ function pushSeries(metric: keyof AnalyticsSeries, value: number) {
 }
 
 export type DashboardPayload = {
+  /** Successful HTML responses since this process started (ops/debug). */
   pageViews: number;
+  /** All-time successful HTML views (persisted in meta). */
+  lifetimePageViews: number;
+  registeredUserCount: number;
   activeViewerCount: number;
   viewers: MockViewer[];
   perf: Record<PerfMetric, PercentileSummary>;
@@ -159,6 +208,7 @@ export function buildDashboardPayload(
   options?: { recordSample?: boolean },
 ): DashboardPayload {
   const recordSample = options?.recordSample !== false;
+  hydrateLifetimePageViews();
   prunePresence();
   const viewers = activeViewers();
   const perf = snapshot();
@@ -174,6 +224,8 @@ export function buildDashboardPayload(
 
   return {
     pageViews,
+    lifetimePageViews,
+    registeredUserCount: registeredUserCount(),
     activeViewerCount: viewers.length,
     viewers,
     perf,

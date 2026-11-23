@@ -106,6 +106,10 @@ const qUserById = db.query<UserRow, [number]>(`SELECT ${USER_COLS} FROM users WH
 
 const qUserByTabId = db.query<UserRow, [string]>(`SELECT ${USER_COLS} FROM users WHERE tab_id = ?`);
 
+const qCountRegisteredUsers = db.query<{ n: number }, []>(
+  `SELECT COUNT(*) AS n FROM users WHERE is_guest = 0`,
+);
+
 const qInsertUser = db.query<UserRow, [string, string]>(
   `INSERT INTO users(username, password_hash, is_guest, tab_id) VALUES(?, ?, 0, NULL)
    RETURNING ${USER_COLS}`,
@@ -322,6 +326,10 @@ export function findUserByTabId(tabId: string) {
   const user = mapUser(row);
   tabUserCache.set(tabId, user);
   return user;
+}
+
+export function countRegisteredUsers(): number {
+  return qCountRegisteredUsers.get()?.n ?? 0;
 }
 
 export function insertUser(username: string, passwordHash: string): User {

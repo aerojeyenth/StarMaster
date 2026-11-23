@@ -26,6 +26,7 @@ const STATIC_FILES = [
   "datastar-persist-scroll.js",
   "theme.js",
   "popover.min.js",
+  "analytics-globe.js",
   "placeholder.svg",
 ] as const;
 

@@ -111,7 +111,8 @@ function dashboardSignals(
   payload: ReturnType<typeof buildDashboardPayload>,
 ): Record<string, unknown> {
   return {
-    analytics_page_views: payload.pageViews,
+    analytics_page_views: payload.lifetimePageViews,
+    analytics_registered_users: payload.registeredUserCount,
     analytics_active_viewers: payload.activeViewerCount,
     analytics_process_cpu: payload.processCpuPercent,
     analytics_rss_mb: payload.memory.rssMb,
@@ -187,7 +188,8 @@ function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[]
   const mem = payload.memory;
   return [
     `<p id="analytics-kpi-viewers" class="analytics-metric-value">${payload.activeViewerCount}</p>`,
-    `<p id="analytics-kpi-pageviews" class="analytics-metric-value">${payload.pageViews.toLocaleString()}</p>`,
+    `<p id="analytics-kpi-pageviews" class="analytics-metric-value">${payload.lifetimePageViews.toLocaleString()}</p>`,
+    `<p id="analytics-kpi-registered" class="analytics-metric-value">${payload.registeredUserCount.toLocaleString()}</p>`,
     `<p id="analytics-kpi-cpu" class="analytics-metric-value">${payload.processCpuPercent}<span class="analytics-metric-unit">%</span></p>`,
     `<p id="analytics-kpi-rss" class="analytics-metric-value">${mem.rssMb}<span class="analytics-metric-unit"> MB</span></p>`,
     `<p id="analytics-kpi-sse" class="analytics-metric-value">${payload.live.sseConnections + payload.live.analyticsStreamClients}</p>`,

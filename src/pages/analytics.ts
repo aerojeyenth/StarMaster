@@ -11,6 +11,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
       class="analytics-page"
       data-init="@get('/analytics/stream')"
       ${raw(`data-signals:analytics_page_views="'0'"`)}
+      ${raw(`data-signals:analytics_registered_users="'0'"`)}
       ${raw(`data-signals:analytics_active_viewers="'0'"`)}
       ${raw(`data-signals:analytics_viewers_json="'[]'"`)}
       ${raw(`data-signals:analytics_stream_status="'connecting'"`)}
@@ -63,9 +64,15 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </article>
         <article class="analytics-metric analytics-metric--lead">
           <span class="analytics-metric-kicker">Traffic</span>
-          <h2 class="analytics-metric-title">Page views</h2>
-          <p class="analytics-metric-hint">Total HTML responses</p>
+          <h2 class="analytics-metric-title">Total views</h2>
+          <p class="analytics-metric-hint">All-time HTML responses (excludes /analytics)</p>
           <p id="analytics-kpi-pageviews" class="analytics-metric-value">—</p>
+        </article>
+        <article class="analytics-metric analytics-metric--lead">
+          <span class="analytics-metric-kicker">Accounts</span>
+          <h2 class="analytics-metric-title">Registered users</h2>
+          <p class="analytics-metric-hint">Accounts with password (non-guest)</p>
+          <p id="analytics-kpi-registered" class="analytics-metric-value">—</p>
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Compute</span>
@@ -234,6 +241,6 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </section>
       </div>
     </div>
-    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "8")}"></script>
+    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js")}"></script>
   `;
 }
