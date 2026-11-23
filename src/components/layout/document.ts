@@ -93,7 +93,9 @@ export function layout(opts: LayoutOpts) {
                   "/analytics/stream",
                   "/healthz",
                   "/healthz/*",
-                  "/img/*"
+                  "/img/*",
+                  "/order",
+                  "/order-history"
                 ]
               }
             },

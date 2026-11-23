@@ -44,16 +44,20 @@ export function Header(
         </div>
         <div class="header-search">${SearchBox()}</div>
         <nav class="header-actions" aria-label="Account and shopping">
-          <a href="/order" class="cart-link icon-start" aria-label="Cart">
+          <a href="/order" class="cart-link icon-start" aria-label="Cart" data-no-prefetch>
             <span class="cart-link-label">Cart</span>
             ${raw(CartBadgeHtml(cartCount))}
           </a>
-          <a href="/order-history" class="orders-link icon-start desktop-only"
+          <a
+            href="/order-history"
+            class="orders-link icon-start desktop-only"
+            data-no-prefetch
             >Orders</a
           >
           <a
             href="/order-history"
             class="orders-link icon-start icon-only mobile-only"
+            data-no-prefetch
           >
             <span class="visually-hidden">Orders</span>
           </a>

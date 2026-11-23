@@ -37,8 +37,10 @@ export function AuthPopover(user: AuthUser | null) {
               </div>
             </header>
             <nav class="auth-account-nav" aria-label="Account shortcuts">
-              <a href="/order-history" class="auth-account-link icon-start">Order history</a>
-              <a href="/order" class="auth-account-link icon-start">Cart</a>
+              <a href="/order-history" class="auth-account-link icon-start" data-no-prefetch
+                >Order history</a
+              >
+              <a href="/order" class="auth-account-link icon-start" data-no-prefetch>Cart</a>
             </nav>
             <form method="post" action="/auth/logout" class="auth-account-footer">
               <button type="submit" class="auth-account-sign-out icon-start">Sign out</button>

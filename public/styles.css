@@ -4,7 +4,8 @@
   font-weight: 500;
   font-display: swap;
   src: url("/fonts/newsreader-latin-500-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -14,7 +15,8 @@
   font-weight: 600;
   font-display: swap;
   src: url("/fonts/newsreader-latin-600-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -24,7 +26,8 @@
   font-weight: 700;
   font-display: swap;
   src: url("/fonts/newsreader-latin-700-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -34,7 +37,8 @@
   font-weight: 400;
   font-display: swap;
   src: url("/fonts/figtree-latin-400-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -44,7 +48,8 @@
   font-weight: 500;
   font-display: swap;
   src: url("/fonts/figtree-latin-500-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -54,7 +59,8 @@
   font-weight: 600;
   font-display: swap;
   src: url("/fonts/figtree-latin-600-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -347,20 +353,9 @@ body {
   text-rendering: optimizeLegibility;
   background-color: var(--bg);
   background-image:
-  linear-gradient(
-    color-mix(in srgb, var(--border) 42%, transparent) 1px,
-    transparent 1px
-  ),
-  linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--border) 42%, transparent) 1px,
-    transparent 1px
-  ),
-  linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--accent2) 38%, transparent) 0%,
-    transparent 45%
-  );
+    linear-gradient(color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px),
+    linear-gradient(165deg, color-mix(in srgb, var(--accent2) 38%, transparent) 0%, transparent 45%);
   background-size:
     3.25rem 3.25rem,
     3.25rem 3.25rem,
@@ -882,7 +877,9 @@ input {
 
 .auth-trigger--avatar:has(+ .auth-panel:is(:popover-open, .\:popover-open)),
 .auth-trigger--avatar:focus-visible {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--accent1) 45%, transparent);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px color-mix(in srgb, var(--accent1) 45%, transparent);
 }
 
 .header-actions .auth-trigger--avatar {
@@ -940,11 +937,7 @@ input {
   .auth-panel--account {
     opacity: 0;
     translate: 0 -0.25rem;
-    transition:
-      opacity,
-      translate,
-      display,
-      overlay;
+    transition: opacity, translate, display, overlay;
     transition-duration: 0.15s;
     transition-behavior: allow-discrete;
   }
