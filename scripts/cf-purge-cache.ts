@@ -28,6 +28,9 @@ export function r2KeyToCdnUrl(key: string): string | undefined {
     const name = key.slice("img/".length);
     return `${imageBase.replace(/\/+$/, "")}/${name}`;
   }
+  if (key.startsWith("vendor/")) {
+    return `${STARMASTER_CDN_ORIGIN.replace(/\/+$/, "")}/${key}`;
+  }
   return undefined;
 }
 

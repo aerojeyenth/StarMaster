@@ -163,12 +163,16 @@ async function syncStatic(): Promise<SyncSectionResult> {
       const body = base.endsWith(".mjs")
         ? stripSourceMapDirective(new Uint8Array(raw))
         : new Uint8Array(raw);
-      const key = `static/${rel}`;
-      const result = await putIfChanged(key, body, contentTypeFor(base));
-      if (result === "put") {
-        put++;
-        putKeys.push(key);
-      } else skip++;
+      const contentType = contentTypeFor(base);
+      /** `static/…` for relative imports; root `vendor/…` for legacy absolute `/vendor/*` fetches. */
+      const keys = [`static/${rel}`, rel] as const;
+      for (const key of keys) {
+        const result = await putIfChanged(key, body, contentType);
+        if (result === "put") {
+          put++;
+          putKeys.push(key);
+        } else skip++;
+      }
     } catch (error) {
       fail++;
       console.error(`[sync-r2] ${rel}:`, error);

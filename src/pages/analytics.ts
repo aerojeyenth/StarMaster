@@ -241,6 +241,6 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </section>
       </div>
     </div>
-    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js")}"></script>
+    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "2")}"></script>
   `;
 }

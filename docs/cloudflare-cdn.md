@@ -24,9 +24,15 @@ Hybrid setup: **Coolify** serves HTML, API, auth, and SSE; **Cloudflare R2** beh
    - *When:* URI Path starts with `/img/`
    - *Then:* same as Rule A
 
+   **Rule B2 — vendored ESM (legacy absolute `/vendor/*` imports)**
+
+   - *Name:* `StarMaster vendor`
+   - *When:* URI Path starts with `/vendor/`
+   - *Then:* same as Rule A
+
    **Rule C — catch-all on CDN host** (optional if the hostname only serves R2):
 
-   - *When:* Hostname equals `cdn.yourdomain.com` and URI Path does not start with `/static/` or `/img/`
+   - *When:* Hostname equals `cdn.yourdomain.com` and URI Path does not start with `/static/`, `/img/`, or `/vendor/`
    - *Then:* **Bypass cache**
 
 6. **R2 CORS** (required for cross-origin `type="module"` scripts and `import()` from the app origin):
@@ -67,7 +73,7 @@ Object keys uploaded by `bun run sync:cdn`:
 |--------|--------|
 | `static/styles.css` | Minified CSS (same as origin) |
 | `static/*.js`, `static/placeholder.svg` | [`public/`](../public/) |
-| `static/vendor/cobe.mjs` | [`public/vendor/cobe.mjs`](../public/vendor/cobe.mjs) (imported by `analytics-globe.js`) |
+| `static/vendor/cobe.mjs`, `vendor/cobe.mjs` | [`public/vendor/cobe.mjs`](../public/vendor/cobe.mjs) (`static/…` for current globe import; root copy for cached `analytics-globe.js` using `/vendor/cobe.mjs`) |
 | `img/{key}-w{width}-q{quality}.webp` | `IMAGE_CACHE_DIR` |
 
 Custom domain URL layout (must match env):
