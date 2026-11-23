@@ -79,8 +79,8 @@ export function layout(opts: LayoutOpts) {
   ])}
   <script type="speculationrules" nonce="${nonce}">
   {
-    "tag": "starmaster-prefetch",
-    "prefetch": [
+    "tag": "starmaster-prerender",
+    "prerender": [
       {
         "where": {
           "and": [
