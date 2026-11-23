@@ -1,4 +1,4 @@
-import createGlobe from "/vendor/cobe.mjs";
+import createGlobe from "./vendor/cobe.mjs";
 
 /** @typedef {{ lat: number; lng: number; label?: string }} Viewer */
 

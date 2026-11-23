@@ -30,10 +30,14 @@ const STATIC_FILES = [
   "placeholder.svg",
 ] as const;
 
+/** Vendored ESM deps imported by static JS (e.g. analytics-globe → cobe). */
+const STATIC_VENDOR_FILES = ["vendor/cobe.mjs"] as const;
+
 const PUBLIC = join(import.meta.dir, "../public");
 
 const CONTENT_TYPES: Record<string, string> = {
   ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
@@ -148,6 +152,26 @@ async function syncStatic(): Promise<SyncSectionResult> {
     } catch (error) {
       fail++;
       console.error(`[sync-r2] ${name}:`, error);
+    }
+  }
+
+  for (const rel of STATIC_VENDOR_FILES) {
+    const path = join(PUBLIC, rel);
+    const base = rel.split("/").pop() ?? rel;
+    try {
+      const raw = readFileSync(path);
+      const body = base.endsWith(".mjs")
+        ? stripSourceMapDirective(new Uint8Array(raw))
+        : new Uint8Array(raw);
+      const key = `static/${rel}`;
+      const result = await putIfChanged(key, body, contentTypeFor(base));
+      if (result === "put") {
+        put++;
+        putKeys.push(key);
+      } else skip++;
+    } catch (error) {
+      fail++;
+      console.error(`[sync-r2] ${rel}:`, error);
     }
   }
 

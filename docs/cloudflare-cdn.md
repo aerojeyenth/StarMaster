@@ -67,6 +67,7 @@ Object keys uploaded by `bun run sync:cdn`:
 |--------|--------|
 | `static/styles.css` | Minified CSS (same as origin) |
 | `static/*.js`, `static/placeholder.svg` | [`public/`](../public/) |
+| `static/vendor/cobe.mjs` | [`public/vendor/cobe.mjs`](../public/vendor/cobe.mjs) (imported by `analytics-globe.js`) |
 | `img/{key}-w{width}-q{quality}.webp` | `IMAGE_CACHE_DIR` |
 
 Custom domain URL layout (must match env):
