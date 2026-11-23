@@ -10,19 +10,44 @@ export function HomePage(
   }>,
   productCount: number,
 ) {
+  const collectionCount = collections.length;
+  let categoryCount = 0;
+  for (const collection of collections) {
+    categoryCount += collection.categories.length;
+  }
+
   let imageCount = 0;
   return html`
     <div class="catalog-page">
       <header class="catalog-hero">
-        <p class="catalog-eyebrow">StarMaster catalog</p>
-        <h1 id="main-heading" class="catalog-banner" tabindex="-1">
-          Explore
-          <span class="catalog-stat">${productCount.toLocaleString()}</span>
-          products
-        </h1>
-        <p class="catalog-lede">
-          Browse by collection and category. HTML from the server, live cart and search on the wire.
-        </p>
+        <div class="catalog-hero-copy">
+          <p class="catalog-eyebrow">Meridian index</p>
+          <h1 id="main-heading" class="catalog-banner" tabindex="-1">
+            Browse the
+            <span class="catalog-stat">${productCount.toLocaleString()}</span>
+            -SKU catalog
+          </h1>
+          <p class="catalog-lede">
+            Server-rendered shelves, live cart and search over the wire—built for speed, not
+            spinners.
+          </p>
+        </div>
+        <aside class="catalog-hero-aside" aria-label="Catalog totals">
+          <dl class="catalog-kpis">
+            <div class="catalog-kpi">
+              <dt>Products</dt>
+              <dd>${productCount.toLocaleString()}</dd>
+            </div>
+            <div class="catalog-kpi">
+              <dt>Collections</dt>
+              <dd>${collectionCount.toLocaleString()}</dd>
+            </div>
+            <div class="catalog-kpi">
+              <dt>Categories</dt>
+              <dd>${categoryCount.toLocaleString()}</dd>
+            </div>
+          </dl>
+        </aside>
       </header>
       ${collections.map(
         (collection) => html`

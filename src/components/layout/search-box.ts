@@ -10,7 +10,7 @@ export function SearchBox() {
             id="site-search"
             type="search"
             name="q"
-            placeholder="Search..."
+            placeholder="Search SKUs, categories…"
             autocomplete="off"
             autocorrect="off"
             autocapitalize="none"

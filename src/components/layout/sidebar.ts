@@ -17,7 +17,7 @@ export function Sidebar(collections: Collection[], activeCollection?: SidebarAct
       aria-label="Categories"
       ${persistScrollAttr(persist.storageKey)}
     >
-      <h2>Choose a Category</h2>
+      <h2>Collections</h2>
       <ul role="list">
         ${collections.map((c) => {
           const isActive = activeCollection !== undefined && c.slug === activeCollection.slug;
