@@ -290,7 +290,9 @@ if (putKeys.length > 0 && cdnPurgeEnabled(argv)) {
     await purgeCdnUrls(urls);
   }
 } else if (putKeys.length > 0) {
-  console.log(`[sync-r2] skipping cache purge (${putKeys.length} upload(s); use CDN_PURGE or omit --no-purge)`);
+  console.log(
+    `[sync-r2] skipping cache purge (${putKeys.length} upload(s); use CDN_PURGE or omit --no-purge)`,
+  );
 }
 
 console.log("[sync-r2] done");

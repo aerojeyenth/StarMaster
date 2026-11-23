@@ -15,6 +15,9 @@ import { Footer } from "./footer";
 import { Header } from "./header";
 import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 
+/** Replaced by personalized `Header` when serving from the page render cache. */
+export const PAGE_HEADER_MARKER = "<!--starmaster:header-->";
+
 export type LayoutOpts = {
   title?: string;
   description?: string;
@@ -25,6 +28,8 @@ export type LayoutOpts = {
   collections: Collection[];
   body: ReturnType<typeof html> | string;
   withSidebar?: boolean;
+  /** When true, emit `PAGE_HEADER_MARKER` instead of rendering `Header`. */
+  omitHeader?: boolean;
   liveProfile?: LiveProfile;
   breadcrumbs?: BreadcrumbItem[];
   activeCollectionSlug?: string;
@@ -52,6 +57,9 @@ export function layout(opts: LayoutOpts) {
     ...(opts.persistScroll ?? []),
   ];
   const needsPersistScrollPlugin = persistScrollTargets.length > 0;
+  const header = opts.omitHeader
+    ? raw(PAGE_HEADER_MARKER)
+    : Header(opts.user, opts.cartCount, withSidebar);
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -131,7 +139,7 @@ export function layout(opts: LayoutOpts) {
   ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
-  ${Header(opts.user, opts.cartCount, withSidebar)}
+  ${header}
 
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
     ${

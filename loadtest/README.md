@@ -148,7 +148,7 @@ Tune in [`realistic-stress.js`](realistic-stress.js) / [`lib/env.js`](lib/env.js
 
 ## Static at the edge
 
-Production HTML points static at the CDN; k6 discovers those URLs from `/` in setup (`discoverStaticAssets` in [`lib/discover.js`](lib/discover.js)) so stress does not hammer origin `/styles.css`. Origin may still serve static for local dev; `/healthz/perf` **`http.static`** should stay low on CDN-backed deploys while **`http.page`** / **`http.api`** reflect origin work.
+Production HTML points static at the CDN; k6 discovers those URLs from `/` in setup (`discoverStaticAssets` in [`lib/discover.js`](lib/discover.js)) so stress does not hammer origin `/styles.css`. Origin may still serve static for local dev; `/healthz/perf` **`http.static`** should stay low on CDN-backed deploys while **`http.page`** / **`http.api`** reflect origin work. Repeated catalog HTML URLs reuse an in-process shell cache on origin (header still personalized per request).
 
 ## Files
 

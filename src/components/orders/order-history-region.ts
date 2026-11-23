@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import type { LivePatch } from "../../lib/datastar";
 import type { OrderHistoryRow } from "../../db/queries";
+import type { LivePatch } from "../../lib/datastar";
 import { groupOrderHistory, HistoryOrderGroup } from "./history-order";
 
 export function OrderHistoryLede(rows: OrderHistoryRow[]) {

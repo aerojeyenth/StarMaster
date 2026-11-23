@@ -1,3 +1,4 @@
+import { clearPageRenderCache } from "../lib/page-render-cache";
 import { db, getMeta, setMeta } from "./client";
 import { LruCache } from "./lru";
 import type { Category, Collection, Subcategory, Subcollection } from "./types";
@@ -113,6 +114,7 @@ function loadNavSnapshot(seededAt: string | null): CatalogSnapshot {
 function clearDerivedCaches(): void {
   categoryTreeCache.clear();
   subcategoryBySlugCache.clear();
+  clearPageRenderCache();
 }
 
 /** Sidebar / home taxonomy. Reloads when meta.seeded_at changes. */

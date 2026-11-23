@@ -176,6 +176,12 @@ export function ArchitecturePage() {
               versioned JS.
             </li>
             <li>
+              Catalog HTML keeps an in-process shell cache (<code>page-render-cache.ts</code>):
+              shared chrome and <code>&lt;main&gt;</code> reuse a rendered string per URL; the
+              header (cart badge + auth), CSP nonce, and <code>tab_id</code> are spliced per
+              request. Disable with <code>PAGE_RENDER_CACHE=false</code>.
+            </li>
+            <li>
               SSE handlers disable Bun per-request idle timeout; the server default
               (<code>HTTP_IDLE_TIMEOUT_SECONDS</code>) applies to ordinary HTTP.
             </li>

@@ -1,5 +1,8 @@
+import type { Context } from "hono";
 import { Hono } from "hono";
-import { layout } from "../components/layout/document";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { type LayoutOpts, layout } from "../components/layout/document";
+import { getCatalogSnapshot } from "../db/catalog-cache";
 import { isCatalogReady } from "../db/client";
 import {
   findUserByTabId,
@@ -23,6 +26,13 @@ import {
   collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
 import { metaDescription } from "../lib/html";
+import { htmlString } from "../lib/html-string";
+import {
+  getCachedPage,
+  PAGE_NONCE_PLACEHOLDER,
+  PAGE_TAB_ID_PLACEHOLDER,
+  personalizeCachedPage,
+} from "../lib/page-render-cache";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
 import { CollectionPage } from "../pages/collection";
@@ -66,6 +76,48 @@ function pageContext(c: {
   };
 }
 
+type CatalogLayoutOpts = Omit<
+  LayoutOpts,
+  "user" | "tabId" | "nonce" | "cartCount" | "collections" | "omitHeader"
+>;
+
+/** In-process shell cache for catalog pages; header/nonce/tabId spliced per request. */
+function replyCatalogHtml(
+  c: Context<{ Variables: AppVariables }>,
+  logicalKey: string,
+  opts: CatalogLayoutOpts,
+  status: ContentfulStatusCode = 200,
+) {
+  const ctx = pageContext(c);
+  const withSidebar = opts.withSidebar !== false;
+  const seededAt = getCatalogSnapshot().seededAt;
+  const cacheKey = `${seededAt ?? "none"}|${logicalKey}`;
+
+  const cached = getCachedPage(cacheKey, () =>
+    htmlString(
+      layout({
+        ...opts,
+        user: null,
+        tabId: PAGE_TAB_ID_PLACEHOLDER,
+        nonce: PAGE_NONCE_PLACEHOLDER,
+        cartCount: 0,
+        collections: getCollections(),
+        omitHeader: true,
+      }),
+    ),
+  );
+
+  const body = personalizeCachedPage(cached, {
+    nonce: ctx.nonce,
+    tabId: ctx.tabId,
+    user: ctx.user,
+    cartCount: ctx.cartCount,
+    withSidebar,
+  });
+
+  return c.html(body, status);
+}
+
 pages.get("/", (c) => {
   if (!isCatalogReady()) {
     return c.html(
@@ -82,29 +134,23 @@ pages.get("/", (c) => {
   }
 
   const { collections, productCount } = getHomeCatalog();
-  return c.html(
-    layout({
-      ...pageContext(c),
-      description: metaDescription(
-        `Explore ${productCount.toLocaleString()} products across ${collections.length} collections on StarMaster.`,
-      ),
-      body: HomePage(collections, productCount),
-    }),
-  );
+  return replyCatalogHtml(c, "home", {
+    description: metaDescription(
+      `Explore ${productCount.toLocaleString()} products across ${collections.length} collections on StarMaster.`,
+    ),
+    body: HomePage(collections, productCount),
+  });
 });
 
 pages.get("/architecture", (c) => {
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: "Architecture",
-      description: metaDescription(
-        "How StarMaster is built—server routing, catalog data, and interactive UI patterns.",
-      ),
-      withSidebar: false,
-      body: ArchitecturePage(),
-    }),
-  );
+  return replyCatalogHtml(c, "architecture", {
+    title: "Architecture",
+    description: metaDescription(
+      "How StarMaster is built—server routing, catalog data, and interactive UI patterns.",
+    ),
+    withSidebar: false,
+    body: ArchitecturePage(),
+  });
 });
 
 pages.get("/order", (c) => {
@@ -147,13 +193,14 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
   const product = getProductDetails(productSlug);
 
   if (!product) {
-    return c.html(
-      layout({
-        ...pageContext(c),
+    return replyCatalogHtml(
+      c,
+      `product-404:${productSlug}`,
+      {
         title: "Not Found",
         description: metaDescription("The product you requested could not be found on StarMaster."),
         body: NotFoundPage("Product not found"),
-      }),
+      },
       404,
     );
   }
@@ -161,22 +208,19 @@ pages.get("/products/:category/:subcategory/:product", (c) => {
   const related = getRelatedProducts(subcategory, product.slug);
   const activeCollectionSlug = collectionSlugForCategorySlug(category);
 
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: product.name,
-      description: metaDescription(`${product.name}. ${product.description}`),
-      liveProfile: "product",
-      breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
-      ...(activeCollectionSlug
-        ? {
-            activeCollectionSlug,
-            activeCollectionAriaCurrent: "location" as const,
-          }
-        : {}),
-      body: ProductPage(category, subcategory, product, related),
-    }),
-  );
+  return replyCatalogHtml(c, `product:${product.slug}`, {
+    title: product.name,
+    description: metaDescription(`${product.name}. ${product.description}`),
+    liveProfile: "product",
+    breadcrumbs: breadcrumbsForProduct(category, subcategory, product),
+    ...(activeCollectionSlug
+      ? {
+          activeCollectionSlug,
+          activeCollectionAriaCurrent: "location" as const,
+        }
+      : {}),
+    body: ProductPage(category, subcategory, product, related),
+  });
 });
 
 pages.get("/products/:category/:subcategory", (c) => {
@@ -185,38 +229,36 @@ pages.get("/products/:category/:subcategory", (c) => {
   const details = getSubcategoryDetails(subcategorySlug);
 
   if (!details) {
-    return c.html(
-      layout({
-        ...pageContext(c),
+    return replyCatalogHtml(
+      c,
+      `subcategory-404:${category}:${subcategorySlug}`,
+      {
         title: "Not Found",
         description: metaDescription(
           "The subcategory you requested could not be found on StarMaster.",
         ),
         body: NotFoundPage("Subcategory not found"),
-      }),
+      },
       404,
     );
   }
 
   const activeCollectionSlug = collectionSlugForCategorySlug(category);
 
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: details.subcategory.name,
-      description: metaDescription(
-        `Browse ${details.subcategory.product_count.toLocaleString()} products in ${details.subcategory.name} on StarMaster.`,
-      ),
-      breadcrumbs: breadcrumbsForSubcategory(category, details.subcategory),
-      ...(activeCollectionSlug
-        ? {
-            activeCollectionSlug,
-            activeCollectionAriaCurrent: "location" as const,
-          }
-        : {}),
-      body: SubcategoryPage(category, details.subcategory, details.products),
-    }),
-  );
+  return replyCatalogHtml(c, `subcategory:${category}:${subcategorySlug}`, {
+    title: details.subcategory.name,
+    description: metaDescription(
+      `Browse ${details.subcategory.product_count.toLocaleString()} products in ${details.subcategory.name} on StarMaster.`,
+    ),
+    breadcrumbs: breadcrumbsForSubcategory(category, details.subcategory),
+    ...(activeCollectionSlug
+      ? {
+          activeCollectionSlug,
+          activeCollectionAriaCurrent: "location" as const,
+        }
+      : {}),
+    body: SubcategoryPage(category, details.subcategory, details.products),
+  });
 });
 
 pages.get("/products/:category", (c) => {
@@ -224,38 +266,36 @@ pages.get("/products/:category", (c) => {
   const details = getCategoryDetails(categorySlug);
 
   if (!details) {
-    return c.html(
-      layout({
-        ...pageContext(c),
+    return replyCatalogHtml(
+      c,
+      `category-404:${categorySlug}`,
+      {
         title: "Not Found",
         description: metaDescription(
           "The category you requested could not be found on StarMaster.",
         ),
         body: NotFoundPage("Category not found"),
-      }),
+      },
       404,
     );
   }
 
   const activeCollectionSlug = collectionSlugForCategorySlug(categorySlug);
 
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: details.category.name,
-      description: metaDescription(
-        `Browse ${details.category.product_count.toLocaleString()} products in ${details.category.name} on StarMaster.`,
-      ),
-      breadcrumbs: breadcrumbsForCategory(details.category),
-      ...(activeCollectionSlug
-        ? {
-            activeCollectionSlug,
-            activeCollectionAriaCurrent: "location" as const,
-          }
-        : {}),
-      body: CategoryPage(details.category, details.subcollections),
-    }),
-  );
+  return replyCatalogHtml(c, `category:${categorySlug}`, {
+    title: details.category.name,
+    description: metaDescription(
+      `Browse ${details.category.product_count.toLocaleString()} products in ${details.category.name} on StarMaster.`,
+    ),
+    breadcrumbs: breadcrumbsForCategory(details.category),
+    ...(activeCollectionSlug
+      ? {
+          activeCollectionSlug,
+          activeCollectionAriaCurrent: "location" as const,
+        }
+      : {}),
+    body: CategoryPage(details.category, details.subcollections),
+  });
 });
 
 pages.get("/:collection", (c) => {
@@ -268,30 +308,28 @@ pages.get("/:collection", (c) => {
 
   const details = getCollectionDetails(slug);
   if (!details) {
-    return c.html(
-      layout({
-        ...pageContext(c),
+    return replyCatalogHtml(
+      c,
+      `collection-404:${slug}`,
+      {
         title: "Not Found",
         description: metaDescription(
           "The collection you requested could not be found on StarMaster.",
         ),
         body: NotFoundPage("Collection not found"),
-      }),
+      },
       404,
     );
   }
 
-  return c.html(
-    layout({
-      ...pageContext(c),
-      title: details.collection.name,
-      description: metaDescription(
-        `Shop the ${details.collection.name} collection—${details.categories.length} categories on StarMaster.`,
-      ),
-      breadcrumbs: breadcrumbsForCollection(details.collection),
-      activeCollectionSlug: details.collection.slug,
-      activeCollectionAriaCurrent: "page",
-      body: CollectionPage(details.collection, details.categories),
-    }),
-  );
+  return replyCatalogHtml(c, `collection:${slug}`, {
+    title: details.collection.name,
+    description: metaDescription(
+      `Shop the ${details.collection.name} collection—${details.categories.length} categories on StarMaster.`,
+    ),
+    breadcrumbs: breadcrumbsForCollection(details.collection),
+    activeCollectionSlug: details.collection.slug,
+    activeCollectionAriaCurrent: "page",
+    body: CollectionPage(details.collection, details.categories),
+  });
 });

@@ -5,7 +5,7 @@
  * Optional: STATIC_CDN_BASE_URL, IMAGE_CDN_BASE_URL, CDN_PURGE_BATCH_SIZE
  */
 
-import { STARMASTER_CDN_ORIGIN, imageCdnBase, staticCdnBase } from "../src/lib/cdn";
+import { imageCdnBase, STARMASTER_CDN_ORIGIN, staticCdnBase } from "../src/lib/cdn";
 
 const DEFAULT_STATIC_BASE = `${STARMASTER_CDN_ORIGIN}/static`;
 const DEFAULT_IMAGE_BASE = `${STARMASTER_CDN_ORIGIN}/img`;
@@ -88,8 +88,10 @@ export async function purgeCdnUrls(urls: string[]): Promise<number> {
 
     if (!res.ok || !body.success) {
       const msg =
-        body.errors?.map((e) => e.message).filter(Boolean).join("; ") ||
-        `${res.status} ${res.statusText}`;
+        body.errors
+          ?.map((e) => e.message)
+          .filter(Boolean)
+          .join("; ") || `${res.status} ${res.statusText}`;
       console.error(`[cf-purge] batch failed (${batch.length} urls): ${msg}`);
       process.exit(1);
     }
