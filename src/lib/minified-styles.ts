@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { transform } from "lightningcss";
+import { absolutizeFontUrlsInCss } from "./fonts";
 import { writeStaticSidecars } from "./static-sidecars";
 
 /** Set `STYLES_MINIFY=0` to serve raw `public/styles.css` (e.g. debugging in Network tab). */
@@ -13,6 +14,12 @@ type StylesCache = {
 };
 
 let cache: StylesCache | undefined;
+
+function finalizeCssBody(code: Uint8Array, mtimeMs: number): StylesCache {
+  const text = absolutizeFontUrlsInCss(new TextDecoder().decode(code));
+  const body = new TextEncoder().encode(text);
+  return { mtimeMs, body, etag: etagFor(body, mtimeMs) };
+}
 
 function etagFor(body: Uint8Array, mtimeMs: number): string {
   const digest = Bun.hash(body).toString(16);
@@ -30,8 +37,8 @@ async function rebuildCache(): Promise<void> {
   const { body: raw, mtimeMs } = await rawStylesBytes();
 
   if (process.env.STYLES_MINIFY === "0") {
-    cache = { mtimeMs, body: raw, etag: etagFor(raw, mtimeMs) };
-    await writeStaticSidecars("styles.css", raw);
+    cache = finalizeCssBody(raw, mtimeMs);
+    await writeStaticSidecars("styles.css", cache.body);
     return;
   }
 
@@ -44,12 +51,12 @@ async function rebuildCache(): Promise<void> {
     for (const warning of result.warnings) {
       console.warn(`[styles.css] ${warning.message}`);
     }
-    cache = { mtimeMs, body: result.code, etag: etagFor(result.code, mtimeMs) };
-    await writeStaticSidecars("styles.css", result.code);
+    cache = finalizeCssBody(result.code, mtimeMs);
+    await writeStaticSidecars("styles.css", cache.body);
   } catch (error) {
     console.error("[styles.css] minify failed, serving raw:", error);
-    cache = { mtimeMs, body: raw, etag: etagFor(raw, mtimeMs) };
-    await writeStaticSidecars("styles.css", raw);
+    cache = finalizeCssBody(raw, mtimeMs);
+    await writeStaticSidecars("styles.css", cache.body);
   }
 }
 

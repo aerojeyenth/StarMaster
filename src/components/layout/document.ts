@@ -1,7 +1,8 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
-import { cdnPreconnectOrigins, staticSrc } from "../../lib/cdn";
+import { cdnPreconnectOrigins, fontSrc, staticSrc } from "../../lib/cdn";
+import { PRELOAD_FONTS, STYLES_CACHE_VERSION } from "../../lib/fonts";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
@@ -77,6 +78,15 @@ export function layout(opts: LayoutOpts) {
     html`<link rel="preconnect" href="${origin}" />`,
     html`<link rel="preconnect" href="${origin}" crossorigin />`,
   ])}
+  ${PRELOAD_FONTS.map(
+    (file) =>
+      html`<link
+        rel="preload"
+        href="${fontSrc(file)}"
+        as="font"
+        type="font/woff2"
+      />`,
+  )}
   <script type="speculationrules" nonce="${nonce}">
   {
     "tag": "starmaster-prerender",
@@ -121,7 +131,7 @@ export function layout(opts: LayoutOpts) {
     })();
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
-  <link rel="preload" href="${staticSrc("styles.css", "40")}" as="style" />
+  <link rel="preload" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" as="style" />
   <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
   ${
     needsPersistScrollPlugin
@@ -132,7 +142,7 @@ export function layout(opts: LayoutOpts) {
         />`
       : raw("")
   }
-  <link rel="stylesheet" href="${staticSrc("styles.css", "40")}" />
+  <link rel="stylesheet" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import(${raw(JSON.stringify(staticSrc("popover.min.js")))});

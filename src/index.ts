@@ -191,6 +191,8 @@ app.get("/fonts/:name", async (c) => {
   return c.body(file, 200, {
     "Content-Type": "font/woff2",
     "Cache-Control": CACHE_IMMUTABLE,
+    /** CDN-hosted `styles.css` still references these URLs via `APP_ORIGIN`. */
+    "Access-Control-Allow-Origin": "*",
   });
 });
 

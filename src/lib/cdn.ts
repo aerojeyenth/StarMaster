@@ -39,6 +39,12 @@ export function staticSrc(file: string, version?: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 }
 
+/** Latin WOFF2 on the app origin (same site as HTML for browser font cache). */
+export function fontSrc(file: string): string {
+  const name = file.startsWith("/") ? file.slice(1) : file;
+  return `/fonts/${name}`;
+}
+
 function originsFromCommaList(raw: string | undefined): string[] {
   const origins: string[] = [];
   if (!raw?.trim()) return origins;

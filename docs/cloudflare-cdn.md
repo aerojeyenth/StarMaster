@@ -130,11 +130,12 @@ curl -s "https://your-app/..." | grep -E 'cdn\.|styles\.css'
 
 ## App code (in repo)
 
-- [`src/lib/cdn.ts`](../src/lib/cdn.ts) — `staticSrc`, `cdnAllowedOrigins`, `placeholderSrc`
+- [`src/lib/cdn.ts`](../src/lib/cdn.ts) — `staticSrc`, `fontSrc`, `cdnAllowedOrigins`, `placeholderSrc`
+- **Fonts** — WOFF2 is served from the app (`GET /fonts/*`, long-lived cache), not R2. Minified `styles.css` on the CDN uses absolute `APP_ORIGIN/fonts/…` URLs so font fetches are same-site with HTML and cache reliably in the browser.
 - [`src/lib/images.ts`](../src/lib/images.ts) — flat WebP filenames when `IMAGE_CDN_BASE_URL` is set
 - [`src/components/layout/document.ts`](../src/components/layout/document.ts) — CDN static URLs; `preconnect` to configured CDN origin(s) when `STATIC_CDN_BASE_URL` / `IMAGE_CDN_BASE_URL` are set
 - [`src/index.ts`](../src/index.ts) — CSP allows CDN origin
 - [`scripts/sync-r2.ts`](../scripts/sync-r2.ts) — `bun run sync:cdn`
 - [`scripts/cf-purge-cache.ts`](../scripts/cf-purge-cache.ts) — zone purge after uploads
 
-Bump `staticSrc("styles.css", "29")` in `document.ts` when CSS changes.
+Bump `STYLES_CACHE_VERSION` in [`src/lib/fonts.ts`](../src/lib/fonts.ts) when CSS changes.
