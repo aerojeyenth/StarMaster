@@ -13,149 +13,167 @@ export function AnalyticsPage(nonce: string) {
     >
       <header class="analytics-hero">
         <div class="analytics-hero-copy">
-          <p class="analytics-eyebrow">StarMaster ops</p>
+          <p class="analytics-eyebrow">Operations</p>
           <h1 id="main-heading" tabindex="-1">Live analytics</h1>
           <p class="analytics-hero-lede">
-            Process health, traffic, and latency from a single in-memory feed. Every open tab shares
-            one <code>/analytics/stream</code> channel—patches land here every few seconds.
+            Single-process health, traffic, and latency from an in-memory feed. Every dashboard tab
+            shares one <code>/analytics/stream</code> channel—patches arrive every few seconds.
           </p>
         </div>
-        <div class="analytics-status" role="status">
-          <span class="analytics-status-dot" aria-hidden="true"></span>
-          <span class="analytics-status-label">Streaming</span>
-        </div>
+        <aside class="analytics-hero-rail" aria-label="Dashboard stream">
+          <div class="analytics-status" role="status">
+            <span class="analytics-status-dot" aria-hidden="true"></span>
+            <span class="analytics-status-label">Streaming</span>
+          </div>
+        </aside>
       </header>
 
-      <section class="analytics-panel analytics-panel--charts" aria-labelledby="analytics-charts-heading">
-        <div class="analytics-panel-head">
-          <div>
-            <h2 id="analytics-charts-heading">Trends</h2>
-            <p class="analytics-panel-desc">
-              Rolling sparklines from the same histogram buffers as health checks.
-            </p>
-          </div>
-        </div>
-        <div class="analytics-chart-grid" aria-label="Live charts">
-          <div id="analytics-sparkline-page" class="analytics-chart-card" role="img" aria-label="HTTP page p50">
-            <div class="analytics-chart-head">
-              <span class="analytics-chart-label">HTTP page p50</span>
-              <span class="analytics-chart-value">—</span>
-            </div>
-            <div class="analytics-chart-canvas" aria-hidden="true"></div>
-          </div>
-          <div id="analytics-sparkline-rss" class="analytics-chart-card" role="img" aria-label="Process RSS">
-            <div class="analytics-chart-head">
-              <span class="analytics-chart-label">Process RSS</span>
-              <span class="analytics-chart-value">—</span>
-            </div>
-            <div class="analytics-chart-canvas" aria-hidden="true"></div>
-          </div>
-          <div id="analytics-sparkline-sse" class="analytics-chart-card" role="img" aria-label="SSE connections">
-            <div class="analytics-chart-head">
-              <span class="analytics-chart-label">SSE connections</span>
-              <span class="analytics-chart-value">—</span>
-            </div>
-            <div class="analytics-chart-canvas" aria-hidden="true"></div>
-          </div>
-        </div>
+      <section class="analytics-metrics analytics-metrics--strip" aria-label="Key metrics">
+        <article class="analytics-metric analytics-metric--lead">
+          <span class="analytics-metric-kicker">Audience</span>
+          <h2 class="analytics-metric-title">Active viewers</h2>
+          <p class="analytics-metric-hint">HTML pageviews in the last 45s</p>
+          <p id="analytics-kpi-viewers" class="analytics-metric-value">—</p>
+        </article>
+        <article class="analytics-metric analytics-metric--lead">
+          <span class="analytics-metric-kicker">Traffic</span>
+          <h2 class="analytics-metric-title">Page views</h2>
+          <p class="analytics-metric-hint">Total HTML responses</p>
+          <p id="analytics-kpi-pageviews" class="analytics-metric-value">—</p>
+        </article>
+        <article class="analytics-metric">
+          <span class="analytics-metric-kicker">Compute</span>
+          <h2 class="analytics-metric-title">Process CPU</h2>
+          <p class="analytics-metric-hint">Since last tick</p>
+          <p id="analytics-kpi-cpu" class="analytics-metric-value">—</p>
+        </article>
+        <article class="analytics-metric">
+          <span class="analytics-metric-kicker">Memory</span>
+          <h2 class="analytics-metric-title">Process RSS</h2>
+          <p class="analytics-metric-hint">Resident set size</p>
+          <p id="analytics-kpi-rss" class="analytics-metric-value">—</p>
+        </article>
+        <article class="analytics-metric">
+          <span class="analytics-metric-kicker">Realtime</span>
+          <h2 class="analytics-metric-title">SSE connections</h2>
+          <p class="analytics-metric-hint">Cart live + dashboard</p>
+          <p id="analytics-kpi-sse" class="analytics-metric-value">—</p>
+        </article>
+        <article class="analytics-metric">
+          <span class="analytics-metric-kicker">Host</span>
+          <h2 class="analytics-metric-title">Load average</h2>
+          <p class="analytics-metric-hint">1m · 5m · 15m</p>
+          <p id="analytics-kpi-load" class="analytics-metric-value analytics-metric-value--subtle">—</p>
+        </article>
       </section>
 
-      <section class="analytics-playground" aria-labelledby="analytics-globe-heading">
-        <header class="analytics-playground-intro">
-          <p class="analytics-playground-eyebrow">Playground</p>
-          <h2 id="analytics-globe-heading">Live presence</h2>
-          <p class="analytics-playground-lede">
-            Mock city assignment from tab IDs—not GeoIP. Drag the globe; scroll or use zoom to match density to your
-            screen.
-          </p>
-        </header>
-        <div class="analytics-globe-split">
-          <div class="analytics-playground-stage">
-            <div class="analytics-globe-glow">
-              <div class="analytics-globe-shell">
-                <canvas
-                  id="analytics-globe"
-                  width="512"
-                  height="512"
-                  aria-label="Interactive globe. Drag to rotate, scroll to zoom, or use the zoom controls."
-                  role="img"
-                ></canvas>
+      <div class="analytics-bento">
+        <section
+          class="analytics-panel analytics-panel--charts"
+          aria-labelledby="analytics-charts-heading"
+        >
+          <div class="analytics-panel-head">
+            <div>
+              <h2 id="analytics-charts-heading">Trends</h2>
+              <p class="analytics-panel-desc">
+                Rolling sparklines from the same buffers as health checks.
+              </p>
+            </div>
+          </div>
+          <div class="analytics-chart-grid" aria-label="Live charts">
+            <div id="analytics-sparkline-page" class="analytics-chart-card" role="img" aria-label="HTTP page p50">
+              <div class="analytics-chart-head">
+                <span class="analytics-chart-label">HTTP page p50</span>
+                <span class="analytics-chart-value">—</span>
+              </div>
+              <div class="analytics-chart-canvas" aria-hidden="true"></div>
+            </div>
+            <div id="analytics-sparkline-rss" class="analytics-chart-card" role="img" aria-label="Process RSS">
+              <div class="analytics-chart-head">
+                <span class="analytics-chart-label">Process RSS</span>
+                <span class="analytics-chart-value">—</span>
+              </div>
+              <div class="analytics-chart-canvas" aria-hidden="true"></div>
+            </div>
+            <div
+              id="analytics-sparkline-sse"
+              class="analytics-chart-card"
+              role="img"
+              aria-label="SSE connections"
+            >
+              <div class="analytics-chart-head">
+                <span class="analytics-chart-label">SSE connections</span>
+                <span class="analytics-chart-value">—</span>
+              </div>
+              <div class="analytics-chart-canvas" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="analytics-playground" aria-labelledby="analytics-globe-heading">
+          <header class="analytics-playground-intro">
+            <p class="analytics-playground-eyebrow">Presence</p>
+            <h2 id="analytics-globe-heading">Live map</h2>
+            <p class="analytics-playground-lede">
+              Mock city pins from tab IDs—not GeoIP. Drag the globe; scroll or use zoom controls.
+            </p>
+          </header>
+          <div class="analytics-globe-split">
+            <div class="analytics-playground-stage">
+              <div class="analytics-globe-glow">
+                <div class="analytics-globe-shell">
+                  <canvas
+                    id="analytics-globe"
+                    width="512"
+                    height="512"
+                    aria-label="Interactive globe. Drag to rotate, scroll to zoom, or use the zoom controls."
+                    role="img"
+                  ></canvas>
+                </div>
+              </div>
+              <div class="analytics-globe-controls" role="group" aria-label="Globe zoom">
+                <button type="button" class="analytics-globe-btn" data-globe-zoom="out" aria-label="Zoom out">
+                  −
+                </button>
+                <span id="analytics-globe-zoom-level" class="analytics-globe-zoom-level" aria-live="polite"
+                  >100%</span
+                >
+                <button type="button" class="analytics-globe-btn" data-globe-zoom="in" aria-label="Zoom in">
+                  +
+                </button>
+                <button type="button" class="analytics-globe-btn analytics-globe-btn--ghost" data-globe-zoom="reset">
+                  Reset
+                </button>
               </div>
             </div>
-            <div class="analytics-globe-controls" role="group" aria-label="Globe zoom">
-              <button type="button" class="analytics-globe-btn" data-globe-zoom="out" aria-label="Zoom out">
-                −
-              </button>
-              <span id="analytics-globe-zoom-level" class="analytics-globe-zoom-level" aria-live="polite">100%</span>
-              <button type="button" class="analytics-globe-btn" data-globe-zoom="in" aria-label="Zoom in">
-                +
-              </button>
-              <button type="button" class="analytics-globe-btn analytics-globe-btn--ghost" data-globe-zoom="reset">
-                Reset
-              </button>
+            <aside class="analytics-viewers-panel" aria-labelledby="analytics-viewers-heading">
+              <h3 id="analytics-viewers-heading" class="analytics-viewers-panel-title">Viewers</h3>
+              <p class="analytics-viewers-panel-desc">Sessions with HTML pageviews in the last 45s</p>
+              <ul id="analytics-viewer-list" class="analytics-viewer-list analytics-viewer-list--playground">
+                <li class="analytics-viewer-empty">Connecting…</li>
+              </ul>
+            </aside>
+          </div>
+          <script type="application/json" id="analytics-viewers-json">[]</script>
+        </section>
+
+        <section
+          class="analytics-panel analytics-panel--latency"
+          aria-labelledby="analytics-perf-heading"
+        >
+          <div class="analytics-panel-head">
+            <div>
+              <h2 id="analytics-perf-heading">Latency percentiles</h2>
+              <p class="analytics-panel-desc">
+                In-process histograms; mirrors <code>/healthz/perf</code>.
+              </p>
             </div>
           </div>
-          <aside class="analytics-viewers-panel" aria-labelledby="analytics-viewers-heading">
-            <h3 id="analytics-viewers-heading" class="analytics-viewers-panel-title">Viewers</h3>
-            <p class="analytics-viewers-panel-desc">Sessions with HTML pageviews in the last 45s</p>
-            <ul id="analytics-viewer-list" class="analytics-viewer-list analytics-viewer-list--playground">
-              <li class="analytics-viewer-empty">Connecting…</li>
-            </ul>
-          </aside>
-        </div>
-        <script type="application/json" id="analytics-viewers-json">[]</script>
-      </section>
-
-      <section class="analytics-metrics analytics-metrics--strip" aria-label="Key metrics">
-          <article class="analytics-metric analytics-metric--lead">
-            <span class="analytics-metric-kicker">Audience</span>
-            <h2 class="analytics-metric-title">Active viewers</h2>
-            <p class="analytics-metric-hint">HTML pageviews in the last 45s</p>
-            <p id="analytics-kpi-viewers" class="analytics-metric-value">—</p>
-          </article>
-          <article class="analytics-metric analytics-metric--lead">
-            <span class="analytics-metric-kicker">Traffic</span>
-            <h2 class="analytics-metric-title">Page views</h2>
-            <p class="analytics-metric-hint">Total HTML responses</p>
-            <p id="analytics-kpi-pageviews" class="analytics-metric-value">—</p>
-          </article>
-          <article class="analytics-metric">
-            <span class="analytics-metric-kicker">Compute</span>
-            <h2 class="analytics-metric-title">Process CPU</h2>
-            <p class="analytics-metric-hint">Since last tick</p>
-            <p id="analytics-kpi-cpu" class="analytics-metric-value">—</p>
-          </article>
-          <article class="analytics-metric">
-            <span class="analytics-metric-kicker">Memory</span>
-            <h2 class="analytics-metric-title">Process RSS</h2>
-            <p class="analytics-metric-hint">Resident set size</p>
-            <p id="analytics-kpi-rss" class="analytics-metric-value">—</p>
-          </article>
-          <article class="analytics-metric">
-            <span class="analytics-metric-kicker">Realtime</span>
-            <h2 class="analytics-metric-title">SSE connections</h2>
-            <p class="analytics-metric-hint">Cart live + dashboard</p>
-            <p id="analytics-kpi-sse" class="analytics-metric-value">—</p>
-          </article>
-          <article class="analytics-metric">
-            <span class="analytics-metric-kicker">Host</span>
-            <h2 class="analytics-metric-title">Load average</h2>
-            <p class="analytics-metric-hint">1m · 5m · 15m</p>
-            <p id="analytics-kpi-load" class="analytics-metric-value analytics-metric-value--subtle">—</p>
-          </article>
-      </section>
-
-      <section class="analytics-panel analytics-panel--latency" aria-labelledby="analytics-perf-heading">
-        <div class="analytics-panel-head">
-          <div>
-            <h2 id="analytics-perf-heading">Latency percentiles</h2>
-            <p class="analytics-panel-desc">In-process metrics; same data as <code>/healthz/perf</code>.</p>
+          <div id="analytics-perf-table-wrap" class="analytics-perf-wrap">
+            <p class="analytics-viewer-empty">Waiting for stream…</p>
           </div>
-        </div>
-        <div id="analytics-perf-table-wrap" class="analytics-perf-wrap">
-          <p class="analytics-viewer-empty">Waiting for stream…</p>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
     <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "8")}"></script>
   `;
