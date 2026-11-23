@@ -1,7 +1,6 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { transform } from "lightningcss";
-import { absolutizeFontUrlsInCss } from "./fonts";
 import { writeStaticSidecars } from "./static-sidecars";
 
 /** Set `STYLES_MINIFY=0` to serve raw `public/styles.css` (e.g. debugging in Network tab). */
@@ -16,9 +15,7 @@ type StylesCache = {
 let cache: StylesCache | undefined;
 
 function finalizeCssBody(code: Uint8Array, mtimeMs: number): StylesCache {
-  const text = absolutizeFontUrlsInCss(new TextDecoder().decode(code));
-  const body = new TextEncoder().encode(text);
-  return { mtimeMs, body, etag: etagFor(body, mtimeMs) };
+  return { mtimeMs, body: code, etag: etagFor(code, mtimeMs) };
 }
 
 function etagFor(body: Uint8Array, mtimeMs: number): string {

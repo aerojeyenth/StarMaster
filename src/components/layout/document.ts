@@ -1,8 +1,8 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
-import { cdnPreconnectOrigins, fontSrc, staticSrc } from "../../lib/cdn";
-import { PRELOAD_FONTS, STYLES_CACHE_VERSION } from "../../lib/fonts";
+import { cdnPreconnectOrigins, staticSrc } from "../../lib/cdn";
+import { STYLES_CACHE_VERSION } from "../../lib/fonts";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
@@ -78,15 +78,6 @@ export function layout(opts: LayoutOpts) {
     html`<link rel="preconnect" href="${origin}" />`,
     html`<link rel="preconnect" href="${origin}" crossorigin />`,
   ])}
-  ${PRELOAD_FONTS.map(
-    (file) =>
-      html`<link
-        rel="preload"
-        href="${fontSrc(file)}"
-        as="font"
-        type="font/woff2"
-      />`,
-  )}
   <script type="speculationrules" nonce="${nonce}">
   {
     "tag": "starmaster-prefetch",
