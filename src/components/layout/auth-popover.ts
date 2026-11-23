@@ -17,6 +17,7 @@ export function AuthPopover(user: AuthUser | null) {
           popovertarget="auth-panel"
           style="anchor-name: --auth-trigger"
           aria-label=${`Account menu for ${user.username}`}
+          aria-haspopup="dialog"
         >
           <span class="auth-avatar" aria-hidden="true">${initials}</span>
         </button>
@@ -27,10 +28,20 @@ export function AuthPopover(user: AuthUser | null) {
           style="position-anchor: --auth-trigger"
           aria-labelledby=${usernameId}
         >
-          <div class="auth-account-menu">
-            <p id=${usernameId} class="auth-account-name">${escapeHtml(user.username)}</p>
-            <form method="post" action="/auth/logout">
-              <button type="submit" class="auth-sign-out">Sign out</button>
+          <div class="auth-account-card">
+            <header class="auth-account-head">
+              <span class="auth-avatar auth-avatar--lg" aria-hidden="true">${initials}</span>
+              <div class="auth-account-meta">
+                <p id=${usernameId} class="auth-account-name">${escapeHtml(user.username)}</p>
+                <p class="auth-account-status">Signed in</p>
+              </div>
+            </header>
+            <nav class="auth-account-nav" aria-label="Account shortcuts">
+              <a href="/order-history" class="auth-account-link icon-start">Order history</a>
+              <a href="/order" class="auth-account-link icon-start">Cart</a>
+            </nav>
+            <form method="post" action="/auth/logout" class="auth-account-footer">
+              <button type="submit" class="auth-account-sign-out icon-start">Sign out</button>
             </form>
           </div>
         </div>
