@@ -1248,20 +1248,31 @@ input {
 }
 
 .breadcrumb {
+  --breadcrumb-row-gap: 0.15rem;
+  --breadcrumb-link-pad-block: 0.15rem;
   margin-block: var(--space-3) var(--space-4);
 }
 
 .breadcrumb > ol {
+  /* 2.8em = two lines at line-height 1.4; pad/gap match link padding and flex row-gap */
+  --breadcrumb-track-size: calc(
+    2.8em + var(--breadcrumb-row-gap) + 4 * var(--breadcrumb-link-pad-block)
+  );
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   align-items: center;
-  gap: 0.15rem 0.35rem;
+  gap: var(--breadcrumb-row-gap) 0.35rem;
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 0.8125rem;
   line-height: 1.4;
   color: var(--muted);
+  block-size: var(--breadcrumb-track-size);
+  min-block-size: var(--breadcrumb-track-size);
+  max-block-size: var(--breadcrumb-track-size);
+  overflow: hidden;
 }
 
 .breadcrumb > ol > li {
@@ -1285,7 +1296,7 @@ input {
   display: inline-flex;
   align-items: center;
   min-inline-size: 0;
-  padding-block: 0.15rem;
+  padding-block: var(--breadcrumb-link-pad-block, 0.15rem);
   max-inline-size: min(100%, 16rem);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2991,13 +3002,14 @@ input {
 }
 
 @media (max-width: 767px) {
-  .breadcrumb > ol {
-    font-size: 0.75rem;
-    gap: 0.1rem 0.3rem;
+  .breadcrumb {
+    --breadcrumb-row-gap: 0.1rem;
+    --breadcrumb-link-pad-block: 0.1rem;
   }
 
-  .breadcrumb > ol > li > a {
-    padding-block: 0.1rem;
+  .breadcrumb > ol {
+    font-size: 0.75rem;
+    gap: var(--breadcrumb-row-gap) 0.3rem;
   }
 
   .breadcrumb > ol > li:not(:last-child) > a {
