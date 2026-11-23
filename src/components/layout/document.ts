@@ -121,7 +121,7 @@ export function layout(opts: LayoutOpts) {
     })();
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
-  <link rel="preload" href="${staticSrc("styles.css", "39")}" as="style" />
+  <link rel="preload" href="${staticSrc("styles.css", "40")}" as="style" />
   <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
   ${
     needsPersistScrollPlugin
@@ -132,7 +132,7 @@ export function layout(opts: LayoutOpts) {
         />`
       : raw("")
   }
-  <link rel="stylesheet" href="${staticSrc("styles.css", "39")}" />
+  <link rel="stylesheet" href="${staticSrc("styles.css", "40")}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
