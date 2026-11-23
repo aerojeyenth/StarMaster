@@ -30,6 +30,10 @@ export type LayoutOpts = {
   activeCollectionSlug?: string;
   activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
   persistScroll?: PersistScrollTarget[];
+  /** Sticky header with logo only — no search, cart, or auth. */
+  logoOnlyHeader?: boolean;
+  /** Subscribe to `GET /live` on `<body>` (cart badge, etc.). */
+  liveSubscribe?: boolean;
 };
 
 export function layout(opts: LayoutOpts) {
@@ -38,8 +42,9 @@ export function layout(opts: LayoutOpts) {
   const withSidebar = opts.withSidebar !== false;
   const nonce = opts.nonce;
   const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
+  const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = raw(`data-init="@get('${livePath}')"`);
+  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -74,15 +79,24 @@ export function layout(opts: LayoutOpts) {
   ])}
   <script type="speculationrules" nonce="${nonce}">
   {
-    "tag": "starmaster-prefetch",
-    "prefetch": [
+    "tag": "starmaster-prerender",
+    "prerender": [
       {
         "where": {
           "and": [
             { "href_matches": "/*" },
             {
               "not": {
-                "href_matches": ["/api/*", "/live", "/healthz", "/healthz/*", "/img/*"]
+                "href_matches": [
+                  "/api/*",
+                  "/live",
+                  "/analytics/stream",
+                  "/healthz",
+                  "/healthz/*",
+                  "/img/*",
+                  "/order",
+                  "/order-history"
+                ]
               }
             },
             { "not": { "selector_matches": ".no-prefetch" } },
@@ -107,7 +121,7 @@ export function layout(opts: LayoutOpts) {
     })();
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
-  <link rel="preload" href="${staticSrc("styles.css", "30")}" as="style" />
+  <link rel="preload" href="${staticSrc("styles.css", "38")}" as="style" />
   <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
   ${
     needsPersistScrollPlugin
@@ -118,7 +132,7 @@ export function layout(opts: LayoutOpts) {
         />`
       : raw("")
   }
-  <link rel="stylesheet" href="${staticSrc("styles.css", "30")}" />
+  <link rel="stylesheet" href="${staticSrc("styles.css", "38")}" />
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
@@ -131,7 +145,7 @@ export function layout(opts: LayoutOpts) {
   ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
-  ${Header(opts.user, opts.cartCount, withSidebar)}
+  ${Header(opts.user, opts.cartCount, withSidebar, opts.logoOnlyHeader === true)}
 
   <div class="page ${withSidebar ? "with-sidebar" : ""}">
     ${

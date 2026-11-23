@@ -10,7 +10,7 @@ export function SearchBox() {
             id="site-search"
             type="search"
             name="q"
-            placeholder="Search..."
+            placeholder="Search SKUs, categories…"
             autocomplete="off"
             autocorrect="off"
             autocapitalize="none"
@@ -24,6 +24,12 @@ export function SearchBox() {
             data-on:input__debounce.150ms="@get('/api/search', { contentType: 'form' })"
             data-on:keydown="const list=document.getElementById('search-dropdown-results'); const items=[...list.querySelectorAll('[role=option]:not([aria-disabled])')]; if(!items.length) return; let i=items.findIndex(el=>el.id && el.id===evt.target.getAttribute('aria-activedescendant')); if(evt.key==='ArrowDown'){evt.preventDefault(); i=Math.min(items.length-1,i+1); items.forEach(el=>el.classList.remove('active')); items[i]?.classList.add('active'); if(items[i]) evt.target.setAttribute('aria-activedescendant', items[i].id);} else if(evt.key==='ArrowUp'){evt.preventDefault(); i=Math.max(0,i<0?0:i-1); items.forEach(el=>el.classList.remove('active')); items[i]?.classList.add('active'); if(items[i]) evt.target.setAttribute('aria-activedescendant', items[i].id);} else if(evt.key==='Enter' && i>=0){evt.preventDefault(); items[i]?.click();} else if(evt.key==='Escape'){list.replaceChildren(); evt.target.removeAttribute('aria-activedescendant'); evt.target.setAttribute('aria-expanded','false');}"
           />
+          <button
+            type="button"
+            class="icon-btn search-clear-btn"
+            aria-label="Clear search"
+            data-on:click="const input=document.getElementById('site-search'); const list=document.getElementById('search-dropdown-results'); input.value=''; list.replaceChildren(); input.removeAttribute('aria-activedescendant'); input.setAttribute('aria-expanded','false'); input.focus();"
+          ></button>
         </label>
         <div
           id="search-dropdown-results"

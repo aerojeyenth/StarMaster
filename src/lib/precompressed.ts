@@ -6,6 +6,7 @@ import { isStaticAssetPath } from "./static-paths";
 const PRECOMPRESSED_DIR = join(import.meta.dir, "../../public/precompressed");
 
 export type PrecompressedAssetKey =
+  | "analytics-globe.js"
   | "styles.css"
   | "datastar.js"
   | "datastar-persist-scroll.js"

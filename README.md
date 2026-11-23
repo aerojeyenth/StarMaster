@@ -116,6 +116,8 @@ With `PERF_TOKEN` set, send **either** (not both required) a Bearer header or `?
 
 Histograms are **per process**; multiple replicas each hold their own sample window.
 
+**Live dashboard:** [`/analytics`](http://localhost:3344/analytics) is a public ops view: rolling page views, in-memory “active viewers” (HTML hits in the last ~45s), the same latency histograms as `/healthz/perf`, process CPU/RSS, and sparklines pushed over a **shared** SSE channel (`GET /analytics/stream`) via Datastar signals and element patches. Globe markers use mocked geography derived from tab IDs—not GeoIP. Metrics are single-process only; no extra Docker packages are required.
+
 ### Cloudflare CDN (R2)
 
 Static JS/CSS/SVG and pre-warmed WebP images can be served from a **proxied custom domain** on Cloudflare (global edge). The app on Coolify keeps HTML, API, auth, and SSE.

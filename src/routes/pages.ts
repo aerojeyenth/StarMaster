@@ -14,6 +14,7 @@ import {
   getRelatedProducts,
   getSubcategoryDetails,
 } from "../db/queries";
+import { touchPresence } from "../lib/analytics";
 import { type AppVariables, ensureTabId, isRegisteredUser } from "../lib/auth";
 import {
   breadcrumbsForCategory,
@@ -23,6 +24,8 @@ import {
   collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
 import { metaDescription } from "../lib/html";
+import { snapshotDashboardForSsr } from "../lib/analytics-stream";
+import { AnalyticsPage } from "../pages/analytics";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
 import { CollectionPage } from "../pages/collection";
@@ -40,6 +43,7 @@ export const pages = new Hono<{ Variables: AppVariables }>();
 // Personalized (auth/cart/tabId) — never shared-cache HTML.
 pages.use("*", async (c, next) => {
   ensureTabId(c);
+  touchPresence(c.get("tabId"));
   c.header("Cache-Control", "private, no-cache");
   await next();
 });
@@ -76,6 +80,8 @@ pages.get("/", (c) => {
           "StarMaster is loading the product catalog. Please wait a moment.",
         ),
         withSidebar: false,
+        logoOnlyHeader: true,
+        liveSubscribe: false,
         body: SeedingPage(),
       }),
     );
@@ -102,7 +108,27 @@ pages.get("/architecture", (c) => {
         "How StarMaster is built—server routing, catalog data, and interactive UI patterns.",
       ),
       withSidebar: false,
+      logoOnlyHeader: true,
+      liveSubscribe: false,
       body: ArchitecturePage(),
+    }),
+  );
+});
+
+pages.get("/analytics", (c) => {
+  const ctx = pageContext(c);
+  const dashboardInitial = snapshotDashboardForSsr();
+  return c.html(
+    layout({
+      ...ctx,
+      title: "Analytics",
+      description: metaDescription(
+        "Live server analytics—viewers, page views, performance, and SSE-powered charts.",
+      ),
+      withSidebar: false,
+      logoOnlyHeader: true,
+      liveSubscribe: false,
+      body: AnalyticsPage(ctx.nonce, dashboardInitial),
     }),
   );
 });

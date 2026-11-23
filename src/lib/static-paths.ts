@@ -6,10 +6,19 @@ export const STATIC_ASSET_PATHS = new Set([
   "/theme.js",
   "/popover.min.js",
   "/placeholder.svg",
+  "/analytics-globe.js",
 ]);
 
+export function isVendorStaticPath(path: string): boolean {
+  return path.startsWith("/vendor/");
+}
+
+export function isFontStaticPath(path: string): boolean {
+  return /^\/fonts\/[a-z0-9.-]+\.woff2$/i.test(path);
+}
+
 export function isStaticAssetPath(path: string): boolean {
-  return STATIC_ASSET_PATHS.has(path);
+  return STATIC_ASSET_PATHS.has(path) || isVendorStaticPath(path) || isFontStaticPath(path);
 }
 
 /** On-demand WebP variants from `serveOptimizedImage` (`GET /img/:key`). */

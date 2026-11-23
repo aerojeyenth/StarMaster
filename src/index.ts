@@ -14,6 +14,7 @@ import "./db/client";
 import { warmCatalogCache } from "./db/catalog-cache";
 import { startWalCheckpointWorker } from "./db/checkpoint";
 import { requestTimingMiddleware } from "./db/timing";
+import { analyticsLive } from "./routes/analytics-live";
 import { api } from "./routes/api";
 import { live } from "./routes/live";
 import { pages } from "./routes/pages";
@@ -172,8 +173,40 @@ app.get("/placeholder.svg", async (c) => {
   );
 });
 
+app.get("/analytics-globe.js", async (c) => {
+  return (
+    (await servePrecompressed(c, "analytics-globe.js", {
+      contentType: "application/javascript; charset=utf-8",
+      cacheControl: CACHE_DAY,
+    })) ?? c.notFound()
+  );
+});
+
+app.get("/fonts/:name", async (c) => {
+  const name = c.req.param("name");
+  if (!/^[a-z0-9.-]+\.woff2$/i.test(name)) return c.notFound();
+  const path = `${import.meta.dir}/../public/fonts/${name}`;
+  const file = Bun.file(path);
+  if (!(await file.exists())) return c.notFound();
+  return c.body(file, 200, {
+    "Content-Type": "font/woff2",
+    "Cache-Control": CACHE_IMMUTABLE,
+  });
+});
+
+app.get("/vendor/cobe.mjs", async (c) => {
+  const path = `${import.meta.dir}/../public/vendor/cobe.mjs`;
+  const file = Bun.file(path);
+  if (!(await file.exists())) return c.notFound();
+  return c.body(file, 200, {
+    "Content-Type": "application/javascript; charset=utf-8",
+    "Cache-Control": CACHE_IMMUTABLE,
+  });
+});
+
 app.route("/", api);
 app.route("/", live);
+app.route("/", analyticsLive);
 app.route("/", pages);
 
 const port = Number(process.env.PORT ?? 3344);

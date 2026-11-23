@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import type { LivePatch } from "../../lib/datastar";
 import type { OrderHistoryRow } from "../../db/queries";
+import type { LivePatch } from "../../lib/datastar";
 import { groupOrderHistory, HistoryOrderGroup } from "./history-order";
 
 export function OrderHistoryLede(rows: OrderHistoryRow[]) {
@@ -23,7 +23,7 @@ export function OrderHistoryBody(rows: OrderHistoryRow[]) {
         <p class="accent">No orders yet</p>
         <p class="muted">When you place an order from the cart, it will appear here.</p>
         <p class="history-empty-cta">
-          <a href="/order" class="btn-outline">Go to cart</a>
+          <a href="/order" class="btn-outline" data-no-prefetch>Go to cart</a>
         </p>
       </div>
     `;

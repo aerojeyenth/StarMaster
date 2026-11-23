@@ -98,6 +98,17 @@ class InMemoryLiveBus {
     if (set.size === 0) this.byPrincipal.delete(streamKey);
   }
 
+  stats(): { sseConnections: number; distinctPrincipals: number } {
+    let sseConnections = 0;
+    for (const set of this.byPrincipal.values()) {
+      sseConnections += set.size;
+    }
+    return {
+      sseConnections,
+      distinctPrincipals: this.byPrincipal.size,
+    };
+  }
+
   track(streamKey: StreamKey, topics: PrincipalLiveTopic[], stream: SSEStreamingApi) {
     const topicSet = new Set(topics);
     const tracked: TrackedConnection = { stream, topics: topicSet };

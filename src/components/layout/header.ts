@@ -4,7 +4,26 @@ import { CartBadgeHtml } from "../cart/cart-badge";
 import { AuthPopover } from "./auth-popover";
 import { SearchBox } from "./search-box";
 
-export function Header(user: AuthUser | null, cartCount: number, showCategoryNav = false) {
+export function Header(
+  user: AuthUser | null,
+  cartCount: number,
+  showCategoryNav = false,
+  logoOnly = false,
+) {
+  if (logoOnly) {
+    return html`
+      <header class="site-header">
+        <div class="header-bar header-bar--logo-only">
+          <div class="header-start">
+            <a href="/" class="logo"
+              ><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a
+            >
+          </div>
+        </div>
+      </header>
+    `;
+  }
+
   return html`
     <header class="site-header">
       <div class="header-bar">
@@ -19,20 +38,26 @@ export function Header(user: AuthUser | null, cartCount: number, showCategoryNav
               </label>`
               : raw("")
           }
-          <a href="/" class="logo">StarMaster</a>
+          <a href="/" class="logo"
+            ><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a
+          >
         </div>
         <div class="header-search">${SearchBox()}</div>
         <nav class="header-actions" aria-label="Account and shopping">
-          <a href="/order" class="cart-link icon-start" aria-label="Cart">
+          <a href="/order" class="cart-link icon-start" aria-label="Cart" data-no-prefetch>
             <span class="cart-link-label">Cart</span>
             ${raw(CartBadgeHtml(cartCount))}
           </a>
-          <a href="/order-history" class="orders-link icon-start desktop-only"
+          <a
+            href="/order-history"
+            class="orders-link icon-start desktop-only"
+            data-no-prefetch
             >Orders</a
           >
           <a
             href="/order-history"
             class="orders-link icon-start icon-only mobile-only"
+            data-no-prefetch
           >
             <span class="visually-hidden">Orders</span>
           </a>
