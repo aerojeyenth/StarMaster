@@ -340,6 +340,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -798,6 +802,7 @@ input {
   z-index: 60;
   max-height: 300px;
   overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1236,6 +1241,7 @@ input {
   bottom: var(--footer-h);
   width: var(--sidebar-w);
   overflow: auto;
+  scrollbar-gutter: stable;
   border-right: 1px solid var(--border);
   padding: var(--space-5) var(--space-3);
   background: color-mix(in srgb, var(--surface) 92%, var(--bg));
@@ -3956,6 +3962,7 @@ input {
   min-block-size: 0;
   max-block-size: min(20rem, 42vh);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   gap: 0;
 }
 
@@ -4071,6 +4078,7 @@ input {
   gap: var(--space-2);
   max-block-size: 12rem;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .analytics-viewer-row {
