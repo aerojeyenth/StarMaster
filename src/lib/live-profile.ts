@@ -1,17 +1,28 @@
 /** Topics that may appear on long-lived `GET /live` subscriptions. */
-export const PRINCIPAL_LIVE_TOPICS = ["cart.badge", "cart.lines", "orders.history"] as const;
+export const PRINCIPAL_LIVE_TOPICS = [
+  "cart.badge",
+  "cart.lines",
+  "orders.history",
+  "search.dropdown",
+] as const;
 export type PrincipalLiveTopic = (typeof PRINCIPAL_LIVE_TOPICS)[number];
 
 /** Full catalog including request-local topics (not subscribed on `/live`). */
-export const LIVE_TOPICS = ["cart.badge", "cart.feedback", "cart.lines", "orders.history"] as const;
+export const LIVE_TOPICS = [
+  "cart.badge",
+  "cart.feedback",
+  "cart.lines",
+  "orders.history",
+  "search.dropdown",
+] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 /** Default topic bundles — each page picks a profile in layout. */
 export const LIVE_PROFILES = {
-  default: ["cart.badge"] as const,
-  product: ["cart.badge"] as const,
-  order: ["cart.badge", "cart.lines"] as const,
-  history: ["cart.badge", "orders.history"] as const,
+  default: ["cart.badge", "search.dropdown"] as const,
+  product: ["cart.badge", "search.dropdown"] as const,
+  order: ["cart.badge", "cart.lines", "search.dropdown"] as const,
+  history: ["cart.badge", "orders.history", "search.dropdown"] as const,
 } satisfies Record<string, readonly PrincipalLiveTopic[]>;
 
 export type LiveProfile = keyof typeof LIVE_PROFILES;

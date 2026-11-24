@@ -180,7 +180,7 @@ export function browse(data) {
       tags: { name: "GET api search" },
       timeout: "30s",
     });
-    check(res, { "search 200": (r) => r.status === 200 });
+    check(res, { "search 204": (r) => r.status === 204 });
   } else if (roll < 90) {
     revalidateStatic(data.staticAssets);
   } else {

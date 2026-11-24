@@ -151,6 +151,14 @@ export function cartStreamKeyFromContext(
   return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
 }
 
+/** Tab-scoped live channel (search, etc.) — never keyed by user id. */
+export function tabStreamKeyFromContext(
+  c: Context<{ Variables: AppVariables }>,
+): StreamKey | null {
+  const tabId = c.get("tabId");
+  return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
+}
+
 /** Cart owner for reads / SSE snapshot; no guest row create. */
 export function cartOwnerForRead(c: Context<{ Variables: AppVariables }>): AuthUser | null {
   const user = c.get("user");
@@ -201,16 +209,14 @@ export async function authMiddleware(c: Context, next: Next) {
   c.set("user", user);
 
   let tabId = "";
-  if (!isRegisteredUser(user)) {
-    const cookie = getCookie(c, TAB_COOKIE);
-    if (isValidTabId(cookie)) {
-      tabId = cookie;
-    } else {
-      const fromDatastar = await readDatastarTabId(c);
-      if (fromDatastar) tabId = fromDatastar;
-    }
-    if (tabId) setTabCookie(c, tabId);
+  const cookie = getCookie(c, TAB_COOKIE);
+  if (isValidTabId(cookie)) {
+    tabId = cookie;
+  } else {
+    const fromDatastar = await readDatastarTabId(c);
+    if (fromDatastar) tabId = fromDatastar;
   }
+  if (tabId) setTabCookie(c, tabId);
   c.set("tabId", tabId);
   await next();
 }

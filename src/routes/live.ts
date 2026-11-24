@@ -8,8 +8,9 @@ import {
   cartOwnerForRead,
   cartStreamKeyFromContext,
   isRegisteredUser,
+  tabStreamKeyFromContext,
 } from "../lib/auth";
-import { openLiveSse, writePatch } from "../lib/datastar";
+import { type LiveSseExtraTrack, openLiveSse, writePatch } from "../lib/datastar";
 import { parseLiveTopicsQuery } from "../lib/live-profile";
 
 export const live = new Hono<{ Variables: AppVariables }>();
@@ -30,7 +31,14 @@ live.get("/live", async (c) => {
 
   const user = cartOwnerForRead(c);
 
-  return openLiveSse(c, streamKey, topics, async (stream) => {
+  const tabKey = tabStreamKeyFromContext(c);
+  const tabLocalSearch = topics.includes("search.dropdown") && tabKey && tabKey !== streamKey;
+  const busTopics = tabLocalSearch ? topics.filter((t) => t !== "search.dropdown") : topics;
+  const extraTracks: LiveSseExtraTrack[] = tabLocalSearch
+    ? [{ key: tabKey, topics: ["search.dropdown"] }]
+    : [];
+
+  return openLiveSse(c, streamKey, busTopics, async (stream) => {
     if (topics.includes("cart.badge")) {
       await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
     }
@@ -45,5 +53,5 @@ live.get("/live", async (c) => {
     if (topics.includes("orders.history") && user && isRegisteredUser(user)) {
       await writePatch(stream, OrderHistoryRegionString(getOrderHistory(user.id)));
     }
-  });
+  }, extraTracks);
 });

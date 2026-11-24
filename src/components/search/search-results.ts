@@ -1,4 +1,5 @@
 import type { Product } from "../../db/queries";
+import type { LivePatch } from "../../lib/datastar";
 import { imgSrc } from "../../lib/images";
 
 export function SearchResultsHtml(results: Array<Product & { href: string }>): string {
@@ -35,9 +36,13 @@ export function EmptySearchResultsHtml(): string {
   return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"></div>`;
 }
 
-/** One-shot GET feedback; `replace` targets `#search-dropdown-results`. */
-export function searchDropdownSsePatch(html: string) {
-  return { html, mode: "replace" as const };
+/** Live `/live` fan-out; `replace` targets `#search-dropdown-results`. */
+export function liveSearchDropdownPatch(html: string): LivePatch {
+  return {
+    topic: "search.dropdown",
+    html,
+    mode: "replace",
+  };
 }
 
 function escapeHtml(s: string): string {

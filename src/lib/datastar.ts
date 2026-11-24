@@ -206,11 +206,17 @@ type BunServer = {
   timeout?: (req: Request, seconds: number) => void;
 };
 
+export type LiveSseExtraTrack = {
+  key: StreamKey;
+  topics: readonly PrincipalLiveTopic[];
+};
+
 export function openLiveSse(
   c: Context,
   key: StreamKey,
   topics: PrincipalLiveTopic[],
   onOpen: (stream: SSEStreamingApi) => Promise<void> | void,
+  extraTracks: readonly LiveSseExtraTrack[] = [],
 ) {
   const server = (c.env as { server?: BunServer } | undefined)?.server;
   server?.timeout?.(c.req.raw, 0);
@@ -223,11 +229,14 @@ export function openLiveSse(
       record("sse.initial", ms, { topics: topicLabel, key, path }, "sse:initial");
     });
 
-    const untrack = liveBus.track(key, topics, stream);
+    const untrackAll = [
+      liveBus.track(key, topics, stream),
+      ...extraTracks.map((track) => liveBus.track(track.key, [...track.topics], stream)),
+    ];
 
     await new Promise<void>((resolve) => {
       stream.onAbort(() => {
-        untrack();
+        for (const untrack of untrackAll) untrack();
         resolve();
       });
 

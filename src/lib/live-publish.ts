@@ -1,6 +1,7 @@
 import { liveCartBadgePatch } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
+import { liveSearchDropdownPatch } from "../components/search/search-results";
 import { getCartSummary, getOrderHistory } from "../db/queries";
 import type { AuthUser } from "./auth";
 import { type LivePatch, liveBus, type StreamKey } from "./datastar";
@@ -52,4 +53,12 @@ export async function publishOrderPlacedUpdate(
   }
 
   await liveBus.publish(streamKey, patches);
+}
+
+/** Tab-local search dropdown patch (not user-wide fan-out). */
+export async function publishSearchDropdownUpdate(
+  streamKey: StreamKey,
+  html: string,
+): Promise<void> {
+  await liveBus.publish(streamKey, [liveSearchDropdownPatch(html)]);
 }

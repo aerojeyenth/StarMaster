@@ -6,11 +6,7 @@ import {
   safeFormPrefix,
 } from "../components/auth/login-forms";
 import { addToCartFeedbackSsePatch, liveCartBadgePatch } from "../components/cart/cart-badge";
-import {
-  EmptySearchResultsHtml,
-  SearchResultsHtml,
-  searchDropdownSsePatch,
-} from "../components/search/search-results";
+import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
   addToCart,
   adjustCartQuantity,
@@ -30,6 +26,7 @@ import {
   cartOwnerForRead,
   cartOwnerForWrite,
   cartStreamKeyFromContext,
+  tabStreamKeyFromContext,
   createUserSession,
   destroySession,
   findGuestForRequest,
@@ -43,7 +40,11 @@ import {
 import { pushToUser, sseElementPatches, userStreamKey } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
-import { publishCartPrincipalUpdate, publishOrderPlacedUpdate } from "../lib/live-publish";
+import {
+  publishCartPrincipalUpdate,
+  publishOrderPlacedUpdate,
+  publishSearchDropdownUpdate,
+} from "../lib/live-publish";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
 import { authRedirectTarget, isValidProductSlug } from "../lib/validate";
@@ -130,17 +131,20 @@ api.get("/img/:key", async (c) => {
 
 api.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
+  const tabKey = tabStreamKeyFromContext(c);
+  if (!tabKey) return c.text("Bad Request", 400);
 
-  if (!q) {
-    return sseElementPatches(c, [searchDropdownSsePatch(EmptySearchResultsHtml())]);
-  }
+  const html = !q
+    ? EmptySearchResultsHtml()
+    : SearchResultsHtml(
+        searchProducts(q).map((p) => ({
+          ...p,
+          href: `/products/${p.category_slug ?? "unknown"}/${p.subcategory_slug}/${p.slug}`,
+        })),
+      );
 
-  const results = searchProducts(q).map((p) => ({
-    ...p,
-    href: `/products/${p.category_slug ?? "unknown"}/${p.subcategory_slug}/${p.slug}`,
-  }));
-
-  return sseElementPatches(c, [searchDropdownSsePatch(SearchResultsHtml(results))]);
+  await publishSearchDropdownUpdate(tabKey, html);
+  return c.body(null, 204);
 });
 
 api.post("/api/cart/add", async (c) => {
