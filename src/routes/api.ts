@@ -129,8 +129,24 @@ api.get("/img/:key", async (c) => {
   return serveOptimizedImage(c.req.param("key"), c.req.query("w"), c.req.query("q"));
 });
 
+function searchTermFromRequest(c: Context<{ Variables: AppVariables }>): string {
+  const fromQuery = (c.req.query("q") ?? "").trim();
+  if (fromQuery) return fromQuery;
+  // Default @get sends signals in the `datastar` query param (`contentType: 'form'` does not).
+  const signals = c.req.query("datastar");
+  if (signals) {
+    try {
+      const q = (JSON.parse(signals) as Record<string, unknown>).q;
+      if (typeof q === "string") return q.trim();
+    } catch {
+      // ignore malformed datastar payload
+    }
+  }
+  return "";
+}
+
 api.get("/api/search", async (c) => {
-  const q = (c.req.query("q") ?? "").trim();
+  const q = searchTermFromRequest(c);
   const pageKey = pageStreamKeyFromContext(c);
 
   const html = !q
