@@ -141,8 +141,8 @@ export function ArchitecturePage() {
             </header>
             <ul class="architecture-prose">
               <li>
-                Every document opens one live SSE stream on init via
-                <code>data-init="@get('/live?topics=…')"</code> on <code>&lt;body&gt;</code>.
+                Catalog pages open one live SSE stream via <code>page-instance.js</code>
+                (<code>@get('/live?topics=…')</code> after minting <code>pageInstanceId</code>).
               </li>
               <li>
                 Pages declare a <code>liveProfile</code>: catalog pages subscribe to
@@ -161,9 +161,16 @@ export function ArchitecturePage() {
                 <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync for shared cart state.
               </li>
               <li>
-                Search dropdown patches use <code>${"page:${pageInstanceId}"}</code> — a per-document
-                Datastar signal minted on each HTML response, not the shared <code>tab_id</code> cookie
-                — so only the browser tab that typed receives results on <code>/live</code>.
+                Search dropdown patches use <code>${"page:${pageInstanceId}"}</code> — a per-browsing-context
+                Datastar signal minted client-side in <code>page-instance.js</code> (and reminted on
+                <code>pageshow</code> when not restored from bfcache, so Chrome “Duplicate tab” does not
+                share search results). Cart still uses the shared <code>tab_id</code> cookie /
+                <code>user:</code> stream.
+              </li>
+              <li>
+                Long-lived <code>/live</code> is opened from <code>page-instance.js</code> (not
+                <code>data-init</code> on <code>&lt;body&gt;</code>) so the stream always carries the
+                current <code>pageInstanceId</code>.
               </li>
               <li>
                 <a href="/analytics"><code>/analytics</code></a> opens a second SSE channel,

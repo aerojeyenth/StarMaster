@@ -2,6 +2,7 @@
 export const STATIC_ASSET_PATHS = new Set([
   "/styles.css",
   "/datastar.js",
+  "/page-instance.js",
   "/datastar-persist-scroll.js",
   "/theme.js",
   "/popover.min.js",

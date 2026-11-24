@@ -9,6 +9,7 @@ export type PrecompressedAssetKey =
   | "analytics-globe.js"
   | "styles.css"
   | "datastar.js"
+  | "page-instance.js"
   | "datastar-persist-scroll.js"
   | "theme.js"
   | "popover.min.js"

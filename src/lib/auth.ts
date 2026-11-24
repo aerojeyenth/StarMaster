@@ -45,11 +45,6 @@ export function isValidPageInstanceId(value: string | null | undefined): value i
   return isValidTabId(value);
 }
 
-/** One per HTML document load; not stored in a cookie. */
-export function mintPageInstanceId(): string {
-  return randomBytes(16).toString("hex");
-}
-
 export async function hashPassword(password: string): Promise<string> {
   return Bun.password.hash(password, { algorithm: "bcrypt", cost: 10 });
 }

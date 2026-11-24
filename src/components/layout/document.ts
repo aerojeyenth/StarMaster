@@ -21,7 +21,6 @@ export type LayoutOpts = {
   description?: string;
   user: AuthUser | null;
   tabId: string;
-  pageInstanceId: string;
   nonce: string;
   cartCount: number;
   collections: Collection[];
@@ -34,7 +33,7 @@ export type LayoutOpts = {
   persistScroll?: PersistScrollTarget[];
   /** Sticky header with logo only — no search, cart, or auth. */
   logoOnlyHeader?: boolean;
-  /** Subscribe to `GET /live` on `<body>` (cart badge, etc.). */
+  /** Subscribe to `GET /live` via page-instance.js (cart badge, search, etc.). */
   liveSubscribe?: boolean;
 };
 
@@ -44,12 +43,9 @@ export function layout(opts: LayoutOpts) {
   const withSidebar = opts.withSidebar !== false;
   const nonce = opts.nonce;
   const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
-  const pageInstanceAttr = raw(
-    `data-signals:page-instance-id__ifmissing="'${opts.pageInstanceId}'"`,
-  );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
+  const livePathAttr = liveSubscribe ? raw(`data-live-path="${livePath}"`) : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -129,6 +125,15 @@ export function layout(opts: LayoutOpts) {
   <link rel="preload" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" as="style" />
   <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
   ${
+    liveSubscribe
+      ? html`<link
+          rel="modulepreload"
+          href="${staticSrc("page-instance.js")}"
+          crossorigin
+        />`
+      : raw("")
+  }
+  ${
     needsPersistScrollPlugin
       ? html`<link
           rel="modulepreload"
@@ -147,8 +152,7 @@ export function layout(opts: LayoutOpts) {
 </head>
 <body
   ${tabIdAttr}
-  ${pageInstanceAttr}
-  ${liveSseAttr}
+  ${livePathAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount, withSidebar, opts.logoOnlyHeader === true)}
@@ -180,6 +184,15 @@ export function layout(opts: LayoutOpts) {
 
   ${Footer()}
   <script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>
+  ${
+    liveSubscribe
+      ? html`<script
+          type="module"
+          src="${staticSrc("page-instance.js")}"
+          crossorigin
+        ></script>`
+      : raw("")
+  }
   ${
     needsPersistScrollPlugin
       ? html`<script
