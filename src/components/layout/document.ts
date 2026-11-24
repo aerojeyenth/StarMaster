@@ -21,6 +21,7 @@ export type LayoutOpts = {
   description?: string;
   user: AuthUser | null;
   tabId: string;
+  pageInstanceId: string;
   nonce: string;
   cartCount: number;
   collections: Collection[];
@@ -43,6 +44,9 @@ export function layout(opts: LayoutOpts) {
   const withSidebar = opts.withSidebar !== false;
   const nonce = opts.nonce;
   const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
+  const pageInstanceAttr = raw(
+    `data-signals:page-instance-id__ifmissing="'${opts.pageInstanceId}'"`,
+  );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
   const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
@@ -143,6 +147,7 @@ export function layout(opts: LayoutOpts) {
 </head>
 <body
   ${tabIdAttr}
+  ${pageInstanceAttr}
   ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>

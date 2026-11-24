@@ -36,7 +36,7 @@ export function EmptySearchResultsHtml(): string {
   return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"></div>`;
 }
 
-/** Live `/live` fan-out; `replace` targets `#search-dropdown-results`. */
+/** Live `/live` fan-out on `page:${pageInstanceId}`; `replace` targets `#search-dropdown-results`. */
 export function liveSearchDropdownPatch(html: string): LivePatch {
   return {
     topic: "search.dropdown",

@@ -13,10 +13,11 @@ export type WritePatchOptions = {
  * Cart identity for SSE fan-out. Guests are keyed by tabId so a tab can
  * subscribe before its guest row exists (row is created on first add).
  */
-export type StreamKey = `user:${number}` | `tab:${string}`;
+export type StreamKey = `user:${number}` | `tab:${string}` | `page:${string}`;
 
 export const userStreamKey = (userId: number): StreamKey => `user:${userId}`;
 export const tabStreamKey = (tabId: string): StreamKey => `tab:${tabId}`;
+export const pageStreamKey = (pageInstanceId: string): StreamKey => `page:${pageInstanceId}`;
 
 export type LivePatch =
   | string

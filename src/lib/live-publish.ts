@@ -55,7 +55,7 @@ export async function publishOrderPlacedUpdate(
   await liveBus.publish(streamKey, patches);
 }
 
-/** Tab-local search dropdown patch (not user-wide fan-out). */
+/** Page-local search dropdown patch (not user-wide fan-out). */
 export async function publishSearchDropdownUpdate(
   streamKey: StreamKey,
   html: string,

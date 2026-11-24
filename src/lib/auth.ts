@@ -14,7 +14,7 @@ import {
   touchGuestUser,
   type User,
 } from "../db/queries";
-import { type StreamKey, tabStreamKey, userStreamKey } from "./datastar";
+import { type StreamKey, pageStreamKey, tabStreamKey, userStreamKey } from "./datastar";
 
 export type AuthUser = User;
 
@@ -30,6 +30,7 @@ const PASSWORD_MAX = 100;
 export type AppVariables = SecureHeadersVariables & {
   user: AuthUser | null;
   tabId: string;
+  pageInstanceId: string;
 };
 
 function hashToken(token: string): string {
@@ -38,6 +39,15 @@ function hashToken(token: string): string {
 
 export function isValidTabId(value: string | null | undefined): value is string {
   return typeof value === "string" && TAB_ID_RE.test(value);
+}
+
+export function isValidPageInstanceId(value: string | null | undefined): value is string {
+  return isValidTabId(value);
+}
+
+/** One per HTML document load; not stored in a cookie. */
+export function mintPageInstanceId(): string {
+  return randomBytes(16).toString("hex");
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -93,14 +103,11 @@ export function getUserFromRequest(c: Context): AuthUser | null {
   return getSessionUser(hashToken(token), Date.now());
 }
 
-/** Read $tabId from a Datastar request (query for GET, JSON body for POST). */
-export async function readDatastarTabId(c: Context): Promise<string | null> {
+export async function readDatastarSignals(c: Context): Promise<Record<string, unknown> | null> {
   const fromQuery = c.req.query("datastar");
   if (fromQuery) {
     try {
-      const signals = JSON.parse(fromQuery) as Record<string, unknown>;
-      const id = signals.tabId;
-      if (typeof id === "string" && isValidTabId(id)) return id;
+      return JSON.parse(fromQuery) as Record<string, unknown>;
     } catch {
       // ignore malformed datastar payload
     }
@@ -114,14 +121,30 @@ export async function readDatastarTabId(c: Context): Promise<string | null> {
     c.req.method !== "HEAD"
   ) {
     try {
-      const signals = (await c.req.json()) as Record<string, unknown>;
-      const id = signals.tabId;
-      if (typeof id === "string" && isValidTabId(id)) return id;
+      return (await c.req.json()) as Record<string, unknown>;
     } catch {
       // body may already be consumed or empty
     }
   }
 
+  return null;
+}
+
+/** Read $tabId from a Datastar request (query for GET, JSON body for POST). */
+export async function readDatastarTabId(c: Context): Promise<string | null> {
+  const signals = await readDatastarSignals(c);
+  if (!signals) return null;
+  const id = signals.tabId;
+  if (typeof id === "string" && isValidTabId(id)) return id;
+  return null;
+}
+
+/** Read $pageInstanceId from a Datastar request (query for GET, JSON body for POST). */
+export async function readDatastarPageInstanceId(c: Context): Promise<string | null> {
+  const signals = await readDatastarSignals(c);
+  if (!signals) return null;
+  const id = signals.pageInstanceId;
+  if (typeof id === "string" && isValidPageInstanceId(id)) return id;
   return null;
 }
 
@@ -151,12 +174,20 @@ export function cartStreamKeyFromContext(
   return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
 }
 
-/** Tab-scoped live channel (search, etc.) — never keyed by user id. */
+/** Tab-scoped live channel — never keyed by user id. */
 export function tabStreamKeyFromContext(
   c: Context<{ Variables: AppVariables }>,
 ): StreamKey | null {
   const tabId = c.get("tabId");
   return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
+}
+
+/** Page-scoped live channel (search dropdown) — one id per loaded document. */
+export function pageStreamKeyFromContext(
+  c: Context<{ Variables: AppVariables }>,
+): StreamKey | null {
+  const pageInstanceId = c.get("pageInstanceId");
+  return isValidPageInstanceId(pageInstanceId) ? pageStreamKey(pageInstanceId) : null;
 }
 
 /** Cart owner for reads / SSE snapshot; no guest row create. */
@@ -201,6 +232,7 @@ export async function authMiddleware(c: Context, next: Next) {
   if (c.req.path.startsWith("/img/")) {
     c.set("user", null);
     c.set("tabId", "");
+    c.set("pageInstanceId", "");
     await next();
     return;
   }
@@ -208,16 +240,26 @@ export async function authMiddleware(c: Context, next: Next) {
   const user = getUserFromRequest(c);
   c.set("user", user);
 
+  const datastarSignals = await readDatastarSignals(c);
+
   let tabId = "";
   const cookie = getCookie(c, TAB_COOKIE);
   if (isValidTabId(cookie)) {
     tabId = cookie;
-  } else {
-    const fromDatastar = await readDatastarTabId(c);
-    if (fromDatastar) tabId = fromDatastar;
+  } else if (datastarSignals) {
+    const id = datastarSignals.tabId;
+    if (typeof id === "string" && isValidTabId(id)) tabId = id;
   }
   if (tabId) setTabCookie(c, tabId);
   c.set("tabId", tabId);
+
+  let pageInstanceId = "";
+  if (datastarSignals) {
+    const id = datastarSignals.pageInstanceId;
+    if (typeof id === "string" && isValidPageInstanceId(id)) pageInstanceId = id;
+  }
+  c.set("pageInstanceId", pageInstanceId);
+
   await next();
 }
 

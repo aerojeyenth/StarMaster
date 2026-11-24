@@ -15,7 +15,7 @@ import {
   getSubcategoryDetails,
 } from "../db/queries";
 import { touchPresence } from "../lib/analytics";
-import { type AppVariables, ensureTabId, isRegisteredUser } from "../lib/auth";
+import { type AppVariables, ensureTabId, isRegisteredUser, mintPageInstanceId } from "../lib/auth";
 import {
   breadcrumbsForCategory,
   breadcrumbsForCollection,
@@ -63,6 +63,7 @@ function pageContext(c: {
   return {
     user: isRegisteredUser(user) ? user : null,
     tabId,
+    pageInstanceId: mintPageInstanceId(),
     nonce: c.get("secureHeadersNonce") ?? "",
     cartCount: cartOwner ? getCartCount(cartOwner.id) : 0,
     collections: getCollections(),

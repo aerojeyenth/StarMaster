@@ -161,6 +161,11 @@ export function ArchitecturePage() {
                 <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync for shared cart state.
               </li>
               <li>
+                Search dropdown patches use <code>${"page:${pageInstanceId}"}</code> — a per-document
+                Datastar signal minted on each HTML response, not the shared <code>tab_id</code> cookie
+                — so only the browser tab that typed receives results on <code>/live</code>.
+              </li>
+              <li>
                 <a href="/analytics"><code>/analytics</code></a> opens a second SSE channel,
                 <code>/analytics/stream</code>, that broadcasts the same ops metrics to every
                 viewer (Datastar signals plus element patches for charts)—separate from per-user cart
