@@ -8,7 +8,7 @@ import {
   cartOwnerForRead,
   cartStreamKeyFromContext,
   isRegisteredUser,
-  tabStreamKeyFromContext,
+  paneStreamKeyFromContext,
 } from "../lib/auth";
 import { type LiveSseExtraTrack, openLiveSse, writePatch } from "../lib/datastar";
 import { parseLiveTopicsQuery } from "../lib/live-profile";
@@ -31,11 +31,11 @@ live.get("/live", async (c) => {
 
   const user = cartOwnerForRead(c);
 
-  const tabKey = tabStreamKeyFromContext(c);
-  const tabLocalSearch = topics.includes("search.dropdown") && tabKey && tabKey !== streamKey;
-  const busTopics = tabLocalSearch ? topics.filter((t) => t !== "search.dropdown") : topics;
-  const extraTracks: LiveSseExtraTrack[] = tabLocalSearch
-    ? [{ key: tabKey, topics: ["search.dropdown"] }]
+  const paneKey = paneStreamKeyFromContext(c);
+  const paneLocalSearch = topics.includes("search.dropdown") && paneKey;
+  const busTopics = paneLocalSearch ? topics.filter((t) => t !== "search.dropdown") : topics;
+  const extraTracks: LiveSseExtraTrack[] = paneLocalSearch
+    ? [{ key: paneKey, topics: ["search.dropdown"] }]
     : [];
 
   return openLiveSse(c, streamKey, busTopics, async (stream) => {

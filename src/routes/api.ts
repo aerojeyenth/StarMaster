@@ -26,7 +26,7 @@ import {
   cartOwnerForRead,
   cartOwnerForWrite,
   cartStreamKeyFromContext,
-  tabStreamKeyFromContext,
+  paneStreamKeyFromContext,
   createUserSession,
   destroySession,
   findGuestForRequest,
@@ -131,8 +131,8 @@ api.get("/img/:key", async (c) => {
 
 api.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
-  const tabKey = tabStreamKeyFromContext(c);
-  if (!tabKey) return c.text("Bad Request", 400);
+  const paneKey = paneStreamKeyFromContext(c);
+  if (!paneKey) return c.text("Bad Request", 400);
 
   const html = !q
     ? EmptySearchResultsHtml()
@@ -143,7 +143,7 @@ api.get("/api/search", async (c) => {
         })),
       );
 
-  await publishSearchDropdownUpdate(tabKey, html);
+  await publishSearchDropdownUpdate(paneKey, html);
   return c.body(null, 204);
 });
 

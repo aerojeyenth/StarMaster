@@ -4,6 +4,7 @@ import type { AuthUser } from "../../lib/auth";
 import { cdnPreconnectOrigins, staticSrc } from "../../lib/cdn";
 import { STYLES_CACHE_VERSION } from "../../lib/fonts";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
+import { paneIdBootstrapSnippet } from "../../lib/pane-id";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
   categoriesNavPersistScroll,
@@ -145,6 +146,7 @@ export function layout(opts: LayoutOpts) {
   ${tabIdAttr}
   ${liveSseAttr}
 >
+  ${paneIdBootstrapSnippet(nonce)}
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount, withSidebar, opts.logoOnlyHeader === true)}
 
