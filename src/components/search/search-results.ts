@@ -35,6 +35,11 @@ export function EmptySearchResultsHtml(): string {
   return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"></div>`;
 }
 
+/** One-shot GET feedback; `replace` targets `#search-dropdown-results`. */
+export function searchDropdownSsePatch(html: string) {
+  return { html, mode: "replace" as const };
+}
+
 function escapeHtml(s: string): string {
   return s
     .replaceAll("&", "&amp;")

@@ -6,7 +6,11 @@ import {
   safeFormPrefix,
 } from "../components/auth/login-forms";
 import { addToCartFeedbackSsePatch, liveCartBadgePatch } from "../components/cart/cart-badge";
-import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
+import {
+  EmptySearchResultsHtml,
+  SearchResultsHtml,
+  searchDropdownSsePatch,
+} from "../components/search/search-results";
 import {
   addToCart,
   adjustCartQuantity,
@@ -126,16 +130,9 @@ api.get("/img/:key", async (c) => {
 
 api.get("/api/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
-  const cacheHeaders = {
-    "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
-  } as const;
 
   if (!q) {
-    return c.body(EmptySearchResultsHtml(), 200, {
-      ...cacheHeaders,
-      "datastar-selector": "#search-dropdown-results",
-    });
+    return sseElementPatches(c, [searchDropdownSsePatch(EmptySearchResultsHtml())]);
   }
 
   const results = searchProducts(q).map((p) => ({
@@ -143,7 +140,7 @@ api.get("/api/search", async (c) => {
     href: `/products/${p.category_slug ?? "unknown"}/${p.subcategory_slug}/${p.slug}`,
   }));
 
-  return c.body(SearchResultsHtml(results), 200, cacheHeaders);
+  return sseElementPatches(c, [searchDropdownSsePatch(SearchResultsHtml(results))]);
 });
 
 api.post("/api/cart/add", async (c) => {
