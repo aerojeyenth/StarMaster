@@ -4,7 +4,6 @@ export function SearchBox() {
   return html`
     <search class="search-form">
       <form data-on:submit__prevent="0">
-        <input type="hidden" name="paneId" id="search-pane-id" value="" />
         <label for="site-search">
           <span class="visually-hidden">Search products</span>
           <input

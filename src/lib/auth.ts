@@ -151,26 +151,12 @@ export function cartStreamKeyFromContext(
   return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
 }
 
-/**
- * Browser-tab-scoped live channel (search). Uses Datastar `paneId` from
- * sessionStorage — not the shared `tab_id` cookie.
- */
-export function paneStreamKeyFromContext(c: Context): StreamKey | null {
-  const fromQuery = c.req.query("paneId");
-  if (isValidTabId(fromQuery)) return tabStreamKey(fromQuery);
-
-  const encoded = c.req.query("datastar");
-  if (encoded) {
-    try {
-      const signals = JSON.parse(encoded) as Record<string, unknown>;
-      const paneId = signals.paneId;
-      if (typeof paneId === "string" && isValidTabId(paneId)) return tabStreamKey(paneId);
-    } catch {
-      // ignore malformed datastar payload
-    }
-  }
-
-  return null;
+/** Tab-scoped live channel (search, etc.) — never keyed by user id. */
+export function tabStreamKeyFromContext(
+  c: Context<{ Variables: AppVariables }>,
+): StreamKey | null {
+  const tabId = c.get("tabId");
+  return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
 }
 
 /** Cart owner for reads / SSE snapshot; no guest row create. */
