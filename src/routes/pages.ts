@@ -111,6 +111,7 @@ pages.get("/architecture", (c) => {
       withSidebar: false,
       logoOnlyHeader: true,
       liveSubscribe: false,
+      highlightJs: true,
       body: ArchitecturePage(),
     }),
   );

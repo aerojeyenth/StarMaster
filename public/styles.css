@@ -3059,6 +3059,11 @@ input {
   white-space: pre;
 }
 
+.architecture-page pre.architecture-code.hljs > code.hljs {
+  padding: 0;
+  background: transparent;
+}
+
 .architecture-panel {
   padding: clamp(var(--space-4), 2.5vw, var(--space-5));
   border: 1px solid var(--border);

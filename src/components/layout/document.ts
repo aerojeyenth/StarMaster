@@ -1,7 +1,12 @@
 import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
-import { cdnPreconnectOrigins, staticSrc } from "../../lib/cdn";
+import {
+  cdnPreconnectOrigins,
+  highlightJsCdnAsset,
+  highlightJsThemeStylesheet,
+  staticSrc,
+} from "../../lib/cdn";
 import { STYLES_CACHE_VERSION } from "../../lib/fonts";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
@@ -36,6 +41,8 @@ export type LayoutOpts = {
   logoOnlyHeader?: boolean;
   /** Subscribe to `GET /live` on `<body>` (cart badge, etc.). */
   liveSubscribe?: boolean;
+  /** Load highlight.js from cdnjs (e.g. architecture code samples). */
+  highlightJs?: boolean;
 };
 
 export function layout(opts: LayoutOpts) {
@@ -138,6 +145,40 @@ export function layout(opts: LayoutOpts) {
       : raw("")
   }
   <link rel="stylesheet" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" />
+  ${
+    opts.highlightJs === true
+      ? html`<script nonce="${nonce}">
+          (() => {
+            const hljsLight = ${raw(JSON.stringify(highlightJsThemeStylesheet("light")))};
+            const hljsDark = ${raw(JSON.stringify(highlightJsThemeStylesheet("dark")))};
+            function resolvedTheme() {
+              const meta = document.querySelector('meta[name="color-scheme"]');
+              const content = meta?.getAttribute("content");
+              if (content === "dark") return "dark";
+              if (content === "light") return "light";
+              return window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+            }
+            function applyHljsTheme() {
+              const href = resolvedTheme() === "dark" ? hljsDark : hljsLight;
+              let link = document.getElementById("hljs-theme");
+              if (!link) {
+                link = document.createElement("link");
+                link.id = "hljs-theme";
+                link.rel = "stylesheet";
+                document.head.appendChild(link);
+              }
+              if (link.getAttribute("href") !== href) {
+                link.setAttribute("href", href);
+              }
+            }
+            applyHljsTheme();
+            window.__starmasterApplyHljsTheme = applyHljsTheme;
+          })();
+        </script>`
+      : raw("")
+  }
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
       import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
@@ -187,6 +228,53 @@ export function layout(opts: LayoutOpts) {
           src="${staticSrc("datastar-persist-scroll.js")}"
           crossorigin
         ></script>`
+      : raw("")
+  }
+  ${
+    opts.highlightJs === true
+      ? html`<script src="${highlightJsCdnAsset("highlight.min.js")}"></script>
+        <script src="${highlightJsCdnAsset("languages/typescript.min.js")}"></script>
+        <script nonce="${nonce}">
+          (() => {
+            const trustedHtml = window.trustedTypes?.createPolicy("hljs", {
+              createHTML: (html) => html,
+            });
+            const setCodeHtml = (el, html) => {
+              el.innerHTML = trustedHtml ? trustedHtml.createHTML(html) : html;
+            };
+            for (const block of document.querySelectorAll("pre code[class*='language-']")) {
+              const lang = [...block.classList]
+                .find((c) => c.startsWith("language-"))
+                ?.slice("language-".length);
+              if (!lang) continue;
+              let highlighted;
+              try {
+                highlighted = hljs.highlight(block.textContent ?? "", {
+                  language: lang,
+                  ignoreIllegals: true,
+                }).value;
+              } catch {
+                continue;
+              }
+              setCodeHtml(block, highlighted);
+              block.classList.add("hljs");
+              block.parentElement?.classList.add("hljs");
+            }
+            const themeMeta = document.querySelector('meta[name="color-scheme"]');
+            if (themeMeta) {
+              new MutationObserver(() => window.__starmasterApplyHljsTheme?.()).observe(
+                themeMeta,
+                { attributes: true, attributeFilter: ["content"] },
+              );
+            }
+            window
+              .matchMedia("(prefers-color-scheme: dark)")
+              .addEventListener("change", () => window.__starmasterApplyHljsTheme?.());
+            window.addEventListener("storage", (event) => {
+              if (event.key === "starmaster_theme") window.__starmasterApplyHljsTheme?.();
+            });
+          })();
+        </script>`
       : raw("")
   }
 </body>

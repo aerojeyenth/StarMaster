@@ -9,12 +9,12 @@ const tabs = [
 
 type TabId = (typeof tabs)[number]["id"];
 
-function archCodeSample(source: string) {
+function archCodeSample(source: string, language = "typescript") {
   const escaped = source
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
-  return html`<pre class="architecture-code" tabindex="0"><code>${raw(escaped)}</code></pre>`;
+  return html`<pre class="architecture-code" tabindex="0"><code class="language-${language}">${raw(escaped)}</code></pre>`;
 }
 
 const compareHonoFragment = `import { html } from "hono/html";

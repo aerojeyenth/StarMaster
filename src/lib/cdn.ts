@@ -1,6 +1,20 @@
 /** Production R2 custom domain (see Dockerfile / docker-compose defaults). */
 export const STARMASTER_CDN_ORIGIN = "https://cdn.starmaster.online";
 
+/** cdnjs — highlight.js on `/architecture` only. */
+export const HIGHLIGHTJS_CDN_ORIGIN = "https://cdnjs.cloudflare.com";
+const HIGHLIGHTJS_VERSION = "11.12.0";
+
+export function highlightJsCdnAsset(path: string): string {
+  return `${HIGHLIGHTJS_CDN_ORIGIN}/ajax/libs/highlight.js/${HIGHLIGHTJS_VERSION}/${path}`;
+}
+
+export function highlightJsThemeStylesheet(theme: "light" | "dark"): string {
+  return highlightJsCdnAsset(
+    theme === "dark" ? "styles/github-dark.min.css" : "styles/github.min.css",
+  );
+}
+
 /** Default app origins for R2 CORS when `CDN_CORS_ORIGINS` / `APP_ORIGIN` are unset. */
 export const STARMASTER_APP_ORIGINS = [
   "https://starmaster.online",

@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth";
-import { cdnAllowedOrigins } from "./lib/cdn";
+import { HIGHLIGHTJS_CDN_ORIGIN, cdnAllowedOrigins } from "./lib/cdn";
 import { bunCompress } from "./lib/compress";
 import { imageCacheMissingCount, warmImageCacheFromDisk } from "./lib/image-transform";
 import { getMinifiedStylesCss } from "./lib/minified-styles";
@@ -51,8 +51,17 @@ const app = new Hono<{ Variables: AppVariables }>();
 
 const cdnOrigins = cdnAllowedOrigins();
 
-const documentSecureHeaders = secureHeaders({
-  contentSecurityPolicy: {
+/** CSP for HTML/API responses; cdnjs + `hljs` TT policy only on `/architecture`. */
+function documentCsp(allowHighlightJs: boolean) {
+  const scriptSrc = ["'self'", "'inline-speculation-rules'", NONCE, ...cdnOrigins];
+  const styleSrc = ["'self'", "'unsafe-inline'", ...cdnOrigins];
+  const trustedTypes = ["datastar"];
+  if (allowHighlightJs) {
+    scriptSrc.push(HIGHLIGHTJS_CDN_ORIGIN);
+    styleSrc.push(HIGHLIGHTJS_CDN_ORIGIN);
+    trustedTypes.push("hljs");
+  }
+  return {
     defaultSrc: ["'self'"],
     baseUri: ["'self'"],
     connectSrc: ["'self'", ...cdnOrigins],
@@ -61,12 +70,12 @@ const documentSecureHeaders = secureHeaders({
     frameAncestors: ["'self'"],
     imgSrc: ["'self'", "data:", "https://*.public.blob.vercel-storage.com", ...cdnOrigins],
     objectSrc: ["'none'"],
-    scriptSrc: ["'self'", "'inline-speculation-rules'", NONCE, ...cdnOrigins],
-    styleSrc: ["'self'", "'unsafe-inline'", ...cdnOrigins],
-    trustedTypes: ["datastar"],
+    scriptSrc,
+    styleSrc,
+    trustedTypes,
     requireTrustedTypesFor: ["'script'"],
-  },
-});
+  };
+}
 
 function isLeanSecurityPath(path: string): boolean {
   return isStaticAssetPath(path) || isOptimizedImagePath(path);
@@ -78,7 +87,8 @@ app.use("*", async (c, next) => {
     await next();
     return;
   }
-  return documentSecureHeaders(c, next);
+  const allowHighlightJs = c.req.path === "/architecture";
+  return secureHeaders({ contentSecurityPolicy: documentCsp(allowHighlightJs) })(c, next);
 });
 
 // After handlers: br → zstd → gzip for HTML/CSS/JS. Skips SSE + WebP.
