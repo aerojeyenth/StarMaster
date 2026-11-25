@@ -22,41 +22,46 @@ export function OrderHistoryPagination(
 
   return html`
     <nav class="history-pager" aria-label="Order history pagination">
-      <button
-        type="button"
-        class="btn-outline history-pager-btn"
-        ${hasPrev ? "" : "disabled"}
-        ${prevClick}
-      >
-        Previous
-      </button>
-      <p class="history-pager-status muted">
-        Page <span class="strong">${page}</span> of ${totalPages}
-        <span class="history-pager-total muted">
-          · ${totalOrders.toLocaleString()} ${totalOrders === 1 ? "order" : "orders"}
-        </span>
-      </p>
-      <label class="history-pager-size">
-        <span class="muted">Per page</span>
-        <select
-          class="history-pager-select"
-          name="ordersPageSize"
-          data-on:change="$orders.pageSize = +evt.target.value; $orders.offset = 0; @get('/api/orders/history')"
-          aria-label="Orders per page"
+      <div class="history-pager-bar">
+        <button
+          type="button"
+          class="history-pager-nav history-pager-nav--prev icon-start"
+          aria-label="Previous page"
+          ${hasPrev ? "" : "disabled"}
+          ${prevClick}
         >
-          <option value="5" ${pageSize === 5 ? "selected" : ""}>5</option>
-          <option value="10" ${pageSize === 10 ? "selected" : ""}>10</option>
-          <option value="15" ${pageSize === 15 ? "selected" : ""}>15</option>
-        </select>
-      </label>
-      <button
-        type="button"
-        class="btn-outline history-pager-btn"
-        ${hasNext ? "" : "disabled"}
-        ${nextClick}
-      >
-        Next
-      </button>
+          Prev
+        </button>
+
+        <div class="history-pager-center">
+          <p class="history-pager-status muted">
+            Page <span class="strong">${page}</span> of ${totalPages}
+          </p>
+          <label class="history-pager-size">
+            <span class="history-pager-size-text muted">Per page</span>
+            <select
+              class="history-pager-select"
+              name="ordersPageSize"
+              data-on:change="$orders.pageSize = +evt.target.value; $orders.offset = 0; @get('/api/orders/history')"
+              aria-label="Orders per page"
+            >
+              <option value="5" ${pageSize === 5 ? "selected" : ""}>5</option>
+              <option value="10" ${pageSize === 10 ? "selected" : ""}>10</option>
+              <option value="15" ${pageSize === 15 ? "selected" : ""}>15</option>
+            </select>
+          </label>
+        </div>
+
+        <button
+          type="button"
+          class="history-pager-nav history-pager-nav--next icon-end"
+          aria-label="Next page"
+          ${hasNext ? "" : "disabled"}
+          ${nextClick}
+        >
+          Next
+        </button>
+      </div>
     </nav>
   `;
 }

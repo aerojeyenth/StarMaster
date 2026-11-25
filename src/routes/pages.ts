@@ -106,7 +106,7 @@ pages.get("/architecture", (c) => {
       ...pageContext(c),
       title: "Architecture",
       description: metaDescription(
-        "How StarMaster is built—server routing, catalog data, and interactive UI patterns.",
+        "Hypermedia architecture for React devs—Hono SSR, Datastar, and SSE instead of a client SPA.",
       ),
       withSidebar: false,
       logoOnlyHeader: true,

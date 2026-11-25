@@ -1,292 +1,569 @@
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 
-const toc = [
-  { id: "stack-heading", label: "Stack" },
-  { id: "request-heading", label: "Request flow" },
-  { id: "realtime-heading", label: "Live updates" },
-  { id: "auth-heading", label: "Auth & carts" },
-  { id: "data-heading", label: "Data & media" },
-  { id: "delivery-heading", label: "Delivery & security" },
-  { id: "layout-heading", label: "UI composition" },
+const tabs = [
+  { id: "compare", label: "vs React" },
+  { id: "datastar", label: "Datastar" },
+  { id: "sse", label: "Live SSE" },
+  { id: "server", label: "Server" },
 ] as const;
+
+type TabId = (typeof tabs)[number]["id"];
+
+function archCodeSample(source: string) {
+  const escaped = source
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  return html`<pre class="architecture-code" tabindex="0"><code>${raw(escaped)}</code></pre>`;
+}
+
+const compareHonoFragment = `import { html } from "hono/html";
+
+export function CartBadge(count: number) {
+  if (count <= 0) {
+    return html\`<span id="cart-badge" class="cart-badge" hidden></span>\`;
+  }
+  return html\`<span id="cart-badge" class="cart-badge">\${count}</span>\`;
+}`;
+
+const compareReactFragment = `export function CartBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span id="cart-badge" className="cart-badge">
+      {count}
+    </span>
+  );
+}`;
+
+const compareHonoPage = `// src/routes/pages.ts
+pages.get("/product/:slug", (c) => {
+  const product = lookupProduct(c.req.param("slug"));
+  return c.html(
+    layout({
+      ...pageContext(c),
+      title: product.name,
+      body: ProductPage(product),
+    }),
+  );
+});`;
+
+const compareNextPage = `// app/layout.tsx wraps every page
+export default function RootLayout({ children }) {
+  return <html><body><Header />{children}</body></html>;
+}
+
+// app/product/[slug]/page.tsx
+export default async function Page({ params }) {
+  const product = await getProduct(params.slug);
+  return <ProductView product={product} />;
+}`;
+
+const compareReactSearch = `"use client";
+
+import { useEffect, useState } from "react";
+
+export function SearchBox() {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<ProductHit[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (!term) {
+      setResults([]);
+      return;
+    }
+    setLoading(true);
+    const timer = setTimeout(() => {
+      fetch(\`/api/search?q=\${encodeURIComponent(term)}\`)
+        .then((r) => r.json())
+        .then(setResults)
+        .finally(() => setLoading(false));
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [q]);
+
+  return (
+  ...
+    <input value={q} onChange={(e) => setQ(e.target.value)} />
+    {loading ? <p>Searching…</p> : <SearchResults items={results} />}
+  ...
+  );
+}`;
+
+const compareHonoSearch = `// src/components/layout/search-box.ts
+export function SearchBox() {
+  return html\`
+    <input
+      id="site-search"
+      type="search"
+      data-bind:q
+      data-on:input__debounce.150ms="@get('/api/search')"
+    />
+    <div id="search-dropdown-results"></div>
+  \`;
+}
+
+// GET /api/search → HTML list items; Datastar morphs into #search-dropdown-results
+// (no useState, no useEffect, no client fetch + setState loop)`;
+
+function archTabBtn(id: TabId, label: string) {
+  return html`
+    <button
+      type="button"
+      role="tab"
+      class="architecture-tab-btn"
+      id="arch-tab-${id}"
+      aria-controls="arch-panel-${id}"
+      ${raw(`data-on:click="$_archTab = '${id}'"`)}
+      ${raw(`data-attr:aria-selected="$_archTab === '${id}' ? 'true' : 'false'"`)}
+      ${raw(`data-attr:tabindex="$_archTab === '${id}' ? '0' : '-1'"`)}
+    >
+      ${label}
+    </button>
+  `;
+}
+
+function archPanel(id: TabId, title: string, body: ReturnType<typeof html>) {
+  return html`
+    <section
+      role="tabpanel"
+      class="architecture-tab-panel"
+      id="arch-panel-${id}"
+      aria-labelledby="arch-tab-${id}"
+      ${raw(`data-show="$_archTab === '${id}'"`)}
+      ${raw(id === "compare" ? "" : 'style="display: none"')}
+    >
+      <h2 class="architecture-tab-title">${title}</h2>
+      ${body}
+    </section>
+  `;
+}
 
 export function ArchitecturePage() {
   return html`
-    <div class="architecture-page">
+    <div class="architecture-page" ${raw(`data-signals:_arch-tab="'compare'"`)}>
       <header class="architecture-hero">
         <div class="architecture-hero-copy">
-          <p class="architecture-eyebrow">System design</p>
+          <p class="architecture-eyebrow">For React developers</p>
           <h1 id="main-heading" tabindex="-1">Architecture</h1>
           <p class="architecture-hero-lede">
-            StarMaster is a multi-page catalog and cart demo inspired by NextFaster. The server
-            renders HTML; Datastar keeps the cart and auth forms in sync over SSE—no client SPA
-            framework.
+            StarMaster is a multi-page catalog demo (NextFaster data). Each click is a real document
+            from the server—no client router, no global store. Datastar is the only runtime script:
+            it morphs HTML from the server and keeps one SSE channel open for live cart and search
+            updates.
           </p>
           <ul class="architecture-tags" aria-label="Core technologies">
-            <li class="architecture-tag">Hono</li>
-            <li class="architecture-tag">Bun</li>
+            <li class="architecture-tag">Hono SSR</li>
             <li class="architecture-tag">Datastar</li>
-            <li class="architecture-tag">SQLite (WAL)</li>
+            <li class="architecture-tag">SSE</li>
+            <li class="architecture-tag">No SPA</li>
           </ul>
         </div>
         <div class="architecture-hero-diagram" aria-hidden="true">
           <div class="architecture-hero-diagram-track">
-            <span class="architecture-hero-diagram-node">HTTP</span>
+            <span class="architecture-hero-diagram-node">Navigate</span>
             <span class="architecture-hero-diagram-arrow" aria-hidden="true">→</span>
             <span class="architecture-hero-diagram-node architecture-hero-diagram-node--accent"
-              >SSR + API</span
+              >HTML doc</span
             >
             <span class="architecture-hero-diagram-arrow" aria-hidden="true">→</span>
-            <span class="architecture-hero-diagram-node">SSE patches</span>
+            <span class="architecture-hero-diagram-node">Datastar</span>
             <span class="architecture-hero-diagram-arrow" aria-hidden="true">→</span>
-            <span class="architecture-hero-diagram-node">Browser</span>
+            <span class="architecture-hero-diagram-node">Morph patches</span>
           </div>
         </div>
       </header>
 
-      <div class="architecture-layout">
-        <nav class="architecture-toc" aria-labelledby="architecture-toc-heading">
-          <h2 id="architecture-toc-heading" class="architecture-toc-title">On this page</h2>
-          <ol class="architecture-toc-list">
-            ${toc.map(
-              (item) => html`
-                <li>
-                  <a href="#${item.id}" class="architecture-toc-link">${item.label}</a>
-                </li>
-              `,
-            )}
-          </ol>
-        </nav>
+      <div
+        class="architecture-tabs-wrap"
+        role="tablist"
+        aria-label="Architecture topics"
+      >
+        ${tabs.map((t) => archTabBtn(t.id, t.label))}
+      </div>
 
-        <div class="architecture-main">
-          <section class="architecture-panel" aria-labelledby="stack-heading">
-            <header class="architecture-panel-head">
-              <p class="architecture-panel-kicker">Foundation</p>
-              <h2 id="stack-heading">Stack</h2>
-            </header>
+      <div class="architecture-tabpanels">
+        ${archPanel(
+          "compare",
+          "Same product goals, simpler shape",
+          html`
+            <p class="architecture-lead">
+              Next.js apps often split work across RSC, client components, fetch layers, and client
+              state. Here the server owns truth; the browser only patches what changed.
+            </p>
+
+            <div class="architecture-compare-grid" role="presentation">
+              <article class="architecture-vs-card">
+                <h3 class="architecture-vs-heading">Typical React / Next stack</h3>
+                <ul class="architecture-prose architecture-prose--plain">
+                  <li>Client bundle + hydration</li>
+                  <li>Client router and layout trees</li>
+                  <li>Global / context state for shared UI</li>
+                  <li>API routes + hooks to stay in sync</li>
+                </ul>
+              </article>
+              <article class="architecture-vs-card architecture-vs-card--accent">
+                <h3 class="architecture-vs-heading">StarMaster</h3>
+                <ul class="architecture-prose architecture-prose--plain">
+                  <li>Full HTML per navigation (MPA)</li>
+                  <li>One <code>datastar.js</code> module—no npm in the browser</li>
+                  <li>Live UI via SSE element patches, not Redux</li>
+                  <li>Small <code>data-signals</code> for form mode, search query, tabs</li>
+                </ul>
+              </article>
+            </div>
+
+            <div class="architecture-mini-diagram" aria-hidden="true">
+              <div class="architecture-mini-diagram-row">
+                <span class="architecture-mini-label">React path</span>
+                <span class="architecture-mini-track">
+                  <span>JS bundle</span>
+                  <span aria-hidden="true">→</span>
+                  <span>hydrate</span>
+                  <span aria-hidden="true">→</span>
+                  <span>fetch JSON</span>
+                  <span aria-hidden="true">→</span>
+                  <span>setState</span>
+                </span>
+              </div>
+              <div class="architecture-mini-diagram-row">
+                <span class="architecture-mini-label">This app</span>
+                <span class="architecture-mini-track architecture-mini-track--accent">
+                  <span>GET page</span>
+                  <span aria-hidden="true">→</span>
+                  <span>HTML</span>
+                  <span aria-hidden="true">→</span>
+                  <span>SSE patches</span>
+                  <span aria-hidden="true">→</span>
+                  <span>morph DOM</span>
+                </span>
+              </div>
+            </div>
+
+            <h3 class="architecture-subhead">Component → markup</h3>
+            <p class="architecture-lead architecture-lead--tight">
+              Same idea as a React function component: parameters in, HTML out. The Hono version runs
+              on the server when the route renders; there is no client re-render loop—later updates
+              arrive as HTML patches (see <strong>Live SSE</strong>).
+            </p>
+            <div class="architecture-code-duo" role="presentation">
+              <div class="architecture-code-col">
+                <p class="architecture-code-label">React (TSX)</p>
+                ${archCodeSample(compareReactFragment)}
+              </div>
+              <div class="architecture-code-col">
+                <p class="architecture-code-label">Hono / <code>hono/html</code></p>
+                ${archCodeSample(compareHonoFragment)}
+              </div>
+            </div>
+
+            <h3 class="architecture-subhead">Layout → full document</h3>
+            <p class="architecture-lead architecture-lead--tight">
+              Next’s <code>layout.tsx</code> + <code>page.tsx</code> split maps to
+              <code>layout()</code> in <code>src/components/layout/document.ts</code> plus a page
+              function you pass as <code>body</code>. The route handler wires request context (user,
+              cart count, SSE profile) once; the page module only supplies the main content.
+            </p>
+            <div class="architecture-code-duo" role="presentation">
+              <div class="architecture-code-col">
+                <p class="architecture-code-label">Next.js (mental model)</p>
+                ${archCodeSample(compareNextPage)}
+              </div>
+              <div class="architecture-code-col">
+                <p class="architecture-code-label">StarMaster route</p>
+                ${archCodeSample(compareHonoPage)}
+              </div>
+            </div>
+
+            <h3 class="architecture-subhead">Debounced search → no hooks</h3>
+            <p class="architecture-lead architecture-lead--tight">
+              In React you usually mirror the input in <code>useState</code>, debounce with
+              <code>useEffect</code>, fetch JSON, then render a results list from client state. Here
+              the markup is static: <code>data-bind:q</code> holds the query, debounced
+              <code>@get</code> asks the server for an HTML snippet, and Datastar patches the
+              dropdown—same UX, no effect cleanup or loading flags in TSX.
+            </p>
+            <div class="architecture-code-duo" role="presentation">
+              <div class="architecture-code-col">
+                <p class="architecture-code-label">React (client component)</p>
+                ${archCodeSample(compareReactSearch)}
+              </div>
+              <div class="architecture-code-col">
+                <p class="architecture-code-label">Hono + Datastar</p>
+                ${archCodeSample(compareHonoSearch)}
+              </div>
+            </div>
+
+            <p class="architecture-footnote">
+              You still get interactive cart, auth, and search—it is just hypermedia-first:
+              endpoints return HTML fragments or SSE events Datastar already understands.
+              <a href="https://data-star.dev/guide" target="_blank" rel="noreferrer"
+                >Datastar guide</a
+              >.
+            </p>
+          `,
+        )}
+
+        ${archPanel(
+          "datastar",
+          "Backend-driven UI in HTML attributes",
+          html`
+            <p class="architecture-lead">
+              Datastar extends HTML with <code>data-*</code> attributes—like Alpine for the
+              client, like htmx for the server. StarMaster uses it for everything dynamic; there is
+              no React tree to reconcile.
+            </p>
+
             <dl class="architecture-stack-dl">
               <div class="architecture-stack-row">
-                <dt>Hono</dt>
+                <dt>Actions</dt>
                 <dd>
-                  Routes and SSR with <code>hono/html</code> templates; JSON, HTML partials, and
-                  SSE under <code>/api/*</code>.
+                  <code>data-on:click="@get('/api/…')"</code> and
+                  <code>@post(…, { contentType: 'form' })</code> call the server. Search debounces
+                  input and patches the dropdown; auth forms post without a full-page reload.
                 </dd>
               </div>
               <div class="architecture-stack-row">
-                <dt>Bun</dt>
+                <dt>Signals</dt>
                 <dd>
-                  Runtime with <code>bun:sqlite</code>, on-demand WebP resize, password hashing, and
-                  optional Brotli/Zstd/Gzip for HTML.
+                  Tiny client state only where the server does not own it: login vs signup mode,
+                  <code>$tabId</code>, search <code>$q</code>. Cart counts and line items come from
+                  the server, not a client store.
                 </dd>
               </div>
               <div class="architecture-stack-row">
-                <dt>Datastar</dt>
+                <dt>Patch elements</dt>
                 <dd>
-                  SSE <code>datastar-patch-elements</code> and small signals for cart badge, cart
-                  page lines, and auth form errors.
+                  Responses with <code>text/html</code> morph into the DOM by element
+                  <code>id</code>. SSE sends <code>datastar-patch-elements</code> events with the
+                  same HTML strings—cart badge, cart lines, auth errors, search results.
                 </dd>
               </div>
               <div class="architecture-stack-row">
-                <dt>SQLite (WAL)</dt>
-                <dd>Catalog taxonomy, sessions, guest and user carts, mock checkout orders.</dd>
+                <dt>Morph / replace</dt>
+                <dd>
+                  Default morph updates text and attributes in place (keeps focus). Cart badge uses
+                  <code>mode: replace</code> so count changes replay a CSS pulse animation.
+                </dd>
               </div>
             </dl>
-          </section>
 
-          <section
-            class="architecture-panel architecture-panel--flow"
-            aria-labelledby="request-heading"
-          >
-            <header class="architecture-panel-head">
-              <p class="architecture-panel-kicker">Boot to response</p>
-              <h2 id="request-heading">Request flow</h2>
-            </header>
-            <ol class="architecture-flow">
-              <li class="architecture-flow-step">
-                <p>
-                  <code>src/index.ts</code> applies document security headers (CSP nonce, CSRF,
-                  body limits), compression, auth, then static assets, API, and page routes.
-                </p>
-              </li>
-              <li class="architecture-flow-step">
-                <p>
-                  Cacheable bytes (<code>/styles.css</code>, bundled JS/SVG, <code>/img/*</code>)
-                  skip heavy CSP and use build-time <code>.br</code> / <code>.gz</code> sidecars when
-                  present.
-                </p>
-              </li>
-              <li class="architecture-flow-step">
-                <p>
-                  HTML in <code>src/routes/pages.ts</code> mints or reuses a <code>tab_id</code>
-                  cookie, loads catalog snapshots, and wraps the page in <code>layout()</code> with
-                  <code>Cache-Control: private, no-cache</code>.
-                </p>
-              </li>
-              <li class="architecture-flow-step">
-                <p>
-                  Mutations and streams live in <code>src/routes/api.ts</code>—search fragments,
-                  cart changes, auth, image variants, health, and <code>/healthz/perf</code>.
-                </p>
-              </li>
-            </ol>
-          </section>
+            <div class="architecture-hero-diagram architecture-hero-diagram--inset" aria-hidden="true">
+              <div class="architecture-hero-diagram-track">
+                <span class="architecture-hero-diagram-node">data-on / data-bind</span>
+                <span class="architecture-hero-diagram-arrow" aria-hidden="true">→</span>
+                <span class="architecture-hero-diagram-node architecture-hero-diagram-node--accent"
+                  >Hono handler</span
+                >
+                <span class="architecture-hero-diagram-arrow" aria-hidden="true">→</span>
+                <span class="architecture-hero-diagram-node">HTML or SSE</span>
+                <span class="architecture-hero-diagram-arrow" aria-hidden="true">→</span>
+                <span class="architecture-hero-diagram-node">morph #id</span>
+              </div>
+            </div>
 
-          <section
-            class="architecture-panel architecture-panel--wide"
-            aria-labelledby="realtime-heading"
-          >
-            <header class="architecture-panel-head">
-              <p class="architecture-panel-kicker">Realtime</p>
-              <h2 id="realtime-heading">Live updates</h2>
-            </header>
+            <h3 class="architecture-subhead">Morph vs React virtual DOM</h3>
+            <p class="architecture-lead architecture-lead--tight">
+              React reconciles a client-side virtual tree on every render. Datastar receives HTML
+              from the server and morphs the <em>existing</em> DOM—no component tree, no diff in your
+              app code.
+            </p>
+
+            <div class="architecture-compare-grid" role="presentation">
+              <article class="architecture-vs-card">
+                <h3 class="architecture-vs-heading">React (VDOM)</h3>
+                <ul class="architecture-prose architecture-prose--plain">
+                  <li>
+                    <code>setState</code> / props change → function runs again → new VDOM snapshot
+                  </li>
+                  <li>Reconciler diffs old vs new tree → DOM updates</li>
+                  <li>You choose boundaries (<code>memo</code>, keys) to limit work</li>
+                  <li>Server and client often disagree unless you duplicate logic or ship JSON</li>
+                </ul>
+              </article>
+              <article class="architecture-vs-card architecture-vs-card--accent">
+                <h3 class="architecture-vs-heading">Datastar (morph)</h3>
+                <ul class="architecture-prose architecture-prose--plain">
+                  <li>Server returns a fragment with stable <code>id</code>s (or SSE patches one)</li>
+                  <li>Morph aligns incoming nodes with what is already in the document</li>
+                  <li>Focus, scroll, and most inputs survive when the patch is narrow</li>
+                  <li>
+                    <code>mode: replace</code> swaps the outer node when you need a fresh mount (e.g.
+                    cart badge pulse, search dropdown)
+                  </li>
+                </ul>
+              </article>
+            </div>
+
+            <div class="architecture-mini-diagram" aria-hidden="true">
+              <div class="architecture-mini-diagram-row">
+                <span class="architecture-mini-label">React</span>
+                <span class="architecture-mini-track">
+                  <span>state</span>
+                  <span aria-hidden="true">→</span>
+                  <span>render()</span>
+                  <span aria-hidden="true">→</span>
+                  <span>VDOM diff</span>
+                  <span aria-hidden="true">→</span>
+                  <span>commit DOM</span>
+                </span>
+              </div>
+              <div class="architecture-mini-diagram-row">
+                <span class="architecture-mini-label">Datastar</span>
+                <span class="architecture-mini-track architecture-mini-track--accent">
+                  <span>server HTML</span>
+                  <span aria-hidden="true">→</span>
+                  <span>match #id</span>
+                  <span aria-hidden="true">→</span>
+                  <span>morph in place</span>
+                </span>
+              </div>
+            </div>
+
+            <p class="architecture-footnote">
+              StarMaster keeps patch targets small and stable—<code>#cart-badge</code>,
+              <code>#search-dropdown-results</code>, cart and auth form regions—so morph work stays
+              O(fragment), not O(page). Full navigations still replace the document the normal MPA way.
+            </p>
+          `,
+        )}
+
+        ${archPanel(
+          "sse",
+          "Optional live sync (Server-Sent Events)",
+          html`
+            <p class="architecture-lead">
+              Long-lived <code>GET /live</code> is <strong>optional</strong>. Layout defaults to
+              <code>liveSubscribe: true</code>, but pages that do not need cross-place sync turn it off
+              (<code>/architecture</code>, <code>/analytics</code>, seeding). Most interactions work
+              without it: SSR on navigation, HTML morph on <code>@get</code>/<code>@post</code>, or
+              <strong>one-shot</strong> SSE on the same request (auth errors, add-to-cart toast).
+            </p>
+
+            <h3 class="architecture-subhead">Why use it at all?</h3>
+            <p class="architecture-lead architecture-lead--tight">
+              The cart count appears in the header on every catalog page; the cart page shows line
+              items; you may have the same account open in several tabs. Without live SSE, each view
+              is only correct until the next full page load. <code>/live</code> keeps those copies in
+              sync when one place changes the shared cart—no client store, no polling hook.
+            </p>
+
             <ul class="architecture-prose">
               <li>
-                Every document opens one live SSE stream on init via
-                <code>data-init="@get('/live?topics=…')"</code> on <code>&lt;body&gt;</code>.
+                <strong>When you need it</strong> — Shared state rendered in multiple DOM locations
+                or browser tabs at the same time (badge + cart page + another tab on a product).
               </li>
               <li>
-                Pages declare a <code>liveProfile</code>: catalog pages subscribe to
-                <code>cart.badge</code>; <code>/order</code> adds <code>cart.lines</code>;
-                <code>/order-history</code> adds <code>orders.history</code> on the same connection.
+                <strong>When you do not</strong> — Read-only or isolated pages
+                (<code>liveSubscribe: false</code>), or UI that should patch only the request that
+                caused it (one-shot SSE on POST—no fan-out).
               </li>
               <li>
-                Cart badge, cart lines, and order history patches fan out on <code>/live</code>
-                (cart mutations return <code>204</code>). Checkout runs
-                <code>publishOrderPlacedUpdate</code> (badge always; cart lines and history only when
-                subscribed). Add-to-cart success on the product page is request-local one-shot SSE on
-                <code>POST /api/cart/add</code> so other tabs do not show the toast.
-              </li>
-              <li>
-                Fan-out is keyed by registered <code>${"user:${id}"}</code> or guest
-                <code>${"tab:${tabId}"}</code> so multiple tabs stay in sync for shared cart state.
-              </li>
-              <li>
-                Search dropdown patches use <code>${"page:${pageInstanceId}"}</code> — a per-document
-                Datastar signal minted on each HTML response, not the shared <code>tab_id</code> cookie
-                — so only the browser tab that typed receives results on <code>/live</code>.
-              </li>
-              <li>
-                <a href="/analytics"><code>/analytics</code></a> opens a second SSE channel,
-                <code>/analytics/stream</code>, that broadcasts the same ops metrics to every
-                viewer (Datastar signals plus element patches for charts)—separate from per-user cart
-                streams.
+                <strong>Topics</strong> — <code>liveProfile</code> picks <code>/live?topics=…</code>:
+                <code>cart.badge</code> everywhere; <code>cart.lines</code> on <code>/order</code>;
+                <code>orders.history</code> on order history. Search uses
+                <code>${"page:${pageInstanceId}"}</code> so only that document’s dropdown updates.
               </li>
             </ul>
-          </section>
 
-          <div class="architecture-bento">
-            <section class="architecture-panel" aria-labelledby="auth-heading">
-              <header class="architecture-panel-head">
-                <p class="architecture-panel-kicker">Identity</p>
-                <h2 id="auth-heading">Auth & carts</h2>
-              </header>
-              <ul class="architecture-prose">
-                <li>
-                  Sessions use an HTTP-only cookie; tokens are hashed in SQLite. Guests are keyed by
-                  browser <code>tab_id</code> (cookie + Datastar <code>$tabId</code> signal).
-                </li>
-                <li>
-                  Guest cart rows are created on first add-to-cart, not on every page view. Login
-                  can merge a guest cart into the registered account.
-                </li>
-                <li>
-                  <code>authMiddleware</code> resolves <code>tabId</code> from cookie then signals;
-                  cart handlers read <code>c.get("user")</code> and <code>c.get("tabId")</code> only.
-                </li>
-                <li>
-                  Checkout creates mock POs; <code>/order-history</code> lists past orders grouped by
-                  checkout with collapsible line-item detail.
-                </li>
-              </ul>
-            </section>
+            <h3 class="architecture-subhead">Plain web APIs</h3>
+            <p class="architecture-lead architecture-lead--tight">
+              No socket library on the client. Datastar opens the stream with <code>@get</code>; the
+              server uses standard <code>text/event-stream</code> (Hono <code>streamSSE</code>). Each
+              event is a <code>datastar-patch-elements</code> line of HTML—Datastar morphs it like a
+              normal patch response. The app holds an in-memory map of open streams keyed by
+              <code>${"user:{id}"}</code> or <code>${"tab:{tabId}"}</code> and pushes fragments after
+              writes.
+            </p>
 
-            <section class="architecture-panel" aria-labelledby="data-heading">
-              <header class="architecture-panel-head">
-                <p class="architecture-panel-kicker">Catalog</p>
-                <h2 id="data-heading">Data & media</h2>
-              </header>
-              <ul class="architecture-prose">
-                <li>
-                  Taxonomy: collections → categories → subcollections → subcategories → products,
-                  with in-memory catalog snapshots warmed at boot (<code>catalog-cache.ts</code>).
-                </li>
-                <li>
-                  <code>bun run seed</code> imports the NextFaster SQL dump (local path or zip).
-                  Optional <code>SEED_MIRROR_IMAGES</code> stores originals under <code>data/</code>.
-                </li>
-                <li>
-                  <code>/img/:key</code> serves resized WebP with a disk cache; optional CDN base
-                  URL for production.
-                </li>
-                <li>
-                  A background worker runs passive WAL checkpoints so commits on the main connection
-                  avoid long autocheckpoint stalls.
-                </li>
-              </ul>
-            </section>
+            <div class="architecture-mini-diagram" aria-hidden="true">
+              <div class="architecture-mini-diagram-row">
+                <span class="architecture-mini-label">Tab A cart</span>
+                <span class="architecture-mini-track architecture-mini-track--accent">
+                  <span>POST /api/cart</span>
+                  <span aria-hidden="true">→</span>
+                  <span>liveBus</span>
+                  <span aria-hidden="true">→</span>
+                  <span>SSE</span>
+                  <span aria-hidden="true">→</span>
+                  <span>Tab B badge</span>
+                </span>
+              </div>
+            </div>
 
-            <section class="architecture-panel" aria-labelledby="delivery-heading">
-              <header class="architecture-panel-head">
-                <p class="architecture-panel-kicker">Edge</p>
-                <h2 id="delivery-heading">Delivery & security</h2>
-              </header>
-              <ul class="architecture-prose">
-                <li>
-                  CSP allows inline styles for theme bootstrapping, nonces on scripts, Trusted Types
-                  for Datastar, and tight <code>img-src</code> for catalog blobs.
-                </li>
-                <li>
-                  HTML gets <code>Server-Timing</code> and rolling histograms via
-                  <code>src/lib/perf.ts</code>; slow paths log when they exceed
-                  <code>PERF_SLOW_MS</code>.
-                </li>
-                <li>
-                  Styles are minified once and served with ETag revalidation; immutable cache headers
-                  on versioned JS.
-                </li>
-                <li>
-                  SSE handlers disable Bun per-request idle timeout; the server default
-                  (<code>HTTP_IDLE_TIMEOUT_SECONDS</code>) applies to ordinary HTTP.
-                </li>
-              </ul>
-            </section>
+            <ul class="architecture-prose">
+              <li>
+                <strong>Mutations</strong> — Cart/checkout often return <code>204</code>; updates
+                ride the already-open <code>/live</code> socket on every subscribed tab.
+              </li>
+              <li>
+                <strong>One-shot SSE</strong> — Same mechanism, shorter connection: e.g. product
+                add-to-cart message on the POST that triggered it, not broadcast to other tabs.
+              </li>
+              <li>
+                <strong>Analytics</strong> — Separate <code>/analytics/stream</code> for dashboard
+                viewers; same SSE + patch pattern, not the cart bus.
+              </li>
+            </ul>
 
-            <section class="architecture-panel" aria-labelledby="layout-heading">
-              <header class="architecture-panel-head">
-                <p class="architecture-panel-kicker">Chrome</p>
-                <h2 id="layout-heading">UI composition</h2>
-              </header>
-              <ul class="architecture-prose">
-                <li>
-                  Shared chrome: sticky header (search, auth popover, cart), collapsible
-                  taxonomy sidebar, footer nav and theme toggle, skip link to
-                  <code>#main-heading</code>.
-                </li>
-                <li>
-                  Page modules in <code>src/pages/</code>; reusable fragments in
-                  <code>src/components/</code> (cart lines, order history disclosures, catalog
-                  tiles).
-                </li>
-                <li>
-                  Theme preference lives in <code>localStorage</code> with an inline boot script and
-                  <code>/theme.js</code>; <code>color-scheme</code> meta tracks system vs explicit
-                  dark.
-                </li>
-                <li>
-                  Scrollable chrome can use <code>data-persist-scroll</code> (Datastar plugin in
-                  <code>/datastar-persist-scroll.js</code>) plus sync head/inline restore helpers in
-                  <code>src/lib/persist-scroll.ts</code> (anti-flash CSS is injected by the head
-                  boot—no stylesheet edits) so position survives full page navigations without a
-                  flash.
-                </li>
-                <li>
-                  Layout uses design tokens in <code>public/styles.css</code>—spacing, surfaces,
-                  icon masks, and breakpoints at 768px / 640px for drawer navigation.
-                </li>
-              </ul>
-            </section>
-          </div>
-        </div>
+            <p class="architecture-footnote">
+              SSR still renders the first paint (badge count, cart lines). Live SSE only bridges the
+              gap between navigations and tabs—optional glue, not a second frontend runtime.
+            </p>
+          `,
+        )}
+
+        ${archPanel(
+          "server",
+          "SSR-first backend",
+          html`
+            <p class="architecture-lead">
+              Hono + <code>hono/html</code> render pages and fragments. Bun runs the app and SQLite
+              (WAL) holds catalog, sessions, and carts. Nothing here requires a Node SSR pipeline or
+              a separate API-only SPA.
+            </p>
+
+            <dl class="architecture-stack-dl">
+              <div class="architecture-stack-row">
+                <dt>Pages</dt>
+                <dd>
+                  Routes in <code>src/routes/pages.ts</code> assemble layout chrome once; page modules
+                  in <code>src/pages/</code> return static template HTML. Shared pieces (cart line,
+                  header, sidebar) are plain functions—not components with lifecycle.
+                </dd>
+              </div>
+              <div class="architecture-stack-row">
+                <dt>API</dt>
+                <dd>
+                  <code>src/routes/api.ts</code> serves search HTML, cart/auth actions, and health.
+                  Datastar requests get HTTP <code>200</code> with patch bodies so morph always runs.
+                </dd>
+              </div>
+              <div class="architecture-stack-row">
+                <dt>Auth & cart</dt>
+                <dd>
+                  HTTP-only session cookie; guests keyed by <code>tab_id</code>. Cart rows merge on
+                  login. Checkout writes mock orders; history pages SSR the first page, then SSE can
+                  append after checkout.
+                </dd>
+              </div>
+              <div class="architecture-stack-row">
+                <dt>Images</dt>
+                <dd>
+                  Product photos are fixed WebP sizes served from the image CDN in production
+                  (<code>IMAGE_CDN_BASE_URL</code>). Local dev can use the same URLs or fall back to
+                  <code>/img/:key?w=…</code> on the app origin.
+                </dd>
+              </div>
+            </dl>
+
+            <p class="architecture-footnote">
+              Static JS/CSS (including <code>datastar.js</code>) can be served from a static CDN
+              origin; HTML stays on the app so cookies, CSRF, and SSE remain same-site.
+            </p>
+          `,
+        )}
       </div>
 
       <footer class="architecture-credits">
@@ -295,10 +572,12 @@ export function ArchitecturePage() {
           <a href="https://github.com/aerojeyenth/StarMaster" target="_blank" rel="noreferrer"
             >github.com/aerojeyenth/StarMaster</a
           >
-          · data from
+          · catalog data from
           <a href="https://github.com/ethanniser/NextFaster" target="_blank" rel="noreferrer"
             >NextFaster</a
-          >.
+          >
+          · UI runtime
+          <a href="https://data-star.dev" target="_blank" rel="noreferrer">Datastar</a>.
         </p>
       </footer>
     </div>
