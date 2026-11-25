@@ -1,25 +1,33 @@
 import { html, raw } from "hono/html";
 import type { DashboardPayload } from "../lib/analytics";
-import { renderSparklineCards } from "../lib/analytics-stream";
+import {
+  analyticsDashboardSignalAttrs,
+  kpiMetricHtml,
+  renderPerfTableHtml,
+  renderSparklineCards,
+  renderViewerListHtml,
+  renderViewersJson,
+} from "../lib/analytics-stream";
 import { staticSrc } from "../lib/cdn";
 
 export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
   const sparklines = initial ? renderSparklineCards(initial) : null;
+  const kpis = initial ? kpiMetricHtml(initial) : null;
+  const signalAttrs = initial
+    ? analyticsDashboardSignalAttrs(initial)
+    : `data-signals:analytics_page_views="'0'"
+      data-signals:analytics_registered_users="'0'"
+      data-signals:analytics_active_viewers="'0'"
+      data-signals:analytics_viewers_json="'[]'"
+      data-signals:analytics_stream_status="'connecting'"`;
   return html`
     <div
       id="analytics-dashboard"
       class="analytics-page"
       data-init="@get('/analytics/stream')"
-      ${raw(`data-signals:analytics_page_views="'0'"`)}
-      ${raw(`data-signals:analytics_registered_users="'0'"`)}
-      ${raw(`data-signals:analytics_active_viewers="'0'"`)}
-      ${raw(`data-signals:analytics_viewers_json="'[]'"`)}
-      ${raw(`data-signals:analytics_stream_status="'connecting'"`)}
+      ${raw(signalAttrs)}
       ${raw(
         `data-on:datastar-fetch="const d=evt.detail; if (d.el?.id !== 'analytics-dashboard') return; if (d.type === 'retrying') $analytics_stream_status = 'reconnecting'; else if (d.type === 'retries-failed' || d.type === 'error') $analytics_stream_status = 'offline'; else if (d.type === 'started') $analytics_stream_status = 'connecting';"`,
-      )}
-      ${raw(
-        `data-on:datastar-signal-patch="if (evt.detail && 'analytics_page_views' in evt.detail) $analytics_stream_status = 'live';"`,
       )}
       ${raw(`data-on:offline__window="$analytics_stream_status = 'offline'"`)}
     >
@@ -60,37 +68,47 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
           <span class="analytics-metric-kicker">Audience</span>
           <h2 class="analytics-metric-title">Active viewers</h2>
           <p class="analytics-metric-hint">HTML pageviews in the last 45s</p>
-          <p id="analytics-kpi-viewers" class="analytics-metric-value">—</p>
+          <p id="analytics-kpi-viewers" class="analytics-metric-value">
+            ${kpis ? raw(kpis.viewers) : "—"}
+          </p>
         </article>
         <article class="analytics-metric analytics-metric--lead">
           <span class="analytics-metric-kicker">Traffic</span>
           <h2 class="analytics-metric-title">Total views</h2>
           <p class="analytics-metric-hint">All-time HTML responses (excludes /analytics)</p>
-          <p id="analytics-kpi-pageviews" class="analytics-metric-value">—</p>
+          <p id="analytics-kpi-pageviews" class="analytics-metric-value">
+            ${kpis ? raw(kpis.pageviews) : "—"}
+          </p>
         </article>
         <article class="analytics-metric analytics-metric--lead">
           <span class="analytics-metric-kicker">Accounts</span>
           <h2 class="analytics-metric-title">Registered users</h2>
           <p class="analytics-metric-hint">Accounts with password (non-guest)</p>
-          <p id="analytics-kpi-registered" class="analytics-metric-value">—</p>
+          <p id="analytics-kpi-registered" class="analytics-metric-value">
+            ${kpis ? raw(kpis.registered) : "—"}
+          </p>
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Compute</span>
           <h2 class="analytics-metric-title">Process CPU</h2>
           <p class="analytics-metric-hint">Since last tick</p>
-          <p id="analytics-kpi-cpu" class="analytics-metric-value">—</p>
+          <p id="analytics-kpi-cpu" class="analytics-metric-value">
+            ${kpis ? raw(kpis.cpu) : "—"}
+          </p>
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Memory</span>
           <h2 class="analytics-metric-title">Host RAM</h2>
           <p class="analytics-metric-hint">Used / total system memory</p>
-          <p id="analytics-kpi-memory" class="analytics-metric-value">—</p>
+          <p id="analytics-kpi-memory" class="analytics-metric-value">
+            ${kpis ? raw(kpis.memory) : "—"}
+          </p>
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Realtime</span>
           <h2 class="analytics-metric-title">SSE connections</h2>
           <p class="analytics-metric-hint">Cart live + dashboard</p>
-          <p id="analytics-kpi-sse" class="analytics-metric-value">—</p>
+          <p id="analytics-kpi-sse" class="analytics-metric-value">${kpis ? raw(kpis.sse) : "—"}</p>
         </article>
       </section>
 
@@ -158,7 +176,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
             <p class="analytics-playground-eyebrow">Presence</p>
             <h2 id="analytics-globe-heading">Live map</h2>
             <p class="analytics-playground-lede">
-              Eleven baseline cities (Dublin always visible); live tabs add arcs and × counts per city.
+              Eleven baseline cities arc into Dublin; live tabs bump × counts on their hubs.
             </p>
           </header>
           <div class="analytics-globe-split">
@@ -186,12 +204,21 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
             <aside class="analytics-viewers-panel" aria-labelledby="analytics-viewers-heading">
               <h3 id="analytics-viewers-heading" class="analytics-viewers-panel-title">Viewers</h3>
               <p class="analytics-viewers-panel-desc">Sessions with HTML pageviews in the last 45s</p>
-              <ul id="analytics-viewer-list" class="analytics-viewer-list analytics-viewer-list--playground">
-                <li class="analytics-viewer-empty">Connecting…</li>
-              </ul>
+              ${
+                initial
+                  ? raw(renderViewerListHtml(initial))
+                  : html`<ul
+                    id="analytics-viewer-list"
+                    class="analytics-viewer-list analytics-viewer-list--playground"
+                  >
+                    <li class="analytics-viewer-empty">Connecting…</li>
+                  </ul>`
+              }
             </aside>
           </div>
-          <script type="application/json" id="analytics-viewers-json">[]</script>
+          <script type="application/json" id="analytics-viewers-json">
+            ${initial ? raw(renderViewersJson(initial)) : "[]"}
+          </script>
         </section>
 
         <section
@@ -206,12 +233,16 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
               </p>
             </div>
           </div>
-          <div id="analytics-perf-table-wrap" class="analytics-perf-wrap">
-            <p class="analytics-viewer-empty">Waiting for stream…</p>
-          </div>
+          ${
+            initial
+              ? raw(renderPerfTableHtml(initial))
+              : html`<div id="analytics-perf-table-wrap" class="analytics-perf-wrap">
+                  <p class="analytics-viewer-empty">Waiting for stream…</p>
+                </div>`
+          }
         </section>
       </div>
     </div>
-    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "7")}"></script>
+    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "9")}"></script>
   `;
 }

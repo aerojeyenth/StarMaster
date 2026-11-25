@@ -3698,6 +3698,7 @@ input {
   .analytics-playground-stage {
     border-inline-end: none;
     border-block-end: 1px solid var(--border);
+    min-block-size: min(72vw, 20rem);
   }
 }
 
@@ -3714,6 +3715,17 @@ input {
     color-mix(in srgb, var(--border) 35%, transparent) 0%,
     transparent 68%
   );
+}
+
+@media (max-width: 47.99rem) {
+  .analytics-globe-glow {
+    container-type: inline-size;
+    flex: 0 0 auto;
+    align-self: center;
+    inline-size: min(100%, 20rem);
+    min-block-size: min(72vw, 18rem);
+    padding-block: var(--space-3);
+  }
 }
 
 .analytics-globe-reset {
@@ -3766,6 +3778,13 @@ input {
   overflow: visible;
   background: transparent;
   box-shadow: none;
+}
+
+@media (max-width: 47.99rem) {
+  .analytics-globe-shell {
+    inline-size: 100%;
+    block-size: auto;
+  }
 }
 
 @media (min-width: 72rem) {
@@ -3833,6 +3852,7 @@ input {
 
 .analytics-globe-marker-label {
   position: absolute;
+  opacity: 0;
   margin: 0;
   padding: 0.22rem 0.5rem;
   background: var(--accent1);

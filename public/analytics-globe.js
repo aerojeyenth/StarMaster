@@ -285,6 +285,22 @@ function cityDisplayName(label, count = 0) {
   return count >= 2 ? `${base} ×${count}` : base;
 }
 
+/** Cobe’s `position:relative` host — never `.analytics-globe-shell` before init finishes. */
+function globeLabelMount(canvas) {
+  const parent = canvas.parentElement;
+  if (!(parent instanceof HTMLElement)) return null;
+  if (parent.classList.contains("analytics-globe-shell")) return null;
+  return parent;
+}
+
+function removeOrphanGlobeLabels() {
+  const shell = document.querySelector(".analytics-globe-shell");
+  if (!(shell instanceof HTMLElement)) return;
+  for (const label of shell.querySelectorAll(":scope > .analytics-globe-marker-label")) {
+    label.remove();
+  }
+}
+
 /**
  * @param {HTMLElement} mount Cobe’s `position:relative` host around the canvas.
  * @param {string} id
@@ -309,7 +325,7 @@ function markerVisible(id) {
  * @param {HTMLCanvasElement} canvas
  */
 function syncGlobeLabels(canvas) {
-  const mount = canvas.parentElement;
+  const mount = globeLabelMount(canvas);
   if (!mount) return;
 
   const cities = globeLabelCities(viewers);
@@ -338,7 +354,7 @@ function syncGlobeLabels(canvas) {
 
 /** Pin labels to Cobe’s 1×1 anchor divs (updated each frame). */
 function syncGlobeLabelPositions(canvas) {
-  const mount = canvas.parentElement;
+  const mount = globeLabelMount(canvas);
   if (!mount) return;
 
   for (const label of mount.querySelectorAll(".analytics-globe-marker-label")) {
@@ -359,6 +375,7 @@ function syncGlobeLabelPositions(canvas) {
 }
 
 function refreshGlobeLabels() {
+  if (!globe) return;
   const canvas = document.getElementById("analytics-globe");
   if (canvas instanceof HTMLCanvasElement) syncGlobeLabels(canvas);
 }
@@ -383,7 +400,7 @@ function markersFromViewers(list) {
 function arcsToDublin(list) {
   const accent = accentMarkerRgb();
   return globeLabelCities(list)
-    .filter((v) => v.label !== DUBLIN.label && (v.count ?? 0) > 0)
+    .filter((v) => v.label !== DUBLIN.label)
     .map((v) => ({
       from: [v.lat, v.lng],
       to: [DUBLIN.lat, DUBLIN.lng],
@@ -537,6 +554,8 @@ function startGlobe() {
   scale = DEFAULT_SCALE;
   syncGlobeTheme();
   syncZoomLabel();
+
+  removeOrphanGlobeLabels();
 
   globe = createGlobe(canvas, {
     devicePixelRatio: dpr,

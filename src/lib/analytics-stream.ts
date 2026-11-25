@@ -118,6 +118,8 @@ function dashboardSignals(
     analytics_cart_sse: payload.live.sseConnections,
     analytics_stream_clients: payload.live.analyticsStreamClients,
     analytics_viewers_json: JSON.stringify(payload.viewers),
+    // Differs from SSR (`connecting`) so the first SSE tick patches status to live.
+    analytics_stream_status: "live",
   };
 }
 
@@ -176,15 +178,60 @@ function formatHostRamMb(mb: number): string {
   return `${mb} MB`;
 }
 
-function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[] {
+/** Inner HTML for KPI metric cells (shared by SSR and stream patches). */
+export function kpiMetricHtml(payload: DashboardPayload) {
   const mem = payload.memory;
+  return {
+    viewers: String(payload.activeViewerCount),
+    pageviews: payload.lifetimePageViews.toLocaleString(),
+    registered: payload.registeredUserCount.toLocaleString(),
+    cpu: `${payload.processCpuPercent}<span class="analytics-metric-unit">%</span>`,
+    memory: `${formatHostRamMb(mem.machineUsedMb)}<span class="analytics-metric-unit"> / ${formatHostRamMb(mem.machineTotalMb)}</span>`,
+    sse: String(payload.live.sseConnections + payload.live.analyticsStreamClients),
+  };
+}
+
+/** Full perf table wrapper HTML for SSR (same markup as stream patches). */
+export function renderPerfTableHtml(payload: DashboardPayload): string {
+  return perfTablePatches(payload)[0]!;
+}
+
+/** Viewer list and JSON script content for SSR. */
+export function renderViewerListHtml(payload: DashboardPayload): string {
+  return viewerListPatch(payload)[0]!;
+}
+
+export function renderViewersJson(payload: DashboardPayload): string {
+  return JSON.stringify(payload.viewers);
+}
+
+/** Datastar string signal as an HTML attribute (JSON-safe; unescaped `"` would truncate the attr). */
+function datastarStringSignalAttr(name: string, value: string): string {
+  const jsLiteral = `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+  return `data-signals:${name}="${escapeHtml(jsLiteral)}"`;
+}
+
+/** data-signals:* attributes matching the first SSE payload (for SSR hydration). */
+export function analyticsDashboardSignalAttrs(payload: DashboardPayload): string {
+  const s = dashboardSignals(payload);
   return [
-    `<p id="analytics-kpi-viewers" class="analytics-metric-value">${payload.activeViewerCount}</p>`,
-    `<p id="analytics-kpi-pageviews" class="analytics-metric-value">${payload.lifetimePageViews.toLocaleString()}</p>`,
-    `<p id="analytics-kpi-registered" class="analytics-metric-value">${payload.registeredUserCount.toLocaleString()}</p>`,
-    `<p id="analytics-kpi-cpu" class="analytics-metric-value">${payload.processCpuPercent}<span class="analytics-metric-unit">%</span></p>`,
-    `<p id="analytics-kpi-memory" class="analytics-metric-value">${formatHostRamMb(mem.machineUsedMb)}<span class="analytics-metric-unit"> / ${formatHostRamMb(mem.machineTotalMb)}</span></p>`,
-    `<p id="analytics-kpi-sse" class="analytics-metric-value">${payload.live.sseConnections + payload.live.analyticsStreamClients}</p>`,
+    `data-signals:analytics_page_views="${s.analytics_page_views}"`,
+    `data-signals:analytics_registered_users="${s.analytics_registered_users}"`,
+    `data-signals:analytics_active_viewers="${s.analytics_active_viewers}"`,
+    datastarStringSignalAttr("analytics_viewers_json", String(s.analytics_viewers_json)),
+    datastarStringSignalAttr("analytics_stream_status", "connecting"),
+  ].join("\n      ");
+}
+
+function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[] {
+  const k = kpiMetricHtml(payload);
+  return [
+    `<p id="analytics-kpi-viewers" class="analytics-metric-value">${k.viewers}</p>`,
+    `<p id="analytics-kpi-pageviews" class="analytics-metric-value">${k.pageviews}</p>`,
+    `<p id="analytics-kpi-registered" class="analytics-metric-value">${k.registered}</p>`,
+    `<p id="analytics-kpi-cpu" class="analytics-metric-value">${k.cpu}</p>`,
+    `<p id="analytics-kpi-memory" class="analytics-metric-value">${k.memory}</p>`,
+    `<p id="analytics-kpi-sse" class="analytics-metric-value">${k.sse}</p>`,
   ];
 }
 
