@@ -1,41 +1,52 @@
 import { html } from "hono/html";
-import type { OrderHistoryRow } from "../../db/queries";
 import type { LivePatch } from "../../lib/datastar";
+import type { OrderHistoryView } from "../../lib/order-history-paging";
 import { groupOrderHistory, HistoryOrderGroup } from "./history-order";
+import { OrderHistoryPagination } from "./order-history-pagination";
 
-export function OrderHistoryLede(rows: OrderHistoryRow[]) {
-  const count = groupOrderHistory(rows).length;
+export type { OrderHistoryView };
+
+export function OrderHistoryLede(totalOrders: number) {
   return html`
     <p id="order-history-lede" class="page-lede muted">
       ${
-        count === 0
+        totalOrders === 0
           ? "Your placed orders will show up here."
-          : `${count.toLocaleString()} previous ${count === 1 ? "order" : "orders"}`
+          : `${totalOrders.toLocaleString()} previous ${totalOrders === 1 ? "order" : "orders"}`
       }
     </p>
   `;
 }
 
-export function OrderHistoryBody(rows: OrderHistoryRow[]) {
-  if (rows.length === 0) {
+function OrderHistoryEmpty() {
+  return html`
+    <div class="empty-cart" role="status">
+      <p class="accent">No orders yet</p>
+      <p class="muted">When you place an order from the cart, it will appear here.</p>
+      <p class="history-empty-cta">
+        <a href="/order" class="btn-outline" data-no-prefetch>Go to cart</a>
+      </p>
+    </div>
+  `;
+}
+
+export function OrderHistoryPaginatedRegion(view: OrderHistoryView) {
+  if (view.totalOrders === 0) {
     return html`
-      <div id="order-history-body" class="empty-cart" role="status">
-        <p class="accent">No orders yet</p>
-        <p class="muted">When you place an order from the cart, it will appear here.</p>
-        <p class="history-empty-cta">
-          <a href="/order" class="btn-outline" data-no-prefetch>Go to cart</a>
-        </p>
-      </div>
+      <div id="order-history-region">${OrderHistoryEmpty()}</div>
     `;
   }
 
-  const groups = groupOrderHistory(rows);
+  const groups = groupOrderHistory(view.rows);
   return html`
-    <section id="order-history-body" class="history-orders" aria-label="Order history">
-      <div class="history-list">
-        ${groups.map((group) => HistoryOrderGroup(group))}
-      </div>
-    </section>
+    <div id="order-history-region">
+      <section class="history-orders" aria-label="Order history">
+        <div class="history-list">
+          ${groups.map((group) => HistoryOrderGroup(group))}
+        </div>
+      </section>
+      ${OrderHistoryPagination(view.totalOrders, view.offset, view.pageSize)}
+    </div>
   `;
 }
 
@@ -46,14 +57,22 @@ function stringify(node: unknown): string {
   return String(node);
 }
 
-/** Order history SSE patches (lede + list or empty state). */
-export function OrderHistoryRegionString(rows: OrderHistoryRow[]): string {
-  return [OrderHistoryLede(rows), OrderHistoryBody(rows)].map(stringify).join("");
+/** Fragment HTML for one-shot Datastar SSE (`sseElementPatches`). */
+export function orderHistorySseFragments(view: OrderHistoryView): string[] {
+  return [
+    stringify(OrderHistoryLede(view.totalOrders)),
+    stringify(OrderHistoryPaginatedRegion(view)),
+  ];
 }
 
-export function liveOrderHistoryPatch(rows: OrderHistoryRow[]): LivePatch {
+/** Order history SSE patches (lede + paginated region). */
+export function OrderHistoryRegionString(view: OrderHistoryView): string {
+  return orderHistorySseFragments(view).join("");
+}
+
+export function liveOrderHistoryPatch(view: OrderHistoryView): LivePatch {
   return {
     topic: "orders.history",
-    html: OrderHistoryRegionString(rows),
+    html: OrderHistoryRegionString(view),
   };
 }

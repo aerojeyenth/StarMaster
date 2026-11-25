@@ -2,9 +2,10 @@ import { liveCartBadgePatch } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
 import { liveSearchDropdownPatch } from "../components/search/search-results";
-import { getCartSummary, getOrderHistory } from "../db/queries";
+import { getCartSummary } from "../db/queries";
 import type { AuthUser } from "./auth";
 import { type LivePatch, liveBus, type StreamKey } from "./datastar";
+import { loadOrderHistoryLiveView } from "./order-history-paging";
 
 function htmlString(node: unknown): string {
   if (typeof node === "string") return node;
@@ -49,7 +50,7 @@ export async function publishOrderPlacedUpdate(
   }
 
   if (liveBus.hasSubscribers(streamKey, "orders.history")) {
-    patches.push(liveOrderHistoryPatch(getOrderHistory(userId)));
+    patches.push(liveOrderHistoryPatch(loadOrderHistoryLiveView(userId)));
   }
 
   await liveBus.publish(streamKey, patches);

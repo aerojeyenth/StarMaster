@@ -6,6 +6,7 @@ import {
   safeFormPrefix,
 } from "../components/auth/login-forms";
 import { addToCartFeedbackSsePatch, liveCartBadgePatch } from "../components/cart/cart-badge";
+import { orderHistorySseFragments } from "../components/orders/order-history-region";
 import { EmptySearchResultsHtml, SearchResultsHtml } from "../components/search/search-results";
 import {
   addToCart,
@@ -32,6 +33,7 @@ import {
   hashPassword,
   isRegisteredUser,
   pageStreamKeyFromContext,
+  readDatastarSignals,
   registerUser,
   setSessionCookie,
   validatePassword,
@@ -45,6 +47,7 @@ import {
   publishOrderPlacedUpdate,
   publishSearchDropdownUpdate,
 } from "../lib/live-publish";
+import { loadOrderHistoryView } from "../lib/order-history-paging";
 import { checkPerfAuth, isPerfEndpointPublic, snapshot } from "../lib/perf";
 import { createRateLimiter } from "../lib/rate-limit";
 import { authRedirectTarget, isValidProductSlug } from "../lib/validate";
@@ -312,6 +315,16 @@ api.post("/auth/signup", authRateLimit, (c) => handleAuth(c, "signup"));
 api.post("/auth/logout", (c) => {
   destroySession(c);
   return c.redirect("/", 303);
+});
+
+api.get("/api/orders/history", async (c) => {
+  const user = c.get("user");
+  if (!isRegisteredUser(user)) return c.text("Unauthorized", 401);
+  if (!isDatastarRequest(c)) return c.text("Bad Request", 400);
+
+  const signals = await readDatastarSignals(c);
+  const view = loadOrderHistoryView(user.id, { signals });
+  return sseElementPatches(c, orderHistorySseFragments(view));
 });
 
 api.post("/api/orders/place", async (c) => {

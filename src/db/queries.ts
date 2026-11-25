@@ -209,14 +209,14 @@ const qInsertOrderItem = db.query(
    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 
-const qOrderHistory = db.query<OrderHistoryRow, [number]>(
-  `SELECT oi.id, oi.order_id, oi.product_slug, oi.product_name, oi.category_slug,
-          oi.subcategory_slug, oi.image_url, oi.unit_price_cents, oi.quantity,
-          o.po_number, o.created_at
-   FROM order_items oi
-   JOIN orders o ON o.id = oi.order_id
-   WHERE o.user_id = ?
-   ORDER BY o.created_at DESC, oi.id ASC`,
+const qCountUserOrders = db.query<{ n: number }, [number]>(
+  `SELECT COUNT(*) AS n FROM orders WHERE user_id = ?`,
+);
+
+const qOrderIdsPage = db.query<{ id: number }, [number, number, number]>(
+  `SELECT id FROM orders WHERE user_id = ?
+   ORDER BY created_at DESC
+   LIMIT ? OFFSET ?`,
 );
 
 export function getCollections() {
@@ -549,6 +549,29 @@ export function placeOrder(userId: number): {
   return { poNumber, orderId };
 }
 
-export function getOrderHistory(userId: number): OrderHistoryRow[] {
-  return qOrderHistory.all(userId);
+export function countUserOrders(userId: number): number {
+  return qCountUserOrders.get(userId)?.n ?? 0;
+}
+
+/** Paginated order history: `orderOffset` skips whole orders; `limit` must be 5, 10, or 15. */
+export function getOrderHistoryPage(
+  userId: number,
+  orderOffset: number,
+  limit: number,
+): OrderHistoryRow[] {
+  const safeLimit = limit === 10 || limit === 15 ? limit : 5;
+  const safeOffset = Math.max(0, Math.floor(orderOffset) || 0);
+  const orderIds = qOrderIdsPage.all(userId, safeLimit, safeOffset).map((row) => row.id);
+  if (orderIds.length === 0) return [];
+
+  const placeholders = orderIds.map(() => "?").join(",");
+  const sql = `SELECT oi.id, oi.order_id, oi.product_slug, oi.product_name, oi.category_slug,
+          oi.subcategory_slug, oi.image_url, oi.unit_price_cents, oi.quantity,
+          o.po_number, o.created_at
+   FROM order_items oi
+   JOIN orders o ON o.id = oi.order_id
+   WHERE o.user_id = ? AND o.id IN (${placeholders})
+   ORDER BY o.created_at DESC, oi.id ASC`;
+
+  return db.query<OrderHistoryRow, [number, ...number[]]>(sql).all(userId, ...orderIds);
 }

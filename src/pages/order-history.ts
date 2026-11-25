@@ -1,10 +1,13 @@
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 import { LoginFormFragment } from "../components/auth/login-forms";
-import { OrderHistoryBody, OrderHistoryLede } from "../components/orders/order-history-region";
-import type { OrderHistoryRow } from "../db/queries";
+import {
+  OrderHistoryLede,
+  OrderHistoryPaginatedRegion,
+  type OrderHistoryView,
+} from "../components/orders/order-history-region";
 import { type AuthUser, isRegisteredUser } from "../lib/auth";
 
-export function OrderHistoryPage(user: AuthUser | null, rows: OrderHistoryRow[]) {
+export function OrderHistoryPage(user: AuthUser | null, view: OrderHistoryView | null) {
   if (!isRegisteredUser(user)) {
     return html`
       <div class="order-page">
@@ -23,13 +26,17 @@ export function OrderHistoryPage(user: AuthUser | null, rows: OrderHistoryRow[])
     `;
   }
 
+  const signals = view
+    ? raw(`data-signals="{orders: {offset: ${view.offset}, pageSize: ${view.pageSize}}}"`)
+    : raw(`data-signals="{orders: {offset: 0, pageSize: 5}}"`);
+
   return html`
-    <div class="order-page">
+    <div class="order-page" ${signals}>
       <div class="page-heading">
         <h1 id="main-heading" tabindex="-1">Orders</h1>
-        ${OrderHistoryLede(rows)}
+        ${view ? OrderHistoryLede(view.totalOrders) : html``}
       </div>
-      ${OrderHistoryBody(rows)}
+      ${view ? OrderHistoryPaginatedRegion(view) : html``}
     </div>
   `;
 }

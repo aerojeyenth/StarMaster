@@ -9,7 +9,6 @@ import {
   getCollections,
   getDetailedCart,
   getHomeCatalog,
-  getOrderHistory,
   getProductDetails,
   getRelatedProducts,
   getSubcategoryDetails,
@@ -25,6 +24,7 @@ import {
   collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
 import { metaDescription } from "../lib/html";
+import { loadOrderHistoryView } from "../lib/order-history-paging";
 import { AnalyticsPage } from "../pages/analytics";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";
@@ -154,7 +154,13 @@ pages.get("/order", (c) => {
 
 pages.get("/order-history", (c) => {
   const ctx = pageContext(c);
-  const rows = ctx.user ? getOrderHistory(ctx.user.id) : [];
+  const view =
+    ctx.user && isRegisteredUser(ctx.user)
+      ? loadOrderHistoryView(ctx.user.id, {
+          pageQuery: c.req.query("page"),
+          sizeQuery: c.req.query("size"),
+        })
+      : null;
   return c.html(
     layout({
       ...ctx,
@@ -162,7 +168,7 @@ pages.get("/order-history", (c) => {
       description: metaDescription("View your past orders and purchase history on StarMaster."),
       withSidebar: false,
       liveProfile: "history",
-      body: OrderHistoryPage(ctx.user, rows),
+      body: OrderHistoryPage(ctx.user, view),
     }),
   );
 });
