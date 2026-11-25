@@ -2401,8 +2401,10 @@ input {
   width: 100%;
   max-width: 84rem;
   margin-inline: auto;
+  block-size: var(--footer-h);
   min-block-size: var(--footer-h);
-  padding-block: 0.35rem;
+  max-block-size: var(--footer-h);
+  padding-block: 0;
 }
 
 .footer-logo {
@@ -2450,8 +2452,11 @@ input {
 .footer-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  block-size: 36px;
   min-block-size: 36px;
-  padding: 0.25rem 0.65rem;
+  max-block-size: 36px;
+  padding: 0 0.65rem;
   border-radius: var(--radius-pill);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -2461,11 +2466,23 @@ input {
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
-    border-color 0.15s ease;
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.footer-link:is(:hover, :active, :focus, :focus-visible) {
+  text-decoration: none;
 }
 
 .footer-link:hover {
   color: var(--accent1);
+}
+
+.footer-link:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--surface) 90%, var(--bg)),
+    0 0 0 4px color-mix(in srgb, var(--accent1) 45%, transparent);
 }
 
 .footer-source-link {
@@ -2480,9 +2497,13 @@ input {
   justify-self: end;
   display: inline-grid;
   place-items: center;
+  block-size: 32px;
+  inline-size: 32px;
   min-block-size: 32px;
   min-inline-size: 32px;
-  padding: 0.2rem;
+  max-block-size: 32px;
+  max-inline-size: 32px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -3188,7 +3209,7 @@ input {
   .footer-inner {
     grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
     gap: 0.25rem 0.35rem;
-    padding-block: 0.4rem;
+    padding-block: 0;
   }
 
   .footer-logo {
@@ -3203,14 +3224,20 @@ input {
   }
 
   .footer-link {
+    block-size: 40px;
     min-block-size: 40px;
+    max-block-size: 40px;
     padding-inline: 0.45rem;
     font-size: 0.75rem;
   }
 
   .site-footer .theme-toggle {
+    block-size: 32px;
+    inline-size: 32px;
     min-block-size: 32px;
     min-inline-size: 32px;
+    max-block-size: 32px;
+    max-inline-size: 32px;
   }
 
   .product-detail-main {
@@ -3295,7 +3322,6 @@ input {
   .btn-outline,
   .icon-btn,
   .auth-trigger,
-  .footer-link,
   .auth-form input,
   .sidebar a,
   .category-tile,
@@ -3305,11 +3331,6 @@ input {
 
   .auth-account-sign-out {
     min-block-size: 44px;
-  }
-
-  .site-footer .theme-toggle {
-    min-block-size: 36px;
-    min-inline-size: 36px;
   }
 }
 
@@ -3351,8 +3372,8 @@ input {
 }
 
 .analytics-hero-title-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3) var(--space-4);
   margin-block-end: var(--space-3);
@@ -3370,8 +3391,7 @@ input {
 
 .analytics-hero-title-row h1 {
   margin: 0;
-  flex: 1 1 auto;
-  min-inline-size: min(100%, 12rem);
+  min-inline-size: 0;
   font-family: var(--font-serif);
   font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.35rem);
   font-weight: 600;
@@ -3398,6 +3418,7 @@ input {
   align-items: center;
   gap: 0.55rem;
   flex-shrink: 0;
+  white-space: nowrap;
   padding: 0.45rem 0.85rem;
   border: 1px solid color-mix(in srgb, #eab308 35%, var(--border));
   border-radius: var(--radius-pill);
