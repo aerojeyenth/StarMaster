@@ -183,6 +183,19 @@ app.get("/placeholder.svg", async (c) => {
   );
 });
 
+const faviconOpts = {
+  contentType: "image/svg+xml",
+  cacheControl: CACHE_IMMUTABLE,
+} as const;
+
+app.get("/favicon.svg", async (c) => {
+  return (await servePrecompressed(c, "favicon.svg", faviconOpts)) ?? c.notFound();
+});
+
+app.get("/favicon.ico", async (c) => {
+  return (await servePrecompressed(c, "favicon.svg", faviconOpts)) ?? c.notFound();
+});
+
 app.get("/analytics-globe.js", async (c) => {
   return (
     (await servePrecompressed(c, "analytics-globe.js", {

@@ -78,6 +78,7 @@ export function layout(opts: LayoutOpts) {
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="${description}" />
   <title>${title}</title>
+  <link rel="icon" href="${staticSrc("favicon.svg")}" type="image/svg+xml" sizes="any" />
   <script type="importmap" nonce="${nonce}">
     ${raw(
       JSON.stringify({

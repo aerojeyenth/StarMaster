@@ -28,6 +28,7 @@ const STATIC_FILES = [
   "popover.min.js",
   "analytics-globe.js",
   "placeholder.svg",
+  "favicon.svg",
 ] as const;
 
 /** Vendored ESM deps imported by static JS (e.g. analytics-globe → cobe). */

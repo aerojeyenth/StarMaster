@@ -12,7 +12,8 @@ export type PrecompressedAssetKey =
   | "datastar-persist-scroll.js"
   | "theme.js"
   | "popover.min.js"
-  | "placeholder.svg";
+  | "placeholder.svg"
+  | "favicon.svg";
 
 function selectPrecompressedEncoding(
   acceptEncoding: string | undefined,

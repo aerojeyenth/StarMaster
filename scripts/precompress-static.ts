@@ -12,6 +12,7 @@ const RAW_ASSETS = [
   "theme.js",
   "popover.min.js",
   "placeholder.svg",
+  "favicon.svg",
 ] as const;
 
 async function minifiedStyles(): Promise<Uint8Array> {
