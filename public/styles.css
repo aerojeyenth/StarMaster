@@ -956,6 +956,12 @@ input {
   --icon-start: var(--icon-cart);
 }
 
+.auth-account-link[href="/order"] .cart-badge {
+  position: static;
+  margin-inline-start: auto;
+  box-shadow: none;
+}
+
 .auth-account-link:hover,
 .auth-account-link:focus-visible {
   background: var(--surface-muted);

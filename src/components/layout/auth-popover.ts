@@ -1,10 +1,11 @@
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 import { type AuthUser, isRegisteredUser } from "../../lib/auth";
 import { escapeHtml } from "../../lib/html";
 import { usernameInitials } from "../../lib/user-display";
+import { AUTH_CART_BADGE_ID, CartBadgeHtml } from "../cart/cart-badge";
 import { LoginFormFragment } from "../auth/login-forms";
 
-export function AuthPopover(user: AuthUser | null) {
+export function AuthPopover(user: AuthUser | null, cartCount = 0) {
   if (isRegisteredUser(user)) {
     const initials = usernameInitials(user.username);
     const usernameId = "auth-account-username";
@@ -40,7 +41,9 @@ export function AuthPopover(user: AuthUser | null) {
               <a href="/order-history" class="auth-account-link icon-start" data-no-prefetch
                 >Order history</a
               >
-              <a href="/order" class="auth-account-link icon-start" data-no-prefetch>Cart</a>
+              <a href="/order" class="auth-account-link icon-start" data-no-prefetch
+                >Cart${raw(CartBadgeHtml(cartCount, { id: AUTH_CART_BADGE_ID }))}</a
+              >
             </nav>
             <form method="post" action="/auth/logout" class="auth-account-footer">
               <button type="submit" class="auth-account-sign-out icon-start">Sign out</button>

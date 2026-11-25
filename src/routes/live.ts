@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { CartBadgeHtml } from "../components/cart/cart-badge";
+import { allCartBadgesHtml } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { OrderHistoryRegionString } from "../components/orders/order-history-region";
 import { getCartCount, getDetailedCart } from "../db/queries";
@@ -49,7 +49,7 @@ live.get("/live", async (c) => {
     busTopics,
     async (stream) => {
       if (topics.includes("cart.badge")) {
-        await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
+        await writePatch(stream, allCartBadgesHtml(user ? getCartCount(user.id) : 0));
       }
 
       if (topics.includes("cart.lines")) {

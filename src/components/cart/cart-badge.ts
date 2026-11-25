@@ -1,16 +1,31 @@
 import type { LivePatch } from "../../lib/datastar";
 
-export function CartBadgeHtml(count: number, opts?: { pulse?: boolean }): string {
+export const AUTH_CART_BADGE_ID = "cart-badge-auth";
+
+const HEADER_CART_BADGE_ID = "cart-badge";
+
+export function CartBadgeHtml(
+  count: number,
+  opts?: { pulse?: boolean; id?: string },
+): string {
+  const id = opts?.id ?? HEADER_CART_BADGE_ID;
   const pulseClass = opts?.pulse ? " cart-badge-pulse" : "";
   if (count <= 0) {
-    return `<span id="cart-badge" class="cart-badge${pulseClass}" hidden></span>`;
+    return `<span id="${id}" class="cart-badge${pulseClass}" hidden></span>`;
   }
-  return `<span id="cart-badge" class="cart-badge${pulseClass}">${count}</span>`;
+  return `<span id="${id}" class="cart-badge${pulseClass}">${count}</span>`;
+}
+
+export function allCartBadgesHtml(count: number, opts?: { pulse?: boolean }): string {
+  return [
+    CartBadgeHtml(count, opts),
+    CartBadgeHtml(count, { ...opts, id: AUTH_CART_BADGE_ID }),
+  ].join("\n");
 }
 
 export function liveCartBadgePatch(count: number): LivePatch {
   return {
-    html: CartBadgeHtml(count, { pulse: true }),
+    html: allCartBadgesHtml(count, { pulse: true }),
     topic: "cart.badge",
     mode: "replace",
   };

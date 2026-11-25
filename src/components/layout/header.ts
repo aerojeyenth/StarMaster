@@ -61,7 +61,7 @@ export function Header(
           >
             <span class="visually-hidden">Orders</span>
           </a>
-          ${AuthPopover(user)}
+          ${AuthPopover(user, cartCount)}
         </nav>
       </div>
     </header>
