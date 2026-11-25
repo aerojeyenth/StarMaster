@@ -6,6 +6,7 @@
  */
 
 import { imageCdnBase, STARMASTER_CDN_ORIGIN, staticCdnBase } from "../src/lib/cdn";
+import { STYLES_CACHE_VERSION } from "../src/lib/fonts";
 
 const DEFAULT_STATIC_BASE = `${STARMASTER_CDN_ORIGIN}/static`;
 const DEFAULT_IMAGE_BASE = `${STARMASTER_CDN_ORIGIN}/img`;
@@ -38,7 +39,12 @@ export function r2KeysToCdnUrls(keys: string[]): string[] {
   const urls: string[] = [];
   for (const key of keys) {
     const url = r2KeyToCdnUrl(key);
-    if (url) urls.push(url);
+    if (!url) continue;
+    urls.push(url);
+    // HTML uses `?v=` on styles.css; CF caches that URL separately from the bare path.
+    if (key === "static/styles.css" && STYLES_CACHE_VERSION) {
+      urls.push(`${url}?v=${encodeURIComponent(STYLES_CACHE_VERSION)}`);
+    }
   }
   return urls;
 }

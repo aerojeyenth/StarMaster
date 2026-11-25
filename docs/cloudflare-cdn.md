@@ -138,4 +138,4 @@ curl -s "https://your-app/..." | grep -E 'cdn\.|styles\.css'
 - [`scripts/sync-r2.ts`](../scripts/sync-r2.ts) — `bun run sync:cdn`
 - [`scripts/cf-purge-cache.ts`](../scripts/cf-purge-cache.ts) — zone purge after uploads
 
-Bump `STYLES_CACHE_VERSION` in [`src/lib/fonts.ts`](../src/lib/fonts.ts) when CSS changes.
+Bump `STYLES_CACHE_VERSION` in [`src/lib/fonts.ts`](../src/lib/fonts.ts) when CSS changes. HTML links use `styles.css?v=…`; `sync:cdn` purges both the bare CDN path and the current versioned URL so Cloudflare does not keep an old body at `?v=` after R2 overwrites.
