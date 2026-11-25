@@ -28,8 +28,23 @@ const DEFAULT_PHI = 0;
 const DEFAULT_THETA = 0.28;
 const DEFAULT_SCALE = 1;
 
-/** Fixed arc destination — viewer hubs connect here. */
+/** Arc hub; always shown even with zero live viewers in the last 45s. */
 const DUBLIN = Object.freeze({ label: "Dublin", lat: 53.3498, lng: -6.2603 });
+
+/** Minimum pins on the globe (includes Dublin). Live viewers add or bump counts. */
+const BASELINE_CITIES = Object.freeze([
+  DUBLIN,
+  { label: "London", lat: 51.5074, lng: -0.1278 },
+  { label: "Paris", lat: 48.8566, lng: 2.3522 },
+  { label: "New York", lat: 40.7128, lng: -74.006 },
+  { label: "Tokyo", lat: 35.6762, lng: 139.6503 },
+  { label: "Singapore", lat: 1.3521, lng: 103.8198 },
+  { label: "Sydney", lat: -33.8688, lng: 151.2093 },
+  { label: "Mumbai", lat: 19.076, lng: 72.8777 },
+  { label: "São Paulo", lat: -23.5505, lng: -46.6333 },
+  { label: "Berlin", lat: 52.52, lng: 13.405 },
+  { label: "Dubai", lat: 25.2048, lng: 55.2708 },
+]);
 
 /** @type {boolean} */
 let dragging = false;
@@ -203,21 +218,55 @@ function readViewersFromDom() {
   }
 }
 
-function dedupeViewersByCity(list) {
+/** Distinct active tabs per mock city (presence is keyed by tabId, not pageInstanceId). */
+function aggregateLiveByCity(list) {
+  /** @type {Map<string, { label: string; lat: number; lng: number; count: number; tabIds: Set<string> }>} */
   const out = new Map();
   for (const v of list) {
-    if (!out.has(v.label)) out.set(v.label, v);
+    if (!v?.label) continue;
+    const tabId = typeof v.tabId === "string" && v.tabId ? v.tabId : "";
+    let row = out.get(v.label);
+    if (!row) {
+      row = { label: v.label, lat: v.lat, lng: v.lng, count: 0, tabIds: new Set() };
+      out.set(v.label, row);
+    }
+    if (tabId && !row.tabIds.has(tabId)) {
+      row.tabIds.add(tabId);
+      row.count = row.tabIds.size;
+      row.lat = v.lat;
+      row.lng = v.lng;
+    }
   }
-  return [...out.values()];
+  return out;
 }
 
-/** Viewer cities plus Dublin (arc hub). */
+/** Baseline hubs merged with live presence; new cities appear when viewers map there. */
 function globeLabelCities(list) {
-  const cities = dedupeViewersByCity(list);
-  if (!cities.some((c) => c.label === DUBLIN.label)) {
-    cities.push({ tabId: "__dublin__", ...DUBLIN });
+  const live = aggregateLiveByCity(list);
+  /** @type {Map<string, { label: string; lat: number; lng: number; count: number }>} */
+  const merged = new Map();
+
+  for (const hub of BASELINE_CITIES) {
+    const active = live.get(hub.label);
+    merged.set(hub.label, {
+      label: hub.label,
+      lat: active ? active.lat : hub.lat,
+      lng: active ? active.lng : hub.lng,
+      count: active?.count ?? 0,
+    });
   }
-  return cities;
+
+  for (const [label, active] of live) {
+    if (merged.has(label)) continue;
+    merged.set(label, {
+      label,
+      lat: active.lat,
+      lng: active.lng,
+      count: active.count,
+    });
+  }
+
+  return [...merged.values()];
 }
 
 function markerSlug(label) {
@@ -231,8 +280,9 @@ function markerSlug(label) {
   );
 }
 
-function cityDisplayName(label) {
-  return label.toUpperCase();
+function cityDisplayName(label, count = 0) {
+  const base = label.toUpperCase();
+  return count >= 2 ? `${base} ×${count}` : base;
 }
 
 /**
@@ -276,7 +326,7 @@ function syncGlobeLabels(canvas) {
       label.setAttribute("aria-hidden", "true");
       mount.appendChild(label);
     }
-    label.textContent = cityDisplayName(v.label);
+    label.textContent = cityDisplayName(v.label, v.count);
   }
 
   for (const label of mount.querySelectorAll(".analytics-globe-marker-label")) {
@@ -313,11 +363,18 @@ function refreshGlobeLabels() {
   if (canvas instanceof HTMLCanvasElement) syncGlobeLabels(canvas);
 }
 
+function markerSize(city) {
+  const base = city.label === DUBLIN.label ? 0.045 : 0.038;
+  const live = city.count ?? 0;
+  if (live < 1) return base * 0.88;
+  return base + Math.min(0.022, (live - 1) * 0.007);
+}
+
 function markersFromViewers(list) {
   const accent = accentMarkerRgb();
   return globeLabelCities(list).map((v) => ({
     location: [v.lat, v.lng],
-    size: v.label === DUBLIN.label ? 0.045 : 0.04,
+    size: markerSize(v),
     id: markerSlug(v.label),
     color: accent,
   }));
@@ -325,8 +382,8 @@ function markersFromViewers(list) {
 
 function arcsToDublin(list) {
   const accent = accentMarkerRgb();
-  return dedupeViewersByCity(list)
-    .filter((v) => v.label !== DUBLIN.label)
+  return globeLabelCities(list)
+    .filter((v) => v.label !== DUBLIN.label && (v.count ?? 0) > 0)
     .map((v) => ({
       from: [v.lat, v.lng],
       to: [DUBLIN.lat, DUBLIN.lng],

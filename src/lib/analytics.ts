@@ -18,14 +18,17 @@ export type MockViewer = {
 type PresenceEntry = MockViewer & { lastSeen: number };
 
 const MOCK_HUBS = [
+  { label: "Dublin", lat: 53.3498, lng: -6.2603 },
   { label: "London", lat: 51.5074, lng: -0.1278 },
   { label: "Paris", lat: 48.8566, lng: 2.3522 },
   { label: "New York", lat: 40.7128, lng: -74.006 },
   { label: "Tokyo", lat: 35.6762, lng: 139.6503 },
   { label: "Singapore", lat: 1.3521, lng: 103.8198 },
   { label: "Sydney", lat: -33.8688, lng: 151.2093 },
-  { label: "São Paulo", lat: -23.5505, lng: -46.6333 },
   { label: "Mumbai", lat: 19.076, lng: 72.8777 },
+  { label: "São Paulo", lat: -23.5505, lng: -46.6333 },
+  { label: "Berlin", lat: 52.52, lng: 13.405 },
+  { label: "Dubai", lat: 25.2048, lng: 55.2708 },
 ] as const;
 
 function hashTabId(tabId: string): number {

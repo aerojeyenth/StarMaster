@@ -158,7 +158,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
             <p class="analytics-playground-eyebrow">Presence</p>
             <h2 id="analytics-globe-heading">Live map</h2>
             <p class="analytics-playground-lede">
-              Mock city pins from tab IDs—not GeoIP. Drag to rotate; scroll to zoom.
+              Eleven baseline cities (Dublin always visible); live tabs add arcs and × counts per city.
             </p>
           </header>
           <div class="analytics-globe-split">
@@ -212,6 +212,6 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </section>
       </div>
     </div>
-    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "6")}"></script>
+    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "7")}"></script>
   `;
 }
