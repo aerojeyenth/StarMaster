@@ -28,6 +28,9 @@ const DEFAULT_PHI = 0;
 const DEFAULT_THETA = 0.28;
 const DEFAULT_SCALE = 1;
 
+/** Fixed arc destination — viewer hubs connect here. */
+const DUBLIN = Object.freeze({ label: "Dublin", lat: 53.3498, lng: -6.2603 });
+
 /** @type {boolean} */
 let dragging = false;
 
@@ -95,8 +98,28 @@ function resolvedTheme() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** @type {[number, number, number] | null} */
+let cachedAccentMarker = null;
+
 function syncGlobeTheme() {
   globeTheme = resolvedTheme();
+  cachedAccentMarker = null;
+}
+
+/** @returns {[number, number, number]} */
+function accentMarkerRgb() {
+  if (cachedAccentMarker) return cachedAccentMarker;
+  const shell = document.querySelector(".analytics-globe-shell");
+  if (!shell) return GLOBE_PALETTE[globeTheme].markerColor;
+  const probe = document.createElement("span");
+  probe.style.setProperty("color", "var(--accent1)");
+  probe.hidden = true;
+  shell.appendChild(probe);
+  const m = getComputedStyle(probe).color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  probe.remove();
+  if (!m) return GLOBE_PALETTE[globeTheme].markerColor;
+  cachedAccentMarker = [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
+  return cachedAccentMarker;
 }
 
 function globePalette() {
@@ -180,11 +203,136 @@ function readViewersFromDom() {
   }
 }
 
+function dedupeViewersByCity(list) {
+  const out = new Map();
+  for (const v of list) {
+    if (!out.has(v.label)) out.set(v.label, v);
+  }
+  return [...out.values()];
+}
+
+/** Viewer cities plus Dublin (arc hub). */
+function globeLabelCities(list) {
+  const cities = dedupeViewersByCity(list);
+  if (!cities.some((c) => c.label === DUBLIN.label)) {
+    cities.push({ tabId: "__dublin__", ...DUBLIN });
+  }
+  return cities;
+}
+
+function markerSlug(label) {
+  return (
+    label
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "hub"
+  );
+}
+
+function cityDisplayName(label) {
+  return label.toUpperCase();
+}
+
+/**
+ * @param {HTMLElement} mount Cobe’s `position:relative` host around the canvas.
+ * @param {string} id
+ */
+function findCobeAnchor(mount, id) {
+  const want = `--cobe-${id}`;
+  for (const child of mount.children) {
+    if (!(child instanceof HTMLDivElement)) continue;
+    const anchorName = child.style.getPropertyValue("anchor-name") || child.style.anchorName;
+    if (anchorName === want) return child;
+  }
+  return null;
+}
+
+function markerVisible(id) {
+  return Boolean(
+    getComputedStyle(document.documentElement).getPropertyValue(`--cobe-visible-${id}`).trim(),
+  );
+}
+
+/**
+ * @param {HTMLCanvasElement} canvas
+ */
+function syncGlobeLabels(canvas) {
+  const mount = canvas.parentElement;
+  if (!mount) return;
+
+  const cities = globeLabelCities(viewers);
+  const keep = new Set();
+
+  for (const v of cities) {
+    const id = markerSlug(v.label);
+    keep.add(id);
+    let label = mount.querySelector(`.analytics-globe-marker-label[data-marker-id="${id}"]`);
+    if (!(label instanceof HTMLDivElement)) {
+      label = document.createElement("div");
+      label.className = "analytics-globe-marker-label";
+      label.dataset.markerId = id;
+      label.setAttribute("aria-hidden", "true");
+      mount.appendChild(label);
+    }
+    label.textContent = cityDisplayName(v.label);
+  }
+
+  for (const label of mount.querySelectorAll(".analytics-globe-marker-label")) {
+    if (!(label instanceof HTMLElement)) continue;
+    const id = label.dataset.markerId;
+    if (id && !keep.has(id)) label.remove();
+  }
+}
+
+/** Pin labels to Cobe’s 1×1 anchor divs (updated each frame). */
+function syncGlobeLabelPositions(canvas) {
+  const mount = canvas.parentElement;
+  if (!mount) return;
+
+  for (const label of mount.querySelectorAll(".analytics-globe-marker-label")) {
+    if (!(label instanceof HTMLElement)) continue;
+    const id = label.dataset.markerId;
+    if (!id) continue;
+    const anchor = findCobeAnchor(mount, id);
+    if (!anchor) continue;
+
+    label.style.left = anchor.style.left;
+    label.style.top = anchor.style.top;
+    label.style.transform = "translate(-50%, calc(-100% - 8px))";
+
+    const visible = markerVisible(id);
+    label.style.opacity = visible ? "1" : "0";
+    label.style.filter = visible ? "none" : "blur(5px)";
+  }
+}
+
+function refreshGlobeLabels() {
+  const canvas = document.getElementById("analytics-globe");
+  if (canvas instanceof HTMLCanvasElement) syncGlobeLabels(canvas);
+}
+
 function markersFromViewers(list) {
-  return list.map((v) => ({
+  const accent = accentMarkerRgb();
+  return globeLabelCities(list).map((v) => ({
     location: [v.lat, v.lng],
-    size: 0.06,
+    size: v.label === DUBLIN.label ? 0.045 : 0.04,
+    id: markerSlug(v.label),
+    color: accent,
   }));
+}
+
+function arcsToDublin(list) {
+  const accent = accentMarkerRgb();
+  return dedupeViewersByCity(list)
+    .filter((v) => v.label !== DUBLIN.label)
+    .map((v) => ({
+      from: [v.lat, v.lng],
+      to: [DUBLIN.lat, DUBLIN.lng],
+      id: `arc-${markerSlug(v.label)}-dublin`,
+      color: accent,
+    }));
 }
 
 function globeDpr() {
@@ -342,9 +490,17 @@ function startGlobe() {
     scale: DEFAULT_SCALE,
     mapSamples: 16000,
     ...globePalette(),
+    markerColor: accentMarkerRgb(),
+    markerElevation: 0,
     markers: markersFromViewers(viewers),
+    arcs: arcsToDublin(viewers),
+    arcColor: accentMarkerRgb(),
+    arcWidth: 0.45,
+    arcHeight: 0.28,
   });
 
+  syncGlobeLabels(canvas);
+  syncGlobeLabelPositions(canvas);
   bindGlobeInteraction(canvas);
   wireGlobeTheme();
   wireGlobeZoomControls();
@@ -360,9 +516,16 @@ function startGlobe() {
       scale,
       width: globeLogicalSize(canvas),
       height: globeLogicalSize(canvas),
-      markers: markersFromViewers(viewers),
       ...globePalette(),
+      markerColor: accentMarkerRgb(),
+      markerElevation: 0,
+      markers: markersFromViewers(viewers),
+      arcs: arcsToDublin(viewers),
+      arcColor: accentMarkerRgb(),
+      arcWidth: 0.45,
+      arcHeight: 0.28,
     });
+    syncGlobeLabelPositions(canvas);
     requestAnimationFrame(renderFrame);
   };
   requestAnimationFrame(renderFrame);
@@ -382,6 +545,7 @@ function wireViewerSync() {
   if (jsonEl) {
     const observer = new MutationObserver(() => {
       viewers = readViewersFromDom();
+      refreshGlobeLabels();
     });
     observer.observe(jsonEl, { childList: true, characterData: true, subtree: true });
   }
@@ -392,7 +556,10 @@ function wireViewerSync() {
     if (typeof raw !== "string") return;
     try {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) viewers = parsed;
+      if (Array.isArray(parsed)) {
+        viewers = parsed;
+        refreshGlobeLabels();
+      }
     } catch {
       /* ignore */
     }

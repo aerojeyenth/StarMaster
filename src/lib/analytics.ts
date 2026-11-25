@@ -137,11 +137,13 @@ export type MemorySnapshot = {
   externalMb: number;
   machineFreeMb: number;
   machineTotalMb: number;
+  machineUsedMb: number;
+  machineUsedPercent: number;
 };
 
 export type AnalyticsSeries = {
   httpPageP50: number[];
-  rssMb: number[];
+  machineUsedPercent: number[];
   sseConnections: number[];
 };
 
@@ -165,19 +167,26 @@ function sampleProcessCpuPercent(): number {
 function memorySnapshot(): MemorySnapshot {
   const mem = process.memoryUsage();
   const toMb = (n: number) => Math.round((n / 1024 / 1024) * 10) / 10;
+  const machineTotalMb = toMb(os.totalmem());
+  const machineFreeMb = toMb(os.freemem());
+  const machineUsedMb = Math.max(0, Math.round((machineTotalMb - machineFreeMb) * 10) / 10);
+  const machineUsedPercent =
+    machineTotalMb > 0 ? Math.round((machineUsedMb / machineTotalMb) * 1000) / 10 : 0;
   return {
     rssMb: toMb(mem.rss),
     heapUsedMb: toMb(mem.heapUsed),
     heapTotalMb: toMb(mem.heapTotal),
     externalMb: toMb(mem.external),
-    machineFreeMb: toMb(os.freemem()),
-    machineTotalMb: toMb(os.totalmem()),
+    machineFreeMb,
+    machineTotalMb,
+    machineUsedMb,
+    machineUsedPercent,
   };
 }
 
 const series: AnalyticsSeries = {
   httpPageP50: [],
-  rssMb: [],
+  machineUsedPercent: [],
   sseConnections: [],
 };
 
@@ -198,7 +207,6 @@ export type DashboardPayload = {
   perf: Record<PerfMetric, PercentileSummary>;
   memory: MemorySnapshot;
   processCpuPercent: number;
-  loadAvg: [number, number, number];
   live: LiveBusStats;
   series: AnalyticsSeries;
 };
@@ -218,7 +226,7 @@ export function buildDashboardPayload(
 
   if (recordSample) {
     pushSeries("httpPageP50", perf["http.page"].p50);
-    pushSeries("rssMb", memory.rssMb);
+    pushSeries("machineUsedPercent", memory.machineUsedPercent);
     pushSeries("sseConnections", sseTotal);
   }
 
@@ -231,11 +239,10 @@ export function buildDashboardPayload(
     perf,
     memory,
     processCpuPercent: cpu,
-    loadAvg: os.loadavg() as [number, number, number],
     live,
     series: {
       httpPageP50: [...series.httpPageP50],
-      rssMb: [...series.rssMb],
+      machineUsedPercent: [...series.machineUsedPercent],
       sseConnections: [...series.sseConnections],
     },
   };

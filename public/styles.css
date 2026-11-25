@@ -3629,39 +3629,6 @@ input {
   color: var(--text-secondary);
 }
 
-.analytics-load-triple {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: auto 0 0;
-  width: 100%;
-}
-
-.analytics-load-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.analytics-load-window {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.analytics-load-val {
-  font-family: var(--font-mono);
-  font-size: clamp(1.05rem, 0.9rem + 0.45vw, 1.35rem);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: var(--text-secondary);
-}
-
 .analytics-metric-unit {
   font-size: 0.55em;
   font-weight: 500;
@@ -3708,12 +3675,15 @@ input {
 }
 
 .analytics-playground-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-3);
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: var(--space-3);
   background:
     radial-gradient(
       85% 70% at 50% 35%,
@@ -3732,11 +3702,13 @@ input {
 }
 
 .analytics-globe-glow {
+  container-type: size;
   display: grid;
+  flex: 1 1 auto;
   place-items: center;
   inline-size: 100%;
-  padding: var(--space-3);
-  border-radius: 50%;
+  min-block-size: 0;
+  padding: var(--space-2);
   background: radial-gradient(
     circle at 50% 50%,
     color-mix(in srgb, var(--border) 35%, transparent) 0%,
@@ -3744,16 +3716,17 @@ input {
   );
 }
 
-.analytics-globe-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.5rem;
+.analytics-globe-reset {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  z-index: 2;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding-inline: 0.85rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(6px);
 }
 
 .analytics-globe-btn {
@@ -3785,49 +3758,17 @@ input {
   outline-offset: 2px;
 }
 
-.analytics-globe-btn--ghost {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding-inline: 0.85rem;
-}
-
-.analytics-globe-zoom-level {
-  min-inline-size: 3.25rem;
-  text-align: center;
-  font-size: 0.75rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-
 .analytics-globe-shell {
   position: relative;
-  inline-size: min(100%, 14rem);
+  inline-size: min(100cqw, 100cqh);
   aspect-ratio: 1;
   margin-inline: auto;
-  border-radius: 50%;
-  overflow: hidden;
+  overflow: visible;
   background: transparent;
   box-shadow: none;
 }
 
-@media (min-width: 40rem) {
-  .analytics-globe-shell {
-    inline-size: min(100%, 17.5rem);
-  }
-}
-
-@media (min-width: 56rem) {
-  .analytics-globe-shell {
-    inline-size: min(100%, 20rem);
-  }
-}
-
 @media (min-width: 72rem) {
-  .analytics-globe-shell {
-    inline-size: min(100%, 24rem);
-  }
-
   .analytics-viewer-list--playground {
     max-block-size: min(24rem, 50vh);
   }
@@ -3844,11 +3785,10 @@ input {
 
 .analytics-viewers-panel-title {
   margin: 0;
-  font-family: ui-monospace, "IBM Plex Mono", monospace;
-  font-size: 0.75rem;
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
   color: var(--fg);
 }
 
@@ -3856,20 +3796,24 @@ input {
   margin: 0 0 var(--space-3);
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
-  font-family: ui-monospace, "IBM Plex Mono", monospace;
-  font-size: 0.6875rem;
-  line-height: 1.45;
-  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 /* Cobe inserts a host div (inline width/height 100%) — pin both to the same square. */
 .analytics-globe-shell > div:not(.analytics-globe-hint) {
+  position: relative;
   inline-size: 100% !important;
   block-size: 100% !important;
   aspect-ratio: 1;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 .analytics-globe-shell canvas {
+  position: relative;
+  z-index: 1;
   display: block;
   inline-size: 100%;
   block-size: 100%;
@@ -3884,8 +3828,29 @@ input {
 }
 
 .analytics-globe-shell canvas:focus-visible {
-  outline: 2px solid var(--accent1);
-  outline-offset: 6px;
+  outline: none;
+}
+
+.analytics-globe-marker-label {
+  position: absolute;
+  margin: 0;
+  padding: 0.22rem 0.5rem;
+  background: var(--accent1);
+  color: var(--btn-on-accent);
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-radius: 0;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 14%, transparent);
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease;
 }
 
 .analytics-viewer-list--playground {
@@ -3902,8 +3867,7 @@ input {
   border-radius: 0;
   background: transparent;
   border-block-end: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  font-family: ui-monospace, "IBM Plex Mono", monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .analytics-viewer-list--playground .analytics-viewer-row:last-child {
@@ -3911,22 +3875,21 @@ input {
 }
 
 .analytics-viewer-list--playground .analytics-viewer-label {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 550;
+  color: var(--fg);
 }
 
 .analytics-viewer-list--playground .analytics-viewer-tab {
-  color: var(--accent1);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .analytics-viewer-list--playground .analytics-viewer-empty {
   border: none;
   padding: var(--space-4) 0;
-  font-family: ui-monospace, "IBM Plex Mono", monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-align: start;
 }
 

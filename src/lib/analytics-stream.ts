@@ -111,7 +111,9 @@ function dashboardSignals(
     analytics_registered_users: payload.registeredUserCount,
     analytics_active_viewers: payload.activeViewerCount,
     analytics_process_cpu: payload.processCpuPercent,
-    analytics_rss_mb: payload.memory.rssMb,
+    analytics_machine_used_pct: payload.memory.machineUsedPercent,
+    analytics_machine_used_mb: payload.memory.machineUsedMb,
+    analytics_machine_total_mb: payload.memory.machineTotalMb,
     analytics_heap_mb: payload.memory.heapUsedMb,
     analytics_cart_sse: payload.live.sseConnections,
     analytics_stream_clients: payload.live.analyticsStreamClients,
@@ -169,15 +171,9 @@ function sparklineSvg(id: string, title: string, values: number[], unit: string)
 </div>`;
 }
 
-function loadKpiHtml(loadAvg: number[]): string {
-  const windows = ["1m", "5m", "15m"] as const;
-  const items = loadAvg
-    .map((n, i) => {
-      const win = windows[i] ?? `${i + 1}`;
-      return `<div class="analytics-load-item"><span class="analytics-load-window">${win}</span><span class="analytics-load-val">${n.toFixed(2)}</span></div>`;
-    })
-    .join("");
-  return `<div id="analytics-kpi-load" class="analytics-load-triple" role="group" aria-label="Load average over 1, 5, and 15 minutes">${items}</div>`;
+function formatHostRamMb(mb: number): string {
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+  return `${mb} MB`;
 }
 
 function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[] {
@@ -187,16 +183,20 @@ function kpiPatches(payload: ReturnType<typeof buildDashboardPayload>): string[]
     `<p id="analytics-kpi-pageviews" class="analytics-metric-value">${payload.lifetimePageViews.toLocaleString()}</p>`,
     `<p id="analytics-kpi-registered" class="analytics-metric-value">${payload.registeredUserCount.toLocaleString()}</p>`,
     `<p id="analytics-kpi-cpu" class="analytics-metric-value">${payload.processCpuPercent}<span class="analytics-metric-unit">%</span></p>`,
-    `<p id="analytics-kpi-rss" class="analytics-metric-value">${mem.rssMb}<span class="analytics-metric-unit"> MB</span></p>`,
+    `<p id="analytics-kpi-memory" class="analytics-metric-value">${formatHostRamMb(mem.machineUsedMb)}<span class="analytics-metric-unit"> / ${formatHostRamMb(mem.machineTotalMb)}</span></p>`,
     `<p id="analytics-kpi-sse" class="analytics-metric-value">${payload.live.sseConnections + payload.live.analyticsStreamClients}</p>`,
-    loadKpiHtml(payload.loadAvg),
   ];
 }
 
 function sparklinePatches(payload: ReturnType<typeof buildDashboardPayload>): string[] {
   return [
     sparklineSvg("analytics-sparkline-page", "HTTP page p50", payload.series.httpPageP50, " ms"),
-    sparklineSvg("analytics-sparkline-rss", "Process RSS", payload.series.rssMb, " MB"),
+    sparklineSvg(
+      "analytics-sparkline-memory",
+      "Host RAM used",
+      payload.series.machineUsedPercent,
+      "%",
+    ),
     sparklineSvg("analytics-sparkline-sse", "SSE connections", payload.series.sseConnections, ""),
   ];
 }

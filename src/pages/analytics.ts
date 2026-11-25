@@ -82,38 +82,15 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Memory</span>
-          <h2 class="analytics-metric-title">Process RSS</h2>
-          <p class="analytics-metric-hint">Resident set size</p>
-          <p id="analytics-kpi-rss" class="analytics-metric-value">—</p>
+          <h2 class="analytics-metric-title">Host RAM</h2>
+          <p class="analytics-metric-hint">Used / total system memory</p>
+          <p id="analytics-kpi-memory" class="analytics-metric-value">—</p>
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Realtime</span>
           <h2 class="analytics-metric-title">SSE connections</h2>
           <p class="analytics-metric-hint">Cart live + dashboard</p>
           <p id="analytics-kpi-sse" class="analytics-metric-value">—</p>
-        </article>
-        <article class="analytics-metric analytics-metric--load">
-          <span class="analytics-metric-kicker">Host</span>
-          <h2 class="analytics-metric-title">Load average</h2>
-          <div
-            id="analytics-kpi-load"
-            class="analytics-load-triple"
-            role="group"
-            aria-label="Load average over 1, 5, and 15 minutes"
-          >
-            <div class="analytics-load-item">
-              <span class="analytics-load-window">1m</span>
-              <span class="analytics-load-val">—</span>
-            </div>
-            <div class="analytics-load-item">
-              <span class="analytics-load-window">5m</span>
-              <span class="analytics-load-val">—</span>
-            </div>
-            <div class="analytics-load-item">
-              <span class="analytics-load-window">15m</span>
-              <span class="analytics-load-val">—</span>
-            </div>
-          </div>
         </article>
       </section>
 
@@ -148,13 +125,13 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
                       <div class="analytics-chart-canvas" aria-hidden="true"></div>
                     </div>
                     <div
-                      id="analytics-sparkline-rss"
+                      id="analytics-sparkline-memory"
                       class="analytics-chart-card"
                       role="img"
-                      aria-label="Process RSS"
+                      aria-label="Host RAM used"
                     >
                       <div class="analytics-chart-head">
-                        <span class="analytics-chart-label">Process RSS</span>
+                        <span class="analytics-chart-label">Host RAM used</span>
                         <span class="analytics-chart-value">—</span>
                       </div>
                       <div class="analytics-chart-canvas" aria-hidden="true"></div>
@@ -181,35 +158,29 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
             <p class="analytics-playground-eyebrow">Presence</p>
             <h2 id="analytics-globe-heading">Live map</h2>
             <p class="analytics-playground-lede">
-              Mock city pins from tab IDs—not GeoIP. Drag the globe; scroll or use zoom controls.
+              Mock city pins from tab IDs—not GeoIP. Drag to rotate; scroll to zoom.
             </p>
           </header>
           <div class="analytics-globe-split">
             <div class="analytics-playground-stage">
+              <button
+                type="button"
+                class="analytics-globe-btn analytics-globe-reset"
+                data-globe-zoom="reset"
+                aria-label="Reset globe view"
+              >
+                Reset
+              </button>
               <div class="analytics-globe-glow">
                 <div class="analytics-globe-shell">
                   <canvas
                     id="analytics-globe"
                     width="512"
                     height="512"
-                    aria-label="Interactive globe. Drag to rotate, scroll to zoom, or use the zoom controls."
+                    aria-label="Interactive globe. Drag to rotate or scroll to zoom."
                     role="img"
                   ></canvas>
                 </div>
-              </div>
-              <div class="analytics-globe-controls" role="group" aria-label="Globe zoom">
-                <button type="button" class="analytics-globe-btn" data-globe-zoom="out" aria-label="Zoom out">
-                  −
-                </button>
-                <span id="analytics-globe-zoom-level" class="analytics-globe-zoom-level" aria-live="polite"
-                  >100%</span
-                >
-                <button type="button" class="analytics-globe-btn" data-globe-zoom="in" aria-label="Zoom in">
-                  +
-                </button>
-                <button type="button" class="analytics-globe-btn analytics-globe-btn--ghost" data-globe-zoom="reset">
-                  Reset
-                </button>
               </div>
             </div>
             <aside class="analytics-viewers-panel" aria-labelledby="analytics-viewers-heading">
@@ -241,6 +212,6 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </section>
       </div>
     </div>
-    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "2")}"></script>
+    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "6")}"></script>
   `;
 }
