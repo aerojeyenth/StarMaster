@@ -37,19 +37,6 @@ export function OrderHistoryPagination(
           <p class="history-pager-status muted">
             Page <span class="strong">${page}</span> of ${totalPages}
           </p>
-          <label class="history-pager-size">
-            <span class="history-pager-size-text muted">Per page</span>
-            <select
-              class="history-pager-select"
-              name="ordersPageSize"
-              data-on:change="$orders.pageSize = +evt.target.value; $orders.offset = 0; @get('/api/orders/history')"
-              aria-label="Orders per page"
-            >
-              <option value="5" ${pageSize === 5 ? "selected" : ""}>5</option>
-              <option value="10" ${pageSize === 10 ? "selected" : ""}>10</option>
-              <option value="15" ${pageSize === 15 ? "selected" : ""}>15</option>
-            </select>
-          </label>
         </div>
 
         <button

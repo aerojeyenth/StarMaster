@@ -1,13 +1,10 @@
 import { countUserOrders, getOrderHistoryPage } from "../db/queries";
 import type { OrderHistoryRow } from "../db/types";
 
-export const ORDER_PAGE_SIZES = [5, 10, 15] as const;
-export type OrderPageSize = (typeof ORDER_PAGE_SIZES)[number];
-export const DEFAULT_ORDER_PAGE_SIZE: OrderPageSize = 5;
+export const DEFAULT_ORDER_PAGE_SIZE = 5 as const;
+export type OrderPageSize = typeof DEFAULT_ORDER_PAGE_SIZE;
 
-export function coerceOrderPageSize(value: unknown): OrderPageSize {
-  const n = typeof value === "string" ? Number(value) : value;
-  if (n === 5 || n === 10 || n === 15) return n;
+export function coerceOrderPageSize(_value?: unknown): OrderPageSize {
   return DEFAULT_ORDER_PAGE_SIZE;
 }
 

@@ -2409,41 +2409,6 @@ input {
   white-space: nowrap;
 }
 
-.history-pager-size {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 0.8125rem;
-}
-
-.history-pager-size-text {
-  white-space: nowrap;
-}
-
-.history-pager-select {
-  min-block-size: 44px;
-  padding-block: var(--space-1);
-  padding-inline: var(--space-2) 1.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.history-pager-select:hover {
-  border-color: color-mix(in srgb, var(--accent1) 45%, var(--border));
-}
-
-.history-pager-select:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .history-pager-nav {
   display: inline-flex;
   align-items: center;
