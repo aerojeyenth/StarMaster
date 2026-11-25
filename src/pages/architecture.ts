@@ -258,8 +258,9 @@ export function ArchitecturePage() {
               </header>
               <ul class="architecture-prose">
                 <li>
-                  Shared chrome: sticky header (search, auth popover, cart), collapsible taxonomy
-                  sidebar, footer links, skip link to <code>#main-heading</code>.
+                  Shared chrome: sticky header (search, auth popover, cart), collapsible
+                  taxonomy sidebar, footer nav and theme toggle, skip link to
+                  <code>#main-heading</code>.
                 </li>
                 <li>
                   Page modules in <code>src/pages/</code>; reusable fragments in

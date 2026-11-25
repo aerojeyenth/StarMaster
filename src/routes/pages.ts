@@ -15,6 +15,7 @@ import {
   getSubcategoryDetails,
 } from "../db/queries";
 import { touchPresence } from "../lib/analytics";
+import { snapshotDashboardForSsr } from "../lib/analytics-stream";
 import { type AppVariables, ensureTabId, isRegisteredUser, mintPageInstanceId } from "../lib/auth";
 import {
   breadcrumbsForCategory,
@@ -24,7 +25,6 @@ import {
   collectionSlugForCategorySlug,
 } from "../lib/breadcrumbs";
 import { metaDescription } from "../lib/html";
-import { snapshotDashboardForSsr } from "../lib/analytics-stream";
 import { AnalyticsPage } from "../pages/analytics";
 import { ArchitecturePage } from "../pages/architecture";
 import { CategoryPage } from "../pages/category";

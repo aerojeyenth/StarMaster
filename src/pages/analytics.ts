@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
-import { renderSparklineCards } from "../lib/analytics-stream";
 import type { DashboardPayload } from "../lib/analytics";
+import { renderSparklineCards } from "../lib/analytics-stream";
 import { staticSrc } from "../lib/cdn";
 
 export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {

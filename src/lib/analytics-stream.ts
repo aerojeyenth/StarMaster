@@ -1,10 +1,6 @@
 import type { Context } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
-import {
-  buildDashboardPayload,
-  type DashboardPayload,
-  type LiveBusStats,
-} from "./analytics";
+import { buildDashboardPayload, type DashboardPayload, type LiveBusStats } from "./analytics";
 import { liveBus, writePatch, writeSignals } from "./datastar";
 import { escapeHtml } from "./html";
 import type { PerfMetric } from "./perf";

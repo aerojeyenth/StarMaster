@@ -14,7 +14,7 @@ import {
   touchGuestUser,
   type User,
 } from "../db/queries";
-import { type StreamKey, pageStreamKey, tabStreamKey, userStreamKey } from "./datastar";
+import { pageStreamKey, type StreamKey, tabStreamKey, userStreamKey } from "./datastar";
 
 export type AuthUser = User;
 
@@ -175,9 +175,7 @@ export function cartStreamKeyFromContext(
 }
 
 /** Tab-scoped live channel — never keyed by user id. */
-export function tabStreamKeyFromContext(
-  c: Context<{ Variables: AppVariables }>,
-): StreamKey | null {
+export function tabStreamKeyFromContext(c: Context<{ Variables: AppVariables }>): StreamKey | null {
   const tabId = c.get("tabId");
   return isValidTabId(tabId) ? tabStreamKey(tabId) : null;
 }

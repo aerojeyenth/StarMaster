@@ -42,20 +42,26 @@ live.get("/live", async (c) => {
     }
   }
 
-  return openLiveSse(c, streamKey, busTopics, async (stream) => {
-    if (topics.includes("cart.badge")) {
-      await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
-    }
+  return openLiveSse(
+    c,
+    streamKey,
+    busTopics,
+    async (stream) => {
+      if (topics.includes("cart.badge")) {
+        await writePatch(stream, CartBadgeHtml(user ? getCartCount(user.id) : 0));
+      }
 
-    if (topics.includes("cart.lines")) {
-      await writePatch(
-        stream,
-        htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
-      );
-    }
+      if (topics.includes("cart.lines")) {
+        await writePatch(
+          stream,
+          htmlString(OrderCartRegionString(user ? getDetailedCart(user.id) : [], user)),
+        );
+      }
 
-    if (topics.includes("orders.history") && user && isRegisteredUser(user)) {
-      await writePatch(stream, OrderHistoryRegionString(getOrderHistory(user.id)));
-    }
-  }, extraTracks);
+      if (topics.includes("orders.history") && user && isRegisteredUser(user)) {
+        await writePatch(stream, OrderHistoryRegionString(getOrderHistory(user.id)));
+      }
+    },
+    extraTracks,
+  );
 });
