@@ -28,6 +28,7 @@ const STATIC_FILES = [
   "popover.min.js",
   "analytics-globe.js",
   "placeholder.svg",
+  "datastar-rocket-48.png",
   "favicon.svg",
 ] as const;
 
@@ -41,6 +42,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
 };

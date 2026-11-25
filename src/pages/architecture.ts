@@ -1,4 +1,5 @@
 import { html, raw } from "hono/html";
+import { staticSrc } from "../lib/cdn";
 
 const tabs = [
   { id: "compare", label: "vs React" },
@@ -174,6 +175,242 @@ export function ArchitecturePage() {
           </div>
         </div>
       </header>
+
+      <section class="architecture-meme" aria-labelledby="architecture-meme-heading">
+        <div class="architecture-meme-intro">
+          <p class="architecture-meme-kicker">Same catalog. Different coping mechanisms.</p>
+          <h2 id="architecture-meme-heading" class="architecture-meme-title">
+            <a href="https://next-faster.vercel.app/" target="_blank" rel="noreferrer"
+              >NextFaster</a
+            >
+            had to optimize for a million products. This one just… didn&rsquo;t.
+          </h2>
+          <p class="architecture-meme-lede">
+            The React demo at
+            <a href="https://next-faster.vercel.app/" target="_blank" rel="noreferrer"
+              >next-faster.vercel.app</a
+            >
+            earns its speed with SSR, ISR, prefetch ladders, and a support group of hooks. StarMaster
+            serves the same shelves with HTML and one runtime script. Pick your fighter.
+          </p>
+        </div>
+
+        <div class="architecture-meme-arena">
+          <article class="architecture-meme-side architecture-meme-side--chaos">
+            <header class="architecture-meme-side-head">
+              <a
+                class="architecture-meme-label architecture-meme-label--pain"
+                href="https://next-faster.vercel.app/"
+                target="_blank"
+                rel="noreferrer"
+                >NextFaster brain</a
+              >
+              <p class="architecture-meme-caption">
+                &ldquo;We need another caching tier.&rdquo;
+              </p>
+            </header>
+            <ul class="architecture-meme-tag-cloud" aria-label="React and Next.js concepts">
+              <li class="architecture-meme-chip architecture-meme-chip--directive">"use client"</li>
+              <li class="architecture-meme-chip architecture-meme-chip--directive">"use server"</li>
+              <li class="architecture-meme-chip">useState</li>
+              <li class="architecture-meme-chip">useEffect</li>
+              <li class="architecture-meme-chip">useMemo</li>
+              <li class="architecture-meme-chip">useCallback</li>
+              <li class="architecture-meme-chip">use()</li>
+              <li class="architecture-meme-chip">useTransition</li>
+              <li class="architecture-meme-chip">useDeferredValue</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">SSR</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">ISR</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">PPR</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">prefetch</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">unstable_cache</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">loading.tsx</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">hydration</li>
+              <li class="architecture-meme-chip architecture-meme-chip--infra">optimistic UI</li>
+              <li class="architecture-meme-chip">useOptimistic</li>
+            </ul>
+            <p class="architecture-meme-footnote architecture-meme-footnote--chaos">
+              Respect. Also: my back hurts just reading this.
+            </p>
+          </article>
+
+          <div class="architecture-meme-vs" aria-hidden="true">
+            <span class="architecture-meme-vs-ring">vs</span>
+          </div>
+
+          <article class="architecture-meme-side architecture-meme-side--zen">
+            <header class="architecture-meme-side-head">
+              <span class="architecture-meme-label architecture-meme-label--calm">StarMaster brain</span>
+              <p class="architecture-meme-caption">&ldquo;What if we didn&rsquo;t?&rdquo;</p>
+            </header>
+            <p class="architecture-meme-zen-directive">
+              <span class="architecture-meme-chip architecture-meme-chip--datastar">"use datastar"</span>
+            </p>
+            <div class="architecture-meme-zen-core">
+              <a
+                class="architecture-meme-zen-brand"
+                href="https://data-star.dev"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <img
+                  class="architecture-meme-zen-logo"
+                  src="${staticSrc("datastar-rocket-48.png")}"
+                  alt="Datastar"
+                  width="56"
+                  height="56"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="architecture-meme-zen-word">Datastar</span>
+                <span class="architecture-meme-zen-link-hint">data-star.dev</span>
+              </a>
+              <span class="architecture-meme-zen-equals">=</span>
+              <span class="architecture-meme-zen-rest">the whole client</span>
+            </div>
+            <ul class="architecture-meme-zen-list">
+              <li>Full HTML per click (MPA)</li>
+              <li><code>data-on</code> / <code>data-bind</code> instead of hook soup</li>
+              <li>SSE morphs what changed&mdash;not your entire mental model</li>
+              <li>
+                Cart badge moves <em>after</em> SQLite commits&mdash;no optimistic fiction, no undo
+                theater
+              </li>
+            </ul>
+            <p class="architecture-meme-footnote architecture-meme-footnote--zen">
+              No <code>useEffect</code> detox plan required.
+            </p>
+          </article>
+        </div>
+
+        <aside class="architecture-meme-truth" aria-labelledby="architecture-meme-truth-heading">
+          <h3 id="architecture-meme-truth-heading" class="architecture-meme-truth-title">
+            No optimistic-update lie
+          </h3>
+          <div class="architecture-meme-truth-body">
+            <p class="architecture-meme-truth-line architecture-meme-truth-line--lie">
+              <span class="architecture-meme-truth-label" aria-hidden="true">SPA mode</span>
+              Fake it, flash a spinner, fix it later&mdash;hope the user blinked.
+            </p>
+            <p class="architecture-meme-truth-line architecture-meme-truth-line--fact">
+              <span class="architecture-meme-truth-label" aria-hidden="true">This app</span>
+              <strong>Add to cart</strong> fires on <code>mousedown</code>, the server writes the line to
+              the DB, then SSE patches the badge and a one-shot success toast. What you see is what got
+              committed&mdash;not a promise wearing a cart costume.
+            </p>
+          </div>
+          <p class="architecture-meme-truth-kicker">
+            Zero add-to-cart loading skeletons&mdash;still feels instant because the request leaves on
+            <code>mousedown</code>, not after a suspense waterfall auditions for your attention.
+          </p>
+        </aside>
+
+        <p class="architecture-meme-punchline">
+          <span aria-hidden="true">🧃</span> Not a framework war&mdash;a permission slip to ship without
+          inventing client state for every aisle.
+        </p>
+      </section>
+
+      <section
+        class="architecture-js-compare"
+        aria-labelledby="architecture-js-compare-heading"
+      >
+        <header class="architecture-js-compare-head">
+          <h2 id="architecture-js-compare-heading">Comparing NextFaster with StarMaster</h2>
+          <p class="architecture-js-compare-lede">
+            NextFaster is a speed-running art piece: PPR shells, prefetch on
+            <code>mousedown</code>, image warm-up pipelines&mdash;the works. Fair. StarMaster is the
+            same catalog fantasy with a browser budget closer to a single npm dependency. Measured on the
+            wire (Brotli), first visit, catalog home&mdash;not theory.
+          </p>
+        </header>
+
+        <div
+          class="architecture-js-bars"
+          role="img"
+          aria-label="JavaScript transferred on first load: NextFaster about 723 KiB versus StarMaster about 39 KiB"
+        >
+          <div class="architecture-js-bar-row architecture-js-bar-row--next">
+            <div class="architecture-js-bar-meta">
+              <span class="architecture-js-bar-name">NextFaster</span>
+              <span class="architecture-js-bar-stat">
+                <strong>723&nbsp;KiB</strong> transferred &middot; 12 script chunks
+              </span>
+            </div>
+            <div class="architecture-js-bar-track" style="--bar-fill: 100%">
+              <span class="architecture-js-bar-fill" aria-hidden="true"></span>
+            </div>
+            <p class="architecture-js-bar-quip">
+              Hydration, routing, prefetches&mdash;a whole pit crew before you click.
+            </p>
+          </div>
+
+          <div class="architecture-js-bar-row architecture-js-bar-row--star">
+            <div class="architecture-js-bar-meta">
+              <span class="architecture-js-bar-name">StarMaster</span>
+              <span class="architecture-js-bar-stat">
+                <strong>39&nbsp;KiB</strong> transferred &middot; 3 script files
+              </span>
+            </div>
+            <div class="architecture-js-bar-track" style="--bar-fill: 5.4%">
+              <span class="architecture-js-bar-fill" aria-hidden="true"></span>
+            </div>
+            <p class="architecture-js-bar-quip">
+              <code>datastar.js</code>, <code>theme.js</code>, scroll plugin&mdash;that&rsquo;s the gang.
+            </p>
+          </div>
+        </div>
+
+        <div class="architecture-js-ratio">
+          <span class="architecture-js-ratio-badge" aria-hidden="true">~19&times;</span>
+          <p>
+            That&rsquo;s roughly <strong>nineteen times</strong> more JavaScript before you scroll a
+            category&mdash;not counting the prefetch tabs open in the background, humming
+            &ldquo;almost there&hellip;&rdquo;
+          </p>
+        </div>
+
+        <div class="architecture-js-prefetch">
+          <h3 class="architecture-js-prefetch-title">Preloading vs. just&hellip; showing up</h3>
+          <div class="architecture-compare-grid architecture-compare-grid--prefetch">
+            <article class="architecture-vs-card">
+              <h4 class="architecture-vs-heading">NextFaster UX recipe</h4>
+              <ul class="architecture-prose architecture-prose--plain">
+                <li>PPR static shells streamed from the edge</li>
+                <li>Link + image prefetch ahead of your click</li>
+                <li>
+                  <code>onMouseDown</code> navigation (beats default <code>mouseup</code>)
+                </li>
+                <li>Feels instant&mdash;because the client already did homework</li>
+              </ul>
+            </article>
+            <article class="architecture-vs-card architecture-vs-card--accent">
+              <h4 class="architecture-vs-heading">StarMaster UX recipe</h4>
+              <ul class="architecture-prose architecture-prose--plain">
+                <li>Real HTML document per navigation (MPA)</li>
+                <li>Search + cart via SSE element patches</li>
+                <li>
+                  <code>data-on</code> / <code>@get</code>&mdash;no route manifest to download
+                </li>
+                <li>Feels snappy&mdash;because the answer is the page, not a JSON side quest</li>
+              </ul>
+            </article>
+          </div>
+          <p class="architecture-js-prefetch-punch">
+            Nobody&rsquo;s wrong here&mdash;NextFaster chose to prefetch tomorrow so today feels
+            frictionless. We chose HTML now and jokes later. Same shelves. Different cafeteria sizes.
+          </p>
+        </div>
+
+        <p class="architecture-js-compare-footnote">
+          Numbers captured from <code>localhost:3344</code> and
+          <a href="https://next-faster.vercel.app/" target="_blank" rel="noreferrer"
+            >next-faster.vercel.app</a
+          >
+          (Nov&nbsp;25,&nbsp;2026). This docs page adds Highlight.js (~137&nbsp;KiB Brotli) for code
+          samples only&mdash;the storefront doesn&rsquo;t.
+        </p>
+      </section>
 
       <div
         class="architecture-tabs-wrap"
@@ -573,8 +810,12 @@ export function ArchitecturePage() {
             >github.com/aerojeyenth/StarMaster</a
           >
           · catalog data from
+          <a href="https://next-faster.vercel.app/" target="_blank" rel="noreferrer"
+            >NextFaster demo</a
+          >
+          /
           <a href="https://github.com/ethanniser/NextFaster" target="_blank" rel="noreferrer"
-            >NextFaster</a
+            >source</a
           >
           · UI runtime
           <a href="https://data-star.dev" target="_blank" rel="noreferrer">Datastar</a>.

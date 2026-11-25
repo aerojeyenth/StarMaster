@@ -183,6 +183,16 @@ app.get("/placeholder.svg", async (c) => {
   );
 });
 
+app.get("/datastar-rocket-48.png", async (c) => {
+  const path = `${import.meta.dir}/../public/datastar-rocket-48.png`;
+  const file = Bun.file(path);
+  if (!(await file.exists())) return c.notFound();
+  return c.body(file, 200, {
+    "Content-Type": "image/png",
+    "Cache-Control": CACHE_IMMUTABLE,
+  });
+});
+
 const faviconOpts = {
   contentType: "image/svg+xml",
   cacheControl: CACHE_IMMUTABLE,

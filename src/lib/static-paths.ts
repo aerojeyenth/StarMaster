@@ -6,6 +6,7 @@ export const STATIC_ASSET_PATHS = new Set([
   "/theme.js",
   "/popover.min.js",
   "/placeholder.svg",
+  "/datastar-rocket-48.png",
   "/favicon.svg",
   "/favicon.ico",
   "/analytics-globe.js",
