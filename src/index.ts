@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { type AppVariables, authMiddleware, startGuestCleanup } from "./lib/auth";
-import { HIGHLIGHTJS_CDN_ORIGIN, cdnAllowedOrigins } from "./lib/cdn";
+import { cdnAllowedOrigins, HIGHLIGHTJS_CDN_ORIGIN } from "./lib/cdn";
 import { bunCompress } from "./lib/compress";
 import { imageCacheMissingCount, warmImageCacheFromDisk } from "./lib/image-transform";
 import { getMinifiedStylesCss } from "./lib/minified-styles";

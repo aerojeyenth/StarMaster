@@ -17,11 +17,11 @@ bun run dev             # default http://localhost:3344 (PORT unset)
 
 ## Docs
 
-| Topic | File |
-|-------|------|
-| Seed, warm, CDN, Docker, Fly, lint/typecheck | [scripts.md](scripts.md) |
-| `/healthz/perf`, analytics, k6 | [performance.md](performance.md) |
-| Cloudflare R2 setup | [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md) |
-| k6 scenarios & thresholds | [loadtest/README.md](loadtest/README.md) |
+| Topic                                        | File                                             |
+| -------------------------------------------- | ------------------------------------------------ |
+| Seed, warm, CDN, Docker, Fly, lint/typecheck | [scripts.md](scripts.md)                         |
+| `/healthz/perf`, analytics, k6               | [performance.md](performance.md)                 |
+| Cloudflare R2 setup                          | [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md) |
+| k6 scenarios & thresholds                    | [loadtest/README.md](loadtest/README.md)         |
 
 **Run:** `bun run dev` (watch) · `bun run start` (prod) · `bun run seed` (catalog + mirror)

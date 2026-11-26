@@ -4,17 +4,17 @@ Bun tasks from `package.json` (not the `scripts/` source folder). Day-to-day: `d
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `warm:images` | WebP cache from `data/originals/` → `data/img-cache/` |
-| `precompress:static` | `.br`/`.gz` under `public/precompressed/` |
-| `cf:r2:init` | Create R2 bucket (Wrangler) |
-| `cf:r2:cors` | R2 CORS from `APP_ORIGIN` / `CDN_CORS_ORIGINS` |
-| `sync:cdn` | Upload static + WebP to R2 |
-| `sync:cdn:static` | Static only |
-| `typecheck` | `tsc --noEmit` |
-| `format` / `lint` / `lint:fix` | Biome |
-| `audit:css` | Unused CSS classes in `src/` |
+| Command                        | Description                                           |
+| ------------------------------ | ----------------------------------------------------- |
+| `warm:images`                  | WebP cache from `data/originals/` → `data/img-cache/` |
+| `precompress:static`           | `.br`/`.gz` under `public/precompressed/`             |
+| `cf:r2:init`                   | Create R2 bucket (Wrangler)                           |
+| `cf:r2:cors`                   | R2 CORS from `APP_ORIGIN` / `CDN_CORS_ORIGINS`        |
+| `sync:cdn`                     | Upload static + WebP to R2                            |
+| `sync:cdn:static`              | Static only                                           |
+| `typecheck`                    | `tsc --noEmit`                                        |
+| `format` / `lint` / `lint:fix` | Biome                                                 |
+| `audit:css`                    | Unused CSS classes in `src/`                          |
 
 Load tests → [performance.md](performance.md).
 
@@ -25,10 +25,10 @@ Load tests → [performance.md](performance.md).
 - Idempotent skip when unchanged; `FORCE_SEED_INDEX=1` / `FORCE_IMAGE_WARM=1` for partial rebuilds.
 - `data/originals/` and `data/img-cache/` are gitignored — generate per machine or persist on volume.
 
-| Variable | When `false` |
-|----------|----------------|
-| `SEED_MIRROR_IMAGES` | No local JPG mirror |
-| `WARM_IMAGE_CACHE` | No WebP during seed (Docker default) |
+| Variable                   | When `false`                                                     |
+| -------------------------- | ---------------------------------------------------------------- |
+| `SEED_MIRROR_IMAGES`       | No local JPG mirror                                              |
+| `WARM_IMAGE_CACHE`         | No WebP during seed (Docker default)                             |
 | `WARM_IMAGE_CACHE_ON_BOOT` | No blocking warm at start (Docker default); use on-demand `/img` |
 
 `warm:images` is optional on same-origin (on-demand `/img` works). **Required before CDN upload:** warm then `sync:cdn` — R2 has no on-demand resize.
