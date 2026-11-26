@@ -140,7 +140,7 @@ Tune in [`realistic-stress.js`](realistic-stress.js) / [`lib/env.js`](lib/env.js
 
 ## Production safety
 
-1. **SQLite** — High concurrency increases lock contention and WAL size; watch container logs for `[slow:db]` / `[slow:page]` (see root [README](../README.md#performance-measurement)).
+1. **SQLite** — High concurrency increases lock contention and WAL size; watch container logs for `[slow:db]` / `[slow:page]` (see [performance.md](../performance.md)).
 2. **Guest carts** — `POST /api/cart/add` creates guest rows; hourly cleanup prunes idle guests. Reduce cart share by editing weights in `realistic-stress.js` if DB growth is a concern.
 3. **No auth load** — Login/signup are rate-limited (20 / 15 min / IP); scripts do not hit `/auth/*`.
 4. **Coordinate** — Stress on shared prod can affect real users; prefer off-peak for the first high-VU run.

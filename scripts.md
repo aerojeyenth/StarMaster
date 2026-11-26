@@ -1,0 +1,50 @@
+# Optional scripts & deploy
+
+Bun tasks from `package.json` (not the `scripts/` source folder). Day-to-day: `dev`, `start`, `seed` — see [README](README.md).
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `warm:images` | WebP cache from `data/originals/` → `data/img-cache/` |
+| `precompress:static` | `.br`/`.gz` under `public/precompressed/` |
+| `cf:r2:init` | Create R2 bucket (Wrangler) |
+| `cf:r2:cors` | R2 CORS from `APP_ORIGIN` / `CDN_CORS_ORIGINS` |
+| `sync:cdn` | Upload static + WebP to R2 |
+| `sync:cdn:static` | Static only |
+| `typecheck` | `tsc --noEmit` |
+| `format` / `lint` / `lint:fix` | Biome |
+| `audit:css` | Unused CSS classes in `src/` |
+
+Load tests → [performance.md](performance.md).
+
+## Seed & images
+
+- Source: `../NextFaster/data/data.sql` if present, else download `data.zip`.
+- `SEED_PRODUCT_LIMIT=5000` — spread across subcategories; `FORCE_RESEED=1` to clear catalog.
+- Idempotent skip when unchanged; `FORCE_SEED_INDEX=1` / `FORCE_IMAGE_WARM=1` for partial rebuilds.
+- `data/originals/` and `data/img-cache/` are gitignored — generate per machine or persist on volume.
+
+| Variable | When `false` |
+|----------|----------------|
+| `SEED_MIRROR_IMAGES` | No local JPG mirror |
+| `WARM_IMAGE_CACHE` | No WebP during seed (Docker default) |
+| `WARM_IMAGE_CACHE_ON_BOOT` | No blocking warm at start (Docker default); use on-demand `/img` |
+
+`warm:images` is optional on same-origin (on-demand `/img` works). **Required before CDN upload:** warm then `sync:cdn` — R2 has no on-demand resize.
+
+## CDN vs same-origin
+
+Unset `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` for local/same-origin assets. Set both for R2 custom domain — see **[docs/cloudflare-cdn.md](docs/cloudflare-cdn.md)** (`cf:r2:init` → `cf:r2:cors` → `warm:images` → `sync:cdn`). Docker defaults point at `cdn.starmaster.online`; override or clear in compose/Coolify.
+
+## Docker / Coolify
+
+```bash
+docker compose run --rm --service-ports -p 3000:3000 starmaster
+```
+
+Expose **3000**; volumes: `starmaster_data` (`/data`), `starmaster_originals`, `starmaster_img_cache`. Set `APP_ORIGIN`. Defaults: `AUTO_SEED=true`, background seed on empty volume (`tail -f /data/seed.log`). `FORCE_RESEED=1` for one-off `bun scripts/seed.ts`.
+
+## Fly.io
+
+[`fly.toml`](fly.toml) — single machine, `/data` volume (`fly volumes create`). Defaults: `AUTO_SEED=false`, `SEED_MIRROR_IMAGES=false`; CDN env like Docker.
