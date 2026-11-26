@@ -1,4 +1,4 @@
-import { liveCartBadgePatch } from "../components/cart/cart-badge";
+import { liveCartBadgePatch, liveCartFeedbackPatch } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
 import { liveSearchDropdownPatch } from "../components/search/search-results";
@@ -62,4 +62,12 @@ export async function publishSearchDropdownUpdate(
   html: string,
 ): Promise<void> {
   await liveBus.publish(streamKey, [liveSearchDropdownPatch(html)]);
+}
+
+/** Page-local add-to-cart toast (not user-wide fan-out). */
+export async function publishAddToCartFeedback(
+  streamKey: StreamKey,
+  message: string,
+): Promise<void> {
+  await liveBus.publish(streamKey, [liveCartFeedbackPatch(message)]);
 }

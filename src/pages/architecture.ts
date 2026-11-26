@@ -11,10 +11,7 @@ const tabs = [
 type TabId = (typeof tabs)[number]["id"];
 
 function archCodeSample(source: string, language = "typescript") {
-  const escaped = source
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+  const escaped = source.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   return html`<pre class="architecture-code" tabindex="0"><code class="language-${language}">${raw(escaped)}</code></pre>`;
 }
 
@@ -675,7 +672,8 @@ export function ArchitecturePage() {
               <code>liveSubscribe: true</code>, but pages that do not need cross-place sync turn it off
               (<code>/architecture</code>, <code>/analytics</code>, seeding). Most interactions work
               without it: SSR on navigation, HTML morph on <code>@get</code>/<code>@post</code>, or
-              <strong>one-shot</strong> SSE on the same request (auth errors, add-to-cart toast).
+              <strong>one-shot</strong> SSE on the same request (auth errors; add-to-cart toast falls
+              back here when the page <code>/live</code> track is not ready).
             </p>
 
             <h3 class="architecture-subhead">Why use it at all?</h3>
@@ -693,14 +691,15 @@ export function ArchitecturePage() {
               </li>
               <li>
                 <strong>When you do not</strong> — Read-only or isolated pages
-                (<code>liveSubscribe: false</code>), or UI that should patch only the request that
-                caused it (one-shot SSE on POST—no fan-out).
+                (<code>liveSubscribe: false</code>), or rare POST fallbacks when long-lived
+                <code>/live</code> is unavailable (auth errors, add-to-cart before the socket is up).
               </li>
               <li>
                 <strong>Topics</strong> — <code>liveProfile</code> picks <code>/live?topics=…</code>:
                 <code>cart.badge</code> everywhere; <code>cart.lines</code> on <code>/order</code>;
-                <code>orders.history</code> on order history. Search uses
-                <code>${"page:${pageInstanceId}"}</code> so only that document’s dropdown updates.
+                <code>orders.history</code> on order history; <code>cart.feedback</code> on product
+                pages. Search and add-to-cart feedback use <code>${"page:${pageInstanceId}"}</code> so
+                only that document’s UI updates—not other tabs.
               </li>
             </ul>
 
@@ -735,8 +734,9 @@ export function ArchitecturePage() {
                 ride the already-open <code>/live</code> socket on every subscribed tab.
               </li>
               <li>
-                <strong>One-shot SSE</strong> — Same mechanism, shorter connection: e.g. product
-                add-to-cart message on the POST that triggered it, not broadcast to other tabs.
+                <strong>Page-local patches</strong> — Product add-to-cart success rides
+                <code>cart.feedback</code> on the open <code>/live</code> socket keyed by page
+                instance; one-shot POST SSE is the fallback if nothing is subscribed yet.
               </li>
               <li>
                 <strong>Analytics</strong> — Separate <code>/analytics/stream</code> for dashboard

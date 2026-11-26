@@ -4,10 +4,7 @@ export const AUTH_CART_BADGE_ID = "cart-badge-auth";
 
 const HEADER_CART_BADGE_ID = "cart-badge";
 
-export function CartBadgeHtml(
-  count: number,
-  opts?: { pulse?: boolean; id?: string },
-): string {
+export function CartBadgeHtml(count: number, opts?: { pulse?: boolean; id?: string }): string {
   const id = opts?.id ?? HEADER_CART_BADGE_ID;
   const pulseClass = opts?.pulse ? " cart-badge-pulse" : "";
   if (count <= 0) {
@@ -35,7 +32,16 @@ export function AddToCartMsgHtml(message: string): string {
   return `<p id="add-to-cart-msg" class="form-msg add-to-cart-msg form-msg-success" role="status" aria-live="polite">${escapeHtml(message)}</p>`;
 }
 
-/** One-shot POST feedback; `replace` replays `add-to-cart-msg-in` in CSS. */
+/** Live `/live` fan-out on `page:${pageInstanceId}`; `replace` targets `#add-to-cart-msg`. */
+export function liveCartFeedbackPatch(message: string): LivePatch {
+  return {
+    topic: "cart.feedback",
+    html: AddToCartMsgHtml(message),
+    mode: "replace",
+  };
+}
+
+/** One-shot POST feedback when page live track is not ready; `replace` replays `add-to-cart-msg-in` in CSS. */
 export function addToCartFeedbackSsePatch(message: string) {
   return { html: AddToCartMsgHtml(message), mode: "replace" as const };
 }

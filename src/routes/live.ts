@@ -11,10 +11,14 @@ import {
   pageStreamKeyFromContext,
 } from "../lib/auth";
 import { type LiveSseExtraTrack, openLiveSse, writePatch } from "../lib/datastar";
-import { parseLiveTopicsQuery } from "../lib/live-profile";
+import { type PrincipalLiveTopic, parseLiveTopicsQuery } from "../lib/live-profile";
 import { loadOrderHistoryLiveView } from "../lib/order-history-paging";
 
 export const live = new Hono<{ Variables: AppVariables }>();
+
+/** Fan-out on `page:${pageInstanceId}` instead of the cart principal key. */
+const PAGE_LOCAL_TOPICS: readonly PrincipalLiveTopic[] = ["search.dropdown", "cart.feedback"];
+const pageLocalTopicSet = new Set<string>(PAGE_LOCAL_TOPICS);
 
 function htmlString(node: unknown): string {
   if (typeof node === "string") return node;
@@ -33,15 +37,10 @@ live.get("/live", async (c) => {
   const user = cartOwnerForRead(c);
 
   const pageKey = pageStreamKeyFromContext(c);
-  const wantsSearch = topics.includes("search.dropdown");
-  let busTopics = topics;
-  let extraTracks: LiveSseExtraTrack[] = [];
-  if (wantsSearch) {
-    busTopics = topics.filter((t) => t !== "search.dropdown");
-    if (pageKey) {
-      extraTracks = [{ key: pageKey, topics: ["search.dropdown"] }];
-    }
-  }
+  const pageLocalRequested = topics.filter((t) => pageLocalTopicSet.has(t));
+  const busTopics = topics.filter((t) => !pageLocalTopicSet.has(t));
+  const extraTracks: LiveSseExtraTrack[] =
+    pageKey && pageLocalRequested.length > 0 ? [{ key: pageKey, topics: pageLocalRequested }] : [];
 
   return openLiveSse(
     c,

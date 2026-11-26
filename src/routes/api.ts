@@ -39,10 +39,11 @@ import {
   validatePassword,
   validateUsername,
 } from "../lib/auth";
-import { pushToUser, sseElementPatches, userStreamKey } from "../lib/datastar";
+import { liveBus, pushToUser, sseElementPatches, userStreamKey } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
 import {
+  publishAddToCartFeedback,
   publishCartPrincipalUpdate,
   publishOrderPlacedUpdate,
   publishSearchDropdownUpdate,
@@ -189,6 +190,11 @@ api.post("/api/cart/add", async (c) => {
     await publishCartPrincipalUpdate(streamKey, cartUser);
   }
 
+  const pageKey = pageStreamKeyFromContext(c);
+  if (pageKey && liveBus.hasSubscribers(pageKey, "cart.feedback")) {
+    await publishAddToCartFeedback(pageKey, "Item added to cart");
+    return c.body(null, 204);
+  }
   if (isDatastarRequest(c)) {
     return sseElementPatches(c, [addToCartFeedbackSsePatch("Item added to cart")]);
   }
