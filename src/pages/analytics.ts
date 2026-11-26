@@ -176,7 +176,9 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
             <p class="analytics-playground-eyebrow">Presence</p>
             <h2 id="analytics-globe-heading">Live map</h2>
             <p class="analytics-playground-lede">
-              Eleven baseline cities arc into Dublin; live tabs bump × counts on their hubs.
+              Baseline hubs and arcs into Dublin are server-driven mocks, not real locations. Live
+              × counts reflect active tabs in the last 45s; each tab’s city is assigned
+              deterministically from its id on the server.
             </p>
           </header>
           <div class="analytics-globe-split">
@@ -203,7 +205,10 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
             </div>
             <aside class="analytics-viewers-panel" aria-labelledby="analytics-viewers-heading">
               <h3 id="analytics-viewers-heading" class="analytics-viewers-panel-title">Viewers</h3>
-              <p class="analytics-viewers-panel-desc">Sessions with HTML pageviews in the last 45s</p>
+              <p class="analytics-viewers-panel-desc">
+                Active HTML sessions in the last 45s; city names are server mocks keyed by tab id, not
+                geolocation.
+              </p>
               ${
                 initial
                   ? raw(renderViewerListHtml(initial))
