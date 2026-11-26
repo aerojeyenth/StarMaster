@@ -1,5 +1,5 @@
 import { html } from "hono/html";
-import type { LivePatch } from "../../lib/datastar";
+import { compactElementPatchHtml, type LivePatch } from "../../lib/datastar";
 import type { OrderHistoryView } from "../../lib/order-history-paging";
 import { groupOrderHistory, HistoryOrderGroup } from "./history-order";
 import { OrderHistoryPagination } from "./order-history-pagination";
@@ -60,8 +60,8 @@ function stringify(node: unknown): string {
 /** Fragment HTML for one-shot Datastar SSE (`sseElementPatches`). */
 export function orderHistorySseFragments(view: OrderHistoryView): string[] {
   return [
-    stringify(OrderHistoryLede(view.totalOrders)),
-    stringify(OrderHistoryPaginatedRegion(view)),
+    compactElementPatchHtml(stringify(OrderHistoryLede(view.totalOrders))),
+    compactElementPatchHtml(stringify(OrderHistoryPaginatedRegion(view))),
   ];
 }
 

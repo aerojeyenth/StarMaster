@@ -132,6 +132,11 @@ export function pushToUser(userId: number, htmlFragments: LivePatch[]) {
   return liveBus.publishToUser(userId, htmlFragments);
 }
 
+/** One Datastar `elements` line must be a full rooted fragment; template HTML is often multiline. */
+export function compactElementPatchHtml(html: string): string {
+  return html.replace(/\s+/g, " ").trim();
+}
+
 export function writePatch(stream: SSEStreamingApi, html: string, options?: WritePatchOptions) {
   const lines: string[] = [];
   if (options?.mode) {
