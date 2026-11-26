@@ -2,8 +2,8 @@ import { html, raw } from "hono/html";
 import { type AuthUser, isRegisteredUser } from "../../lib/auth";
 import { escapeHtml } from "../../lib/html";
 import { usernameInitials } from "../../lib/user-display";
-import { AUTH_CART_BADGE_ID, CartBadgeHtml } from "../cart/cart-badge";
 import { LoginFormFragment } from "../auth/login-forms";
+import { AUTH_CART_BADGE_ID, CartBadgeHtml } from "../cart/cart-badge";
 
 export function AuthPopover(user: AuthUser | null, cartCount = 0) {
   if (isRegisteredUser(user)) {
@@ -18,7 +18,6 @@ export function AuthPopover(user: AuthUser | null, cartCount = 0) {
           popovertarget="auth-panel"
           style="anchor-name: --auth-trigger"
           aria-label=${`Account menu for ${user.username}`}
-          aria-haspopup="dialog"
         >
           <span class="auth-avatar" aria-hidden="true">${initials}</span>
         </button>

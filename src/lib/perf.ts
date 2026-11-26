@@ -74,7 +74,7 @@ function roundMs(n: number): number {
 }
 
 export function percentiles(metric: PerfMetric): PercentileSummary {
-  const samples = [...(reservoirs.get(metric) ?? [])].sort((a, b) => a - b);
+  const samples = (reservoirs.get(metric) ?? []).toSorted((a, b) => a - b);
   return {
     n: samples.length,
     min: samples.length ? roundMs(samples[0]!) : 0,

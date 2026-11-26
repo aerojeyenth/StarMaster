@@ -61,6 +61,12 @@ let lastPointerY = 0;
 /** Pause idle spin while the user is interacting (drag or recent release). */
 let userHoldingSpin = false;
 
+/** @type {number | undefined} */
+let renderRafId;
+
+/** Globe animation loop runs only while the shell is rendered (content-visibility / IO). */
+let renderActive = false;
+
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let resumeSpinTimer;
 
@@ -541,6 +547,84 @@ function bindGlobeInteraction(canvas) {
   });
 }
 
+function paintGlobeFrame(canvas, reducedMotion) {
+  if (!globe) return;
+  if (!reducedMotion && !dragging && !userHoldingSpin) {
+    phi += 0.004;
+  }
+  globe.update({
+    phi,
+    theta,
+    scale,
+    width: globeLogicalSize(canvas),
+    height: globeLogicalSize(canvas),
+    ...globePalette(),
+    markerColor: accentMarkerRgb(),
+    markerElevation: 0,
+    markers: markersFromViewers(viewers),
+    arcs: arcsToDublin(viewers),
+    arcColor: accentMarkerRgb(),
+    arcWidth: 0.45,
+    arcHeight: 0.28,
+  });
+  syncGlobeLabelPositions(canvas);
+}
+
+function stopGlobeRenderLoop() {
+  renderActive = false;
+  if (renderRafId !== undefined) {
+    cancelAnimationFrame(renderRafId);
+    renderRafId = undefined;
+  }
+}
+
+function startGlobeRenderLoop(canvas, reducedMotion) {
+  if (renderActive) return;
+  renderActive = true;
+  const tick = () => {
+    if (!renderActive || !globe) {
+      renderRafId = undefined;
+      return;
+    }
+    paintGlobeFrame(canvas, reducedMotion);
+    renderRafId = requestAnimationFrame(tick);
+  };
+  renderRafId = requestAnimationFrame(tick);
+}
+
+function wireGlobeVisibilityPause(canvas, reducedMotion) {
+  const shell = canvas.closest(".analytics-globe-shell");
+  if (!(shell instanceof HTMLElement)) {
+    startGlobeRenderLoop(canvas, reducedMotion);
+    return;
+  }
+
+  const resume = () => startGlobeRenderLoop(canvas, reducedMotion);
+  const pause = () => stopGlobeRenderLoop();
+
+  if ("oncontentvisibilityautostatechange" in shell) {
+    shell.addEventListener("contentvisibilityautostatechange", (event) => {
+      const e = /** @type {ContentVisibilityAutoStateChangeEvent} */ (event);
+      if (e.skipped) pause();
+      else resume();
+    });
+    resume();
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      if (entry.isIntersecting) resume();
+      else pause();
+    },
+    { root: null, rootMargin: "100px", threshold: 0 },
+  );
+  observer.observe(shell);
+  resume();
+}
+
 function startGlobe() {
   const canvas = document.getElementById("analytics-globe");
   if (!(canvas instanceof HTMLCanvasElement)) return;
@@ -580,31 +664,7 @@ function startGlobe() {
   bindGlobeInteraction(canvas);
   wireGlobeTheme();
   wireGlobeZoomControls();
-
-  const renderFrame = () => {
-    if (!globe) return;
-    if (!reducedMotion && !dragging && !userHoldingSpin) {
-      phi += 0.004;
-    }
-    globe.update({
-      phi,
-      theta,
-      scale,
-      width: globeLogicalSize(canvas),
-      height: globeLogicalSize(canvas),
-      ...globePalette(),
-      markerColor: accentMarkerRgb(),
-      markerElevation: 0,
-      markers: markersFromViewers(viewers),
-      arcs: arcsToDublin(viewers),
-      arcColor: accentMarkerRgb(),
-      arcWidth: 0.45,
-      arcHeight: 0.28,
-    });
-    syncGlobeLabelPositions(canvas);
-    requestAnimationFrame(renderFrame);
-  };
-  requestAnimationFrame(renderFrame);
+  wireGlobeVisibilityPause(canvas, reducedMotion);
 
   const ro = new ResizeObserver(() => {
     globe?.update({

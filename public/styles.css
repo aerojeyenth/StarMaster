@@ -781,6 +781,12 @@ input {
   font-size: 0.875rem;
 }
 
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
 .auth-popover {
   position: relative;
 }
@@ -4742,6 +4748,8 @@ a.architecture-meme-label:hover {
   overflow: visible;
   background: transparent;
   box-shadow: none;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 512px auto 512px;
 }
 
 @media (max-width: 47.99rem) {
