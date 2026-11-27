@@ -41,6 +41,8 @@ export type LayoutOpts = {
   logoOnlyHeader?: boolean;
   /** Subscribe to `GET /live` on `<body>` (cart badge, etc.). */
   liveSubscribe?: boolean;
+  /** Load `datastar-intl.js` (`@intl` action for client-local dates, etc.). */
+  datastarIntl?: boolean;
   /** Load highlight.js from cdnjs (e.g. architecture code samples). */
   highlightJs?: boolean;
 };
@@ -69,6 +71,7 @@ export function layout(opts: LayoutOpts) {
     ...(opts.persistScroll ?? []),
   ];
   const needsPersistScrollPlugin = persistScrollTargets.length > 0;
+  const needsIntlPlugin = opts.datastarIntl === true;
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -143,6 +146,11 @@ export function layout(opts: LayoutOpts) {
           href="${staticSrc("datastar-persist-scroll.js")}"
           crossorigin
         />`
+      : raw("")
+  }
+  ${
+    needsIntlPlugin
+      ? html`<link rel="modulepreload" href="${staticSrc("datastar-intl.js")}" crossorigin />`
       : raw("")
   }
   <link rel="stylesheet" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" />
@@ -221,7 +229,11 @@ export function layout(opts: LayoutOpts) {
   </div>
 
   ${Footer()}
-  <script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>
+  ${
+    needsIntlPlugin
+      ? html`<script type="module" src="${staticSrc("datastar-intl.js")}" crossorigin></script>`
+      : html`<script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>`
+  }
   ${
     needsPersistScrollPlugin
       ? html`<script

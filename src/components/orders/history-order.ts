@@ -1,5 +1,6 @@
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 import type { OrderHistoryRow } from "../../db/types";
+import { datastarIntlDatetimeExpr, sqliteCreatedAtToIso } from "../../lib/datetime";
 import { imgSrc } from "../../lib/images";
 
 export type OrderHistoryGroup = {
@@ -30,23 +31,6 @@ export function groupOrderHistory(rows: OrderHistoryRow[]): OrderHistoryGroup[] 
   }
 
   return groups;
-}
-
-function formatOrderDateTime(createdAt: string): { label: string; datetime: string } {
-  const parsed = new Date(createdAt.includes("T") ? createdAt : createdAt.replace(" ", "T"));
-  if (Number.isNaN(parsed.getTime())) {
-    return { label: createdAt, datetime: createdAt };
-  }
-  return {
-    label: parsed.toLocaleString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    }),
-    datetime: parsed.toISOString(),
-  };
 }
 
 function HistoryOrderLine(row: OrderHistoryRow) {
@@ -87,7 +71,8 @@ function HistoryOrderLine(row: OrderHistoryRow) {
 }
 
 export function HistoryOrderGroup(group: OrderHistoryGroup) {
-  const { label, datetime } = formatOrderDateTime(group.createdAt);
+  const iso = sqliteCreatedAtToIso(group.createdAt);
+  const intlExpr = datastarIntlDatetimeExpr(iso);
   const orderTotal = (group.totalCents / 100).toFixed(2);
   const itemCount = group.items.length;
 
@@ -97,7 +82,7 @@ export function HistoryOrderGroup(group: OrderHistoryGroup) {
         <span class="history-order-disclosure-chevron icon-end" aria-hidden="true"></span>
         <span class="history-order-disclosure-copy">
           <span class="history-order-group-title">
-            <time datetime="${datetime}">${label}</time>
+            <time datetime="${iso}" ${raw(`data-text="${intlExpr}"`)}></time>
           </span>
           <span class="history-order-group-details muted">
             Order #${group.orderId}

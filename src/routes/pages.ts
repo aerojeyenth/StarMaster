@@ -169,6 +169,7 @@ pages.get("/order-history", (c) => {
       description: metaDescription("View your past orders and purchase history on StarMaster."),
       withSidebar: false,
       liveProfile: "history",
+      datastarIntl: true,
       body: OrderHistoryPage(ctx.user, view),
     }),
   );
