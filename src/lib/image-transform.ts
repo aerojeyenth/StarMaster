@@ -29,6 +29,16 @@ export function clampQuality(raw: number | undefined): number {
   return Math.min(90, Math.max(40, Math.round(raw)));
 }
 
+/** Snap to a warmed quality so CDN object keys always exist in R2. */
+export function snapQuality(raw: number | undefined): (typeof WARM_QUALITIES)[number] {
+  const q = clampQuality(raw);
+  let best: (typeof WARM_QUALITIES)[number] = WARM_QUALITIES[0];
+  for (const candidate of WARM_QUALITIES) {
+    if (Math.abs(candidate - q) < Math.abs(best - q)) best = candidate;
+  }
+  return best;
+}
+
 const CACHE_NAME_RE = /^[a-f0-9]{16}\.jpg-w\d+-q\d+\.webp$/;
 
 export function imageCacheName(key: string, width: AllowedWidth, quality: number): string {

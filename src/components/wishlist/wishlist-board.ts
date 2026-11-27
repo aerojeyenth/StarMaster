@@ -24,7 +24,7 @@ function WishlistCard(item: WishlistItemRow) {
       <a href="${href}" class="wishlist-card-link" data-no-prefetch draggable="false">
         <img
           class="wishlist-card-img"
-          src="${imgSrc(item.image_url, { width: 72, quality: 75 })}"
+          src="${imgSrc(item.image_url, { width: 96, quality: 80 })}"
           alt=""
           width="72"
           height="72"

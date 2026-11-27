@@ -28,13 +28,14 @@ const STATIC_FILES = [
   "theme.js",
   "popover.min.js",
   "analytics-globe.js",
+  "wishlist-board.js",
   "placeholder.svg",
   "datastar-rocket-48.png",
   "favicon.svg",
 ] as const;
 
 /** Vendored ESM deps imported by static JS (e.g. analytics-globe → cobe). */
-const STATIC_VENDOR_FILES = ["vendor/cobe.mjs"] as const;
+const STATIC_VENDOR_FILES = ["vendor/cobe.mjs", "vendor/sortable.min.js"] as const;
 
 const PUBLIC = join(import.meta.dir, "../public");
 

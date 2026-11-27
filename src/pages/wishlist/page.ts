@@ -19,8 +19,8 @@ export function WishlistPage(board: WishlistBoard | null, user: AuthUser | null,
         registered && board
           ? html`
             ${WishlistBoardHtml(board)}
-            <script nonce="${nonce}" src="${staticSrc("vendor/sortable.min.js")}" crossorigin></script>
-            <script type="module" nonce="${nonce}" src="${staticSrc("wishlist-board.js", "2")}"></script>
+            <script nonce="${nonce}" src="${staticSrc("vendor/sortable.min.js")}"></script>
+            <script type="module" nonce="${nonce}" src="${staticSrc("wishlist-board.js", "3")}"></script>
           `
           : html`
             <nav id="wishlist-login-cta" class="wishlist-guest panel-inset" aria-label="Sign in">

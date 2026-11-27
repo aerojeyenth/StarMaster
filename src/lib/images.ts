@@ -7,6 +7,7 @@ import {
   clampQuality,
   imageCacheName,
   isValidImageKey,
+  snapQuality,
   snapWidth,
   transformOriginal,
 } from "./image-transform";
@@ -42,9 +43,10 @@ export function imgSrc(
   }
 
   const width = snapWidth(opts.width);
-  const quality = clampQuality(opts.quality);
-
   const cdn = imageCdnBase();
+  // CDN serves only warmed variants; origin can generate any quality on demand.
+  const quality = cdn ? snapQuality(opts.quality) : clampQuality(opts.quality);
+
   if (cdn) {
     return `${cdn}/${imageCacheName(imageKey, width, quality)}`;
   }

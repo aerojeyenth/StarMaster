@@ -74,6 +74,7 @@ Object keys uploaded by `bun run sync:cdn`:
 | `static/styles.css` | Minified CSS (same as origin) |
 | `static/*.js`, `static/placeholder.svg` | [`public/`](../public/) |
 | `static/vendor/cobe.mjs`, `vendor/cobe.mjs` | [`public/vendor/cobe.mjs`](../public/vendor/cobe.mjs) (`static/…` for current globe import; root copy for cached `analytics-globe.js` using `/vendor/cobe.mjs`) |
+| `static/vendor/sortable.min.js`, `vendor/sortable.min.js` | [`public/vendor/sortable.min.js`](../public/vendor/sortable.min.js) (wishlist board) |
 | `img/{key}-w{width}-q{quality}.webp` | `IMAGE_CACHE_DIR` |
 
 Custom domain URL layout (must match env):
