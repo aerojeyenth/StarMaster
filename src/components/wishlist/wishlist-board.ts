@@ -5,6 +5,7 @@ import { imgSrc } from "@/lib/images";
 import { htmlString } from "@/lib/html/render-string";
 
 export const WISHLIST_BOARD_ID = "wishlist-board";
+export const WISHLIST_COLUMNS_BODY_ID = "wishlist-columns-body";
 
 function itemsForColumn(items: WishlistItemRow[], columnId: number) {
   return items.filter((i) => i.column_id === columnId);
@@ -117,6 +118,14 @@ function WishlistColumn(column: WishlistColumnRow, items: WishlistItemRow[]) {
   `;
 }
 
+export function WishlistColumnsBodyHtml(board: WishlistBoard) {
+  return html`
+    <div id="${WISHLIST_COLUMNS_BODY_ID}">
+      ${board.columns.map((col) => WishlistColumn(col, board.items))}
+    </div>
+  `;
+}
+
 export function WishlistBoardHtml(board: WishlistBoard) {
   return html`
     <div
@@ -125,12 +134,12 @@ export function WishlistBoardHtml(board: WishlistBoard) {
       ${raw(`data-on:wishlist-move="const d=evt.detail; @post('/api/wishlist/move?productSlug=' + encodeURIComponent(d.productSlug) + '&columnId=' + d.columnId + '&position=' + d.position)"`)}
     >
       <div class="wishlist-columns">
-        ${board.columns.map((col) => WishlistColumn(col, board.items))}
+        ${WishlistColumnsBodyHtml(board)}
         <section class="wishlist-column wishlist-column--add">
           <form
             class="wishlist-add-column"
             aria-labelledby="wishlist-add-column-heading"
-            data-on:submit__prevent="@post('/api/wishlist/columns', { contentType: 'form' })"
+            ${raw(`data-on:submit__prevent="@post('/api/wishlist/columns', { contentType: 'form' }).then(() => window.WishlistBoard?.afterAddColumn(el))"`)}
           >
             <h2 id="wishlist-add-column-heading" class="wishlist-add-column-heading">
               <span class="wishlist-add-column-heading-icon" aria-hidden="true"></span>
@@ -157,6 +166,10 @@ export function WishlistBoardHtml(board: WishlistBoard) {
   `;
 }
 
+export function WishlistColumnsBodyString(board: WishlistBoard): string {
+  return htmlString(WishlistColumnsBodyHtml(board));
+}
+
 export function WishlistBoardString(board: WishlistBoard): string {
   return htmlString(WishlistBoardHtml(board));
 }
@@ -164,11 +177,11 @@ export function WishlistBoardString(board: WishlistBoard): string {
 export function liveWishlistBoardPatch(board: WishlistBoard): LivePatch {
   return {
     topic: "wishlist.board",
-    html: WishlistBoardString(board),
+    html: WishlistColumnsBodyString(board),
     mode: "outer",
   };
 }
 
 export function wishlistBoardSsePatch(board: WishlistBoard) {
-  return { html: WishlistBoardString(board), mode: "outer" as const };
+  return { html: WishlistColumnsBodyString(board), mode: "outer" as const };
 }

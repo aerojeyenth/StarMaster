@@ -58,5 +58,38 @@ function mount(boardEl) {
   }
 }
 
-export const WishlistBoard = { mount, mountList };
+/** Clear the add form, scroll the board to show it fully, and refocus the input. */
+function afterAddColumn(form) {
+  if (!(form instanceof HTMLFormElement)) return;
+
+  form.reset();
+
+  const board = form.closest("#wishlist-board");
+  const columns = form.closest(".wishlist-columns");
+  const input = document.getElementById("wishlist-new-column");
+
+  const reveal = () => {
+    if (board instanceof HTMLElement) {
+      board.scrollLeft = board.scrollWidth;
+    }
+    input?.focus({ preventScroll: true });
+  };
+
+  reveal();
+
+  if (!(columns instanceof HTMLElement)) return;
+
+  // Live SSE may replace columns just after the POST resolves; re-scroll then.
+  const observer = new MutationObserver(() => {
+    observer.disconnect();
+    requestAnimationFrame(reveal);
+  });
+  observer.observe(columns, { childList: true, subtree: true });
+  setTimeout(() => {
+    observer.disconnect();
+    reveal();
+  }, 300);
+}
+
+export const WishlistBoard = { mount, mountList, afterAddColumn };
 globalThis.WishlistBoard = WishlistBoard;

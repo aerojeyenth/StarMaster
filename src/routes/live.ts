@@ -3,7 +3,7 @@ import { htmlString } from "@/lib/html/render-string";
 import { allCartBadgesHtml } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { OrderHistoryRegionString } from "../components/orders/order-history-region";
-import { WishlistBoardString } from "@/components/wishlist/wishlist-board";
+import { WishlistColumnsBodyString } from "@/components/wishlist/wishlist-board";
 import { getCartCount, getDetailedCart, getWishlistBoard } from "../db/queries";
 import {
   type AppVariables,
@@ -62,7 +62,9 @@ live.get("/live", async (c) => {
       }
 
       if (topics.includes("wishlist.board") && user && isRegisteredUser(user)) {
-        await writePatch(stream, WishlistBoardString(getWishlistBoard(user.id)), { mode: "outer" });
+        await writePatch(stream, WishlistColumnsBodyString(getWishlistBoard(user.id)), {
+          mode: "outer",
+        });
       }
     },
     extraTracks,
