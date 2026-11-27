@@ -19,23 +19,14 @@ function WishlistCard(item: WishlistItemRow) {
       data-product-slug="${item.slug}"
       id="wishlist-card-${item.slug}"
     >
-      <span class="wishlist-card-drag-handle" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-          <circle cx="5" cy="3.5" r="1.25"></circle>
-          <circle cx="11" cy="3.5" r="1.25"></circle>
-          <circle cx="5" cy="8" r="1.25"></circle>
-          <circle cx="11" cy="8" r="1.25"></circle>
-          <circle cx="5" cy="12.5" r="1.25"></circle>
-          <circle cx="11" cy="12.5" r="1.25"></circle>
-        </svg>
-      </span>
+      <span class="wishlist-card-drag-handle" aria-hidden="true"></span>
       <a href="${href}" class="wishlist-card-link" data-no-prefetch draggable="false">
         <img
           class="wishlist-card-img"
-          src="${imgSrc(item.image_url, { width: 64, quality: 75 })}"
+          src="${imgSrc(item.image_url, { width: 72, quality: 75 })}"
           alt=""
-          width="64"
-          height="64"
+          width="72"
+          height="72"
           loading="lazy"
           decoding="async"
         />
@@ -49,9 +40,11 @@ function WishlistCard(item: WishlistItemRow) {
         data-on:submit__prevent="@post('/api/wishlist/remove', { contentType: 'form' })"
       >
         <input type="hidden" name="productSlug" value="${item.slug}" />
-        <button type="submit" class="btn-ghost icon-only" aria-label="Remove from wishlist">
-          <span aria-hidden="true">×</span>
-        </button>
+        <button
+          type="submit"
+          class="icon-btn wishlist-card-remove-btn"
+          aria-label="Remove from wishlist"
+        ></button>
       </form>
     </li>
   `;
@@ -60,13 +53,19 @@ function WishlistCard(item: WishlistItemRow) {
 function WishlistColumn(column: WishlistColumnRow, items: WishlistItemRow[]) {
   const cards = itemsForColumn(items, column.id);
   const isInbox = column.is_inbox === 1;
+  const count = cards.length;
 
   return html`
     <section class="wishlist-column" aria-labelledby="wishlist-col-title-${column.id}">
       <header class="wishlist-column-header">
         ${
           isInbox
-            ? html`<h2 id="wishlist-col-title-${column.id}" class="wishlist-column-title">${column.title}</h2>`
+            ? html`
+              <div class="wishlist-column-heading">
+                <h2 id="wishlist-col-title-${column.id}" class="wishlist-column-title">${column.title}</h2>
+                <span class="wishlist-column-count" aria-label="${count} items">${count}</span>
+              </div>
+            `
             : html`
               <form
                 class="wishlist-column-rename"
@@ -81,8 +80,8 @@ function WishlistColumn(column: WishlistColumnRow, items: WishlistItemRow[]) {
                   name="title"
                   value="${column.title}"
                   maxlength="80"
+                  data-on:blur="if(el.value!==el.defaultValue)el.form.requestSubmit()"
                 />
-                <button type="submit" class="btn-ghost btn-sm">Save</button>
               </form>
             `
         }
@@ -90,12 +89,19 @@ function WishlistColumn(column: WishlistColumnRow, items: WishlistItemRow[]) {
           isInbox
             ? raw("")
             : html`
-              <form
-                data-on:submit__prevent="@post('/api/wishlist/columns/delete', { contentType: 'form' })"
-              >
-                <input type="hidden" name="columnId" value="${column.id}" />
-                <button type="submit" class="btn-ghost btn-sm" aria-label="Delete column">Delete</button>
-              </form>
+              <div class="wishlist-column-actions">
+                <span class="wishlist-column-count" aria-label="${count} items">${count}</span>
+                <form
+                  data-on:submit__prevent="@post('/api/wishlist/columns/delete', { contentType: 'form' })"
+                >
+                  <input type="hidden" name="columnId" value="${column.id}" />
+                  <button
+                    type="submit"
+                    class="icon-btn wishlist-col-delete-btn"
+                    aria-label="Delete column"
+                  ></button>
+                </form>
+              </div>
             `
         }
       </header>
@@ -120,21 +126,30 @@ export function WishlistBoardHtml(board: WishlistBoard) {
     >
       <div class="wishlist-columns">
         ${board.columns.map((col) => WishlistColumn(col, board.items))}
-        <section class="wishlist-column wishlist-column--add" aria-label="Add column">
+        <section class="wishlist-column wishlist-column--add">
           <form
             class="wishlist-add-column"
+            aria-labelledby="wishlist-add-column-heading"
             data-on:submit__prevent="@post('/api/wishlist/columns', { contentType: 'form' })"
           >
-            <label class="visually-hidden" for="wishlist-new-column">New column name</label>
+            <h2 id="wishlist-add-column-heading" class="wishlist-add-column-heading">
+              <span class="wishlist-add-column-heading-icon" aria-hidden="true"></span>
+              Add a list
+            </h2>
+            <label class="wishlist-add-column-label" for="wishlist-new-column">List name</label>
             <input
               id="wishlist-new-column"
+              class="wishlist-add-column-input"
               type="text"
               name="title"
               placeholder="e.g. Summer BBQ"
               maxlength="80"
               required
+              autocomplete="off"
+              spellcheck="false"
+              enterkeyhint="done"
             />
-            <button type="submit" class="btn-outline">Add column</button>
+            <button type="submit" class="btn-primary icon-start wishlist-add-column-btn">Add list</button>
           </form>
         </section>
       </div>

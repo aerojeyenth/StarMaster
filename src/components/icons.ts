@@ -15,4 +15,9 @@ export const ICON_TOKENS = {
   moon: "var(--icon-moon)",
   caret: "var(--icon-caret)",
   home: "var(--icon-home)",
+  check: "var(--icon-check)",
+  gripVertical: "var(--icon-grip-vertical)",
+  plus: "var(--icon-plus)",
+  trash: "var(--icon-trash)",
+  close: "var(--icon-close)",
 } as const;
