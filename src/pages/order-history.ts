@@ -7,6 +7,11 @@ import {
 } from "../components/orders/order-history-region";
 import { type AuthUser, isRegisteredUser } from "../lib/auth";
 
+/** `layout({ datastarIntl })` — only when this page renders order dates via `@intl`. */
+export function orderHistoryNeedsDatastarIntl(user: AuthUser | null): boolean {
+  return isRegisteredUser(user);
+}
+
 export function OrderHistoryPage(user: AuthUser | null, view: OrderHistoryView | null) {
   if (!isRegisteredUser(user)) {
     return html`

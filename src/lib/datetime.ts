@@ -24,7 +24,7 @@ function intlOptionsLiteral(options: Record<string, string>): string {
   return `{ ${parts.join(", ")} }`;
 }
 
-/** Datastar expression for client-local `@intl('datetime', …)` (load `datastar-intl.js` first). */
+/** Datastar expression for client-local `@intl('datetime', …)` (requires `datastarIntl` on layout). */
 export function datastarIntlDatetimeExpr(
   isoUtc: string,
   options: Record<string, string> = ORDER_HISTORY_DATETIME_INTL_OPTIONS,

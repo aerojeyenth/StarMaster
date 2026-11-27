@@ -32,7 +32,7 @@ import { CollectionPage } from "../pages/collection";
 import { HomePage } from "../pages/home";
 import { NotFoundPage } from "../pages/not-found";
 import { OrderPage } from "../pages/order";
-import { OrderHistoryPage } from "../pages/order-history";
+import { OrderHistoryPage, orderHistoryNeedsDatastarIntl } from "../pages/order-history";
 import { ProductPage } from "../pages/product";
 import { SeedingPage } from "../pages/seeding";
 import { SubcategoryPage } from "../pages/subcategory";
@@ -169,7 +169,7 @@ pages.get("/order-history", (c) => {
       description: metaDescription("View your past orders and purchase history on StarMaster."),
       withSidebar: false,
       liveProfile: "history",
-      datastarIntl: true,
+      datastarIntl: orderHistoryNeedsDatastarIntl(ctx.user),
       body: OrderHistoryPage(ctx.user, view),
     }),
   );

@@ -41,7 +41,7 @@ export type LayoutOpts = {
   logoOnlyHeader?: boolean;
   /** Subscribe to `GET /live` on `<body>` (cart badge, etc.). */
   liveSubscribe?: boolean;
-  /** Load `datastar-intl.js` (`@intl` action for client-local dates, etc.). */
+  /** Replace default `datastar.js` entry with `datastar-intl.js` where markup uses `@intl`. */
   datastarIntl?: boolean;
   /** Load highlight.js from cdnjs (e.g. architecture code samples). */
   highlightJs?: boolean;
@@ -138,7 +138,11 @@ export function layout(opts: LayoutOpts) {
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
   <link rel="preload" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" as="style" />
-  <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
+  <link
+    rel="modulepreload"
+    href="${staticSrc(needsIntlPlugin ? "datastar-intl.js" : "datastar.js")}"
+    crossorigin
+  />
   ${
     needsPersistScrollPlugin
       ? html`<link
@@ -146,11 +150,6 @@ export function layout(opts: LayoutOpts) {
           href="${staticSrc("datastar-persist-scroll.js")}"
           crossorigin
         />`
-      : raw("")
-  }
-  ${
-    needsIntlPlugin
-      ? html`<link rel="modulepreload" href="${staticSrc("datastar-intl.js")}" crossorigin />`
       : raw("")
   }
   <link rel="stylesheet" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" />
