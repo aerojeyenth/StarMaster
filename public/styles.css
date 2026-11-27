@@ -1835,6 +1835,42 @@ input {
   color: var(--accent1);
 }
 
+#toast-container {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-end: 1.25rem;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+  max-width: min(22rem, calc(100vw - 2rem));
+}
+
+#toast-container .toast {
+  pointer-events: auto;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--accent1);
+  background: var(--surface-raised, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent1) 35%, transparent);
+  border-radius: var(--radius, 0.5rem);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+#toast-container .toast a {
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 0.15em;
+}
+
+#toast-container:empty {
+  display: none;
+}
+
 .form-error {
   color: var(--error);
   font-size: 0.875rem;

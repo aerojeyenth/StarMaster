@@ -278,6 +278,7 @@ export function layout(opts: LayoutOpts) {
         </script>`
       : raw("")
   }
+  <div id="toast-container"></div>
 </body>
 </html>`;
 }

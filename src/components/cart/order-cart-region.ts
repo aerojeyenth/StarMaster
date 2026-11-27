@@ -13,6 +13,9 @@ function OrderCartItems(items: CartLine[]) {
           <p class="empty-cart-cta">
             <a href="/" class="btn-outline">Go to home</a>
           </p>
+          <p class="empty-cart-cta">
+            <a href="/order-history" class="btn-outline" data-no-prefetch>View order history</a>
+          </p>
         </div>
       </div>
     `;
@@ -62,7 +65,7 @@ function OrderCartActions(items: CartLine[], user: AuthUser | null) {
 
   return html`
     <div id="order-cart-actions">
-      <form method="post" action="/api/orders/place">
+      <form data-on:submit__prevent="@post('/api/orders/place')">
         <button type="submit" class="btn-primary btn-block">Place Order</button>
       </form>
     </div>

@@ -42,9 +42,11 @@ import {
 import { liveBus, pushToUser, sseElementPatches, userStreamKey } from "../lib/datastar";
 import { escapeHtml } from "../lib/html";
 import { serveOptimizedImage } from "../lib/images";
+import { orderPlacedToastPatch } from "../components/layout/toast";
 import {
   publishAddToCartFeedback,
   publishCartPrincipalUpdate,
+  publishOrderPlacedFeedback,
   publishOrderPlacedUpdate,
   publishSearchDropdownUpdate,
 } from "../lib/live-publish";
@@ -341,6 +343,15 @@ api.post("/api/orders/place", async (c) => {
     placeOrder(user.id);
     const streamKey = cartStreamKeyFromContext(c) ?? userStreamKey(user.id);
     await publishOrderPlacedUpdate(streamKey, user.id, user);
+
+    const pageKey = pageStreamKeyFromContext(c);
+    if (pageKey && liveBus.hasSubscribers(pageKey, "cart.feedback")) {
+      await publishOrderPlacedFeedback(pageKey);
+      return c.body(null, 204);
+    }
+    if (isDatastarRequest(c)) {
+      return sseElementPatches(c, [orderPlacedToastPatch()]);
+    }
     return c.redirect("/order-history", 303);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";

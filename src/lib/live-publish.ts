@@ -1,4 +1,5 @@
 import { liveCartBadgePatch, liveCartFeedbackPatch } from "../components/cart/cart-badge";
+import { liveOrderPlacedToastPatch } from "../components/layout/toast";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
 import { liveSearchDropdownPatch } from "../components/search/search-results";
@@ -70,4 +71,9 @@ export async function publishAddToCartFeedback(
   message: string,
 ): Promise<void> {
   await liveBus.publish(streamKey, [liveCartFeedbackPatch(message)]);
+}
+
+/** Page-local order-placed toast on the cart page (not user-wide fan-out). */
+export async function publishOrderPlacedFeedback(streamKey: StreamKey): Promise<void> {
+  await liveBus.publish(streamKey, [liveOrderPlacedToastPatch()]);
 }

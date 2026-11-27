@@ -22,7 +22,7 @@ export type LiveTopic = (typeof LIVE_TOPICS)[number];
 export const LIVE_PROFILES = {
   default: ["cart.badge", "search.dropdown"] as const,
   product: ["cart.badge", "search.dropdown", "cart.feedback"] as const,
-  order: ["cart.badge", "cart.lines", "search.dropdown"] as const,
+  order: ["cart.badge", "cart.lines", "search.dropdown", "cart.feedback"] as const,
   history: ["cart.badge", "orders.history", "search.dropdown"] as const,
 } satisfies Record<string, readonly PrincipalLiveTopic[]>;
 
