@@ -6,7 +6,7 @@
  */
 
 import { imageCdnBase, STARMASTER_CDN_ORIGIN, staticCdnBase } from "../src/lib/cdn";
-import { STYLES_CACHE_VERSION } from "../src/lib/fonts";
+import { STYLES_CACHE_VERSION } from "../src/lib/styles-cache-version";
 
 const DEFAULT_STATIC_BASE = `${STARMASTER_CDN_ORIGIN}/static`;
 const DEFAULT_IMAGE_BASE = `${STARMASTER_CDN_ORIGIN}/img`;
