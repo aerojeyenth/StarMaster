@@ -149,6 +149,28 @@ export function migrate() {
     );
 
     CREATE INDEX IF NOT EXISTS image_sources_url_idx ON image_sources(url);
+
+    CREATE TABLE IF NOT EXISTS wishlist_columns (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      is_inbox INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS wishlist_columns_user_id_idx ON wishlist_columns(user_id);
+
+    CREATE TABLE IF NOT EXISTS wishlist_items (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_slug TEXT NOT NULL REFERENCES products(slug) ON DELETE CASCADE,
+      column_id INTEGER NOT NULL REFERENCES wishlist_columns(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      added_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, product_slug)
+    );
+
+    CREATE INDEX IF NOT EXISTS wishlist_items_column_id_idx ON wishlist_items(column_id);
   `);
 
   // Migrate existing DBs that predate guest columns.

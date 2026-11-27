@@ -11,6 +11,7 @@ export const STATIC_ASSET_PATHS = new Set([
   "/favicon.svg",
   "/favicon.ico",
   "/analytics-globe.js",
+  "/wishlist-board.js",
 ]);
 
 export function isVendorStaticPath(path: string): boolean {

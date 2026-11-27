@@ -6,6 +6,7 @@ import { healthRoutes } from "./health";
 import { imageRoutes } from "./images";
 import { orderRoutes } from "./orders";
 import { searchRoutes } from "./search";
+import { wishlistRoutes } from "./wishlist";
 
 export const api = new Hono<{ Variables: AppVariables }>();
 
@@ -15,3 +16,4 @@ api.route("/", searchRoutes);
 api.route("/", cartRoutes);
 api.route("/", authRoutes);
 api.route("/", orderRoutes);
+api.route("/", wishlistRoutes);

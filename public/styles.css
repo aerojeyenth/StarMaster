@@ -65,6 +65,8 @@
   --icon-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
   --icon-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M4 5h16M4 12h16M4 19h16'/%3E%3C/svg%3E");
   --icon-orders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/%3E%3Crect x='8' y='2' width='8' height='4' rx='1'/%3E%3Cpath d='M9 14h6M9 18h6M9 10h6'/%3E%3C/svg%3E");
+  --icon-wishlist: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
+  --icon-wishlist-solid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
   --icon-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
   --icon-sun: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'/%3E%3C/svg%3E");
   --icon-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
@@ -454,13 +456,15 @@ input {
 }
 
 .header-actions .cart-link,
-.header-actions .orders-link {
+.header-actions .orders-link,
+.header-actions .wishlist-link {
   border: 0;
   background: transparent;
 }
 
 .header-actions .cart-link:hover,
-.header-actions .orders-link:hover {
+.header-actions .orders-link:hover,
+.header-actions .wishlist-link:hover {
   background: var(--surface);
 }
 
@@ -521,7 +525,8 @@ input {
 }
 
 .cart-link,
-.orders-link {
+.orders-link,
+.wishlist-link {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -539,6 +544,10 @@ input {
   --icon-start: var(--icon-cart);
 }
 
+.wishlist-link {
+  --icon-start: var(--icon-wishlist);
+}
+
 .orders-link {
   --icon-start: var(--icon-orders);
 }
@@ -548,7 +557,8 @@ input {
 }
 
 .cart-link:hover,
-.orders-link:hover {
+.orders-link:hover,
+.wishlist-link:hover {
   background: var(--surface-muted);
   border-color: var(--border);
   color: var(--accent1);
@@ -956,6 +966,10 @@ input {
   font-weight: 500;
   text-decoration: none;
   --icon-start: var(--icon-orders);
+}
+
+.auth-account-link[href="/wishlist"] {
+  --icon-start: var(--icon-wishlist);
 }
 
 .auth-account-link[href="/order"] {
@@ -1380,6 +1394,7 @@ input {
 .catalog-page,
 .product-detail,
 .order-page,
+.wishlist-page,
 .architecture-page,
 .analytics-page {
   width: 100%;
@@ -1765,6 +1780,223 @@ input {
 .product-price {
   font-size: 1.25rem;
   font-weight: 700;
+}
+
+.product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.add-to-wishlist {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.add-to-wishlist-btn {
+  --icon-start: var(--icon-wishlist);
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+}
+
+.add-to-wishlist-btn.icon-start::before {
+  margin-inline-end: 0;
+}
+
+.add-to-wishlist-btn--on-wishlist {
+  --icon-start: var(--icon-wishlist-solid);
+  color: var(--accent1);
+  border-color: color-mix(in srgb, var(--accent1) 45%, var(--border));
+}
+
+.add-to-wishlist-btn--on-wishlist:hover {
+  border-color: var(--accent1);
+}
+
+.add-to-wishlist-msg {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(100% + 0.35rem);
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.add-to-wishlist-msg.form-msg-success {
+  animation: add-to-cart-msg-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wishlist-page .page-heading {
+  margin-block-end: var(--space-6);
+}
+
+.wishlist-guest {
+  max-inline-size: 28rem;
+  padding: var(--space-5);
+}
+
+.wishlist-board {
+  --wishlist-col-min: 16.5rem;
+  overflow-x: auto;
+  padding-block-end: var(--space-4);
+}
+
+.wishlist-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-block-size: 12rem;
+  padding-block-end: var(--space-2);
+}
+
+.wishlist-column {
+  flex: 0 0 var(--wishlist-col-min);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-inline-size: var(--wishlist-col-min);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.wishlist-column-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.wishlist-column-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.wishlist-column-title-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.wishlist-column-title-input:focus {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.wishlist-column-rename {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.wishlist-column-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-block-size: 4rem;
+}
+
+.wishlist-card {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wishlist-card:active,
+.wishlist-card.wishlist-card--dragging {
+  cursor: grabbing;
+}
+
+.wishlist-card--dragging {
+  opacity: 0.55;
+}
+
+.wishlist-card-drag-handle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: center;
+  color: var(--muted);
+  cursor: inherit;
+  pointer-events: none;
+}
+
+.wishlist-card-link {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.wishlist-card-img {
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.wishlist-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.wishlist-card-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.wishlist-card-price {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.wishlist-card-remove {
+  margin: 0;
+  flex-shrink: 0;
+  touch-action: auto;
+  cursor: default;
+}
+
+.wishlist-column--add .wishlist-add-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wishlist-add-column input {
+  width: 100%;
 }
 
 .add-to-cart {

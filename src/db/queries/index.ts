@@ -23,6 +23,20 @@ export {
   removeFromCart,
 } from "./cart";
 export {
+  addWishlistItem,
+  createWishlistColumn,
+  deleteWishlistColumn,
+  ensureWishlistBoard,
+  getWishlistBoard,
+  isProductOnWishlist,
+  moveWishlistItem,
+  removeWishlistItem,
+  renameWishlistColumn,
+  type WishlistBoard,
+  type WishlistColumnRow,
+  type WishlistItemRow,
+} from "./wishlist";
+export {
   getCategoryDetails,
   getCollectionDetails,
   getCollections,

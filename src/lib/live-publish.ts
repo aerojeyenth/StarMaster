@@ -3,10 +3,13 @@ import { liveCartBadgePatch, liveCartFeedbackPatch } from "../components/cart/ca
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderPlacedToastPatch } from "../components/layout/toast";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
+import { liveWishlistBtnPatch } from "../components/wishlist/add-to-wishlist-btn";
+import { liveWishlistBoardPatch } from "../components/wishlist/wishlist-board";
+import { liveWishlistFeedbackPatch } from "../components/wishlist/wishlist-feedback";
 import { liveSearchDropdownPatch } from "../components/search/search-results";
-import { getCartSummary } from "../db/queries";
+import { getCartSummary, getWishlistBoard } from "../db/queries";
 import type { AuthUser } from "./auth";
-import { type LivePatch, liveBus, type StreamKey } from "./datastar";
+import { type LivePatch, liveBus, type StreamKey, userStreamKey } from "./datastar";
 import { loadOrderHistoryLiveView } from "./order-history-paging";
 
 /** Principal fan-out after cart mutations (badge always; lines only if subscribed). */
@@ -70,4 +73,24 @@ export async function publishAddToCartFeedback(
 /** Page-local order-placed toast on the cart page (not user-wide fan-out). */
 export async function publishOrderPlacedFeedback(streamKey: StreamKey): Promise<void> {
   await liveBus.publish(streamKey, [liveOrderPlacedToastPatch()]);
+}
+
+/** User-wide wishlist board after any wishlist mutation (only if a tab subscribes). */
+export async function publishWishlistBoardUpdate(userId: number): Promise<void> {
+  const key = userStreamKey(userId);
+  if (!liveBus.hasSubscribers(key, "wishlist.board")) return;
+  await liveBus.publish(key, [liveWishlistBoardPatch(getWishlistBoard(userId))]);
+}
+
+/** Page-local wishlist toggle feedback on product pages (not user-wide fan-out). */
+export async function publishWishlistProductFeedback(
+  streamKey: StreamKey,
+  message: string,
+  productSlug: string,
+  onWishlist: boolean,
+): Promise<void> {
+  await liveBus.publish(streamKey, [
+    liveWishlistFeedbackPatch(message),
+    liveWishlistBtnPatch(productSlug, onWishlist),
+  ]);
 }

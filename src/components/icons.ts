@@ -8,6 +8,8 @@ export const ICON_TOKENS = {
   search: "var(--icon-search)",
   menu: "var(--icon-menu)",
   orders: "var(--icon-orders)",
+  wishlist: "var(--icon-wishlist)",
+  wishlistSolid: "var(--icon-wishlist-solid)",
   user: "var(--icon-user)",
   sun: "var(--icon-sun)",
   moon: "var(--icon-moon)",

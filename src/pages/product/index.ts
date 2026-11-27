@@ -2,8 +2,9 @@ import type { Context } from "hono";
 import type { PageModule } from "@/app/page-module";
 import { collectionNavMeta, defaultNotFoundMeta } from "@/app/page-response";
 import type { Product } from "@/db/queries";
-import { getProductDetails, getRelatedProducts } from "@/db/queries";
+import { getProductDetails, getRelatedProducts, isProductOnWishlist } from "@/db/queries";
 import type { AppVariables } from "@/lib/auth";
+import { type AuthUser, isRegisteredUser } from "@/lib/auth";
 import { breadcrumbsForProduct } from "@/lib/breadcrumbs";
 import { metaDescription } from "@/lib/html";
 import { NotFoundPage } from "@/pages/not-found/page";
@@ -17,6 +18,8 @@ type ProductData =
       subcategory: string;
       product: Product;
       related: Product[];
+      user: AuthUser | null;
+      onWishlist: boolean;
     };
 
 export function productHttpStatus(data: ProductData): 200 | 404 {
@@ -32,12 +35,16 @@ export const productModule: PageModule<ProductData> = {
     if (!product) {
       return { found: false, message: "Product not found" };
     }
+    const user = c.get("user");
+    const registered = isRegisteredUser(user) ? user : null;
     return {
       found: true,
       category,
       subcategory,
       product,
       related: getRelatedProducts(subcategory, product.slug),
+      user: registered,
+      onWishlist: registered ? isProductOnWishlist(registered.id, product.slug) : false,
     };
   },
   meta: (data) =>
@@ -52,6 +59,13 @@ export const productModule: PageModule<ProductData> = {
       : defaultNotFoundMeta(data.message),
   Page: (data) =>
     data.found
-      ? ProductPage(data.category, data.subcategory, data.product, data.related)
+      ? ProductPage(
+          data.category,
+          data.subcategory,
+          data.product,
+          data.related,
+          data.user,
+          data.onWishlist,
+        )
       : NotFoundPage(data.message),
 };

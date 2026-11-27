@@ -3,7 +3,8 @@ import { htmlString } from "@/lib/html/render-string";
 import { allCartBadgesHtml } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { OrderHistoryRegionString } from "../components/orders/order-history-region";
-import { getCartCount, getDetailedCart } from "../db/queries";
+import { WishlistBoardString } from "@/components/wishlist/wishlist-board";
+import { getCartCount, getDetailedCart, getWishlistBoard } from "../db/queries";
 import {
   type AppVariables,
   cartOwnerForRead,
@@ -18,7 +19,11 @@ import { loadOrderHistoryLiveView } from "../lib/order-history-paging";
 export const live = new Hono<{ Variables: AppVariables }>();
 
 /** Fan-out on `page:${pageInstanceId}` instead of the cart principal key. */
-const PAGE_LOCAL_TOPICS: readonly PrincipalLiveTopic[] = ["search.dropdown", "cart.feedback"];
+const PAGE_LOCAL_TOPICS: readonly PrincipalLiveTopic[] = [
+  "search.dropdown",
+  "cart.feedback",
+  "wishlist.feedback",
+];
 const pageLocalTopicSet = new Set<string>(PAGE_LOCAL_TOPICS);
 
 live.get("/live", async (c) => {
@@ -54,6 +59,10 @@ live.get("/live", async (c) => {
 
       if (topics.includes("orders.history") && user && isRegisteredUser(user)) {
         await writePatch(stream, OrderHistoryRegionString(loadOrderHistoryLiveView(user.id)));
+      }
+
+      if (topics.includes("wishlist.board") && user && isRegisteredUser(user)) {
+        await writePatch(stream, WishlistBoardString(getWishlistBoard(user.id)), { mode: "outer" });
       }
     },
     extraTracks,

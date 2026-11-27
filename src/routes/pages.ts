@@ -10,6 +10,7 @@ import { homeModule } from "@/pages/home";
 import { orderModule } from "@/pages/order";
 import { orderHistoryModule } from "@/pages/order-history";
 import { productHttpStatus, productModule } from "@/pages/product";
+import { wishlistModule } from "@/pages/wishlist";
 import { subcategoryHttpStatus, subcategoryModule } from "@/pages/subcategory";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
@@ -30,6 +31,8 @@ pages.get("/analytics", (c) => renderPage(c, analyticsModule));
 pages.get("/order", (c) => renderPage(c, orderModule));
 
 pages.get("/order-history", (c) => renderPage(c, orderHistoryModule));
+
+pages.get("/wishlist", (c) => renderPage(c, wishlistModule));
 
 pages.get("/products/:category/:subcategory/:product", (c) =>
   renderPage(c, productModule, productHttpStatus),

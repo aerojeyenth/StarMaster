@@ -91,4 +91,22 @@ export function registerStaticAssets(app: Hono<{ Variables: AppVariables }>): vo
       "Cache-Control": CACHE_IMMUTABLE,
     });
   });
+
+  app.get("/wishlist-board.js", async (c) => {
+    const file = Bun.file(`${publicDir}/wishlist-board.js`);
+    if (!(await file.exists())) return c.notFound();
+    return c.body(file, 200, {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": CACHE_DAY,
+    });
+  });
+
+  app.get("/vendor/sortable.min.js", async (c) => {
+    const file = Bun.file(`${publicDir}/vendor/sortable.min.js`);
+    if (!(await file.exists())) return c.notFound();
+    return c.body(file, 200, {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": CACHE_IMMUTABLE,
+    });
+  });
 }

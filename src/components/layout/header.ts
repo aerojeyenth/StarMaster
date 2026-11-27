@@ -48,6 +48,9 @@ export function Header(
             <span class="cart-link-label">Cart</span>
             ${raw(CartBadgeHtml(cartCount))}
           </a>
+          <a href="/wishlist" class="wishlist-link icon-start desktop-only" data-no-prefetch
+            >Wishlist</a
+          >
           <a
             href="/order-history"
             class="orders-link icon-start desktop-only"

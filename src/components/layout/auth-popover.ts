@@ -40,6 +40,9 @@ export function AuthPopover(user: AuthUser | null, cartCount = 0) {
               <a href="/order-history" class="auth-account-link icon-start" data-no-prefetch
                 >Order history</a
               >
+              <a href="/wishlist" class="auth-account-link icon-start" data-no-prefetch
+                >Wishlist</a
+              >
               <a href="/order" class="auth-account-link icon-start" data-no-prefetch
                 >Cart${raw(CartBadgeHtml(cartCount, { id: AUTH_CART_BADGE_ID }))}</a
               >

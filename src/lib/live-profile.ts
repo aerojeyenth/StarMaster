@@ -5,6 +5,8 @@ export const PRINCIPAL_LIVE_TOPICS = [
   "cart.lines",
   "orders.history",
   "search.dropdown",
+  "wishlist.board",
+  "wishlist.feedback",
 ] as const;
 export type PrincipalLiveTopic = (typeof PRINCIPAL_LIVE_TOPICS)[number];
 
@@ -15,15 +17,18 @@ export const LIVE_TOPICS = [
   "cart.lines",
   "orders.history",
   "search.dropdown",
+  "wishlist.board",
+  "wishlist.feedback",
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 /** Default topic bundles — each page picks a profile in layout. */
 export const LIVE_PROFILES = {
   default: ["cart.badge", "search.dropdown"] as const,
-  product: ["cart.badge", "search.dropdown", "cart.feedback"] as const,
+  product: ["cart.badge", "search.dropdown", "cart.feedback", "wishlist.feedback"] as const,
   order: ["cart.badge", "cart.lines", "search.dropdown", "cart.feedback"] as const,
   history: ["cart.badge", "orders.history", "search.dropdown"] as const,
+  wishlist: ["cart.badge", "search.dropdown", "wishlist.board"] as const,
 } satisfies Record<string, readonly PrincipalLiveTopic[]>;
 
 export type LiveProfile = keyof typeof LIVE_PROFILES;
