@@ -1,10 +1,7 @@
 import type { LivePatch } from "../../lib/datastar";
 
-const ORDER_PLACED_TOAST_LOAD =
-  '$timer = setTimeout(() => el.remove(), 4000)';
-
 export function orderPlacedToastHtml(): string {
-  return `<div id="toast-container"><div id="toast" data-on-load="${ORDER_PLACED_TOAST_LOAD}" class="toast" role="status" aria-live="polite">Order placed. <a href="/order-history">View order history</a></div></div>`;
+  return `<div id="toast-container"><div id="toast" data-init__delay.4000ms="el.remove()"  class="toast" role="status" aria-live="polite">Order placed. <a href="/order-history">View order history</a></div></div>`;
 }
 
 /** One-shot POST feedback when page live track is not ready. */
