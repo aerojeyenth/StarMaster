@@ -10,6 +10,7 @@
     "warm:images": "bun scripts/warm-image-cache.ts",
     "typecheck": "tsc --noEmit",
     "format": "biome format --write .",
+    "format:check": "biome format .",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "loadtest:stress": "k6 run loadtest/realistic-stress.js",

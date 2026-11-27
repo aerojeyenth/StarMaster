@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import type { Category, Subcategory } from "../db/queries";
-import { imgSrc } from "../lib/images";
+import type { Category, Subcategory } from "@/db/queries";
+import { imgSrc } from "@/lib/images";
 
 export function CategoryPage(
   category: Category,

@@ -1,7 +1,7 @@
 import { html } from "hono/html";
-import { ProductCard } from "../components/catalog/product-card";
-import type { Product } from "../db/queries";
-import { imgSrc } from "../lib/images";
+import { ProductCard } from "@/components/catalog/product-card";
+import type { Product } from "@/db/queries";
+import { imgSrc } from "@/lib/images";
 
 export function ProductPage(
   categorySlug: string,

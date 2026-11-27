@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import { CategoryTile } from "../components/catalog/category-tile";
-import type { Category } from "../db/queries";
+import { CategoryTile } from "@/components/catalog/category-tile";
+import type { Category } from "@/db/queries";
 
 export function HomePage(
   collections: Array<{

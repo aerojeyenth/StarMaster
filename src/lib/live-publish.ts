@@ -1,19 +1,13 @@
+import { htmlString } from "@/lib/html/render-string";
 import { liveCartBadgePatch, liveCartFeedbackPatch } from "../components/cart/cart-badge";
-import { liveOrderPlacedToastPatch } from "../components/layout/toast";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
+import { liveOrderPlacedToastPatch } from "../components/layout/toast";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
 import { liveSearchDropdownPatch } from "../components/search/search-results";
 import { getCartSummary } from "../db/queries";
 import type { AuthUser } from "./auth";
 import { type LivePatch, liveBus, type StreamKey } from "./datastar";
 import { loadOrderHistoryLiveView } from "./order-history-paging";
-
-function htmlString(node: unknown): string {
-  if (typeof node === "string") return node;
-  if (Array.isArray(node)) return node.map(htmlString).join("");
-  if (node == null || typeof node === "boolean") return "";
-  return String(node);
-}
 
 /** Principal fan-out after cart mutations (badge always; lines only if subscribed). */
 export async function publishCartPrincipalUpdate(

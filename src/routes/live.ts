@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { htmlString } from "@/lib/html/render-string";
 import { allCartBadgesHtml } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { OrderHistoryRegionString } from "../components/orders/order-history-region";
@@ -19,13 +20,6 @@ export const live = new Hono<{ Variables: AppVariables }>();
 /** Fan-out on `page:${pageInstanceId}` instead of the cart principal key. */
 const PAGE_LOCAL_TOPICS: readonly PrincipalLiveTopic[] = ["search.dropdown", "cart.feedback"];
 const pageLocalTopicSet = new Set<string>(PAGE_LOCAL_TOPICS);
-
-function htmlString(node: unknown): string {
-  if (typeof node === "string") return node;
-  if (Array.isArray(node)) return node.map(htmlString).join("");
-  if (node == null || typeof node === "boolean") return "";
-  return String(node);
-}
 
 live.get("/live", async (c) => {
   const streamKey = cartStreamKeyFromContext(c);

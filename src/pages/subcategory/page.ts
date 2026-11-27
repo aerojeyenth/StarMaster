@@ -1,6 +1,6 @@
 import { html } from "hono/html";
-import { ProductCard } from "../components/catalog/product-card";
-import type { Product, Subcategory } from "../db/queries";
+import { ProductCard } from "@/components/catalog/product-card";
+import type { Product, Subcategory } from "@/db/queries";
 
 export function SubcategoryPage(
   categorySlug: string,

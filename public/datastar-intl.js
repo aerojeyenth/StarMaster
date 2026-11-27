@@ -103,8 +103,7 @@ action({
 
     switch (type) {
       case "datetime": {
-        const dateOpts =
-          opts && Object.keys(opts).length > 0 ? opts : DEFAULT_DATETIME_OPTIONS;
+        const dateOpts = opts && Object.keys(opts).length > 0 ? opts : DEFAULT_DATETIME_OPTIONS;
         const date = coerceDate(value);
         if (Number.isNaN(date.getTime())) {
           return String(value);

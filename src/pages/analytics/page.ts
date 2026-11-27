@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import type { DashboardPayload } from "../lib/analytics";
+import type { DashboardPayload } from "@/lib/analytics";
 import {
   analyticsDashboardSignalAttrs,
   kpiMetricHtml,
@@ -7,8 +7,8 @@ import {
   renderSparklineCards,
   renderViewerListHtml,
   renderViewersJson,
-} from "../lib/analytics-stream";
-import { staticSrc } from "../lib/cdn";
+} from "@/lib/analytics-stream";
+import { staticSrc } from "@/lib/cdn";
 
 export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
   const sparklines = initial ? renderSparklineCards(initial) : null;

@@ -7,7 +7,6 @@ import {
   highlightJsThemeStylesheet,
   staticSrc,
 } from "../../lib/cdn";
-import { STYLES_CACHE_VERSION } from "../../lib/styles-cache-version";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
@@ -16,6 +15,7 @@ import {
   persistScrollHeadSnippet,
   persistScrollRestoreSnippet,
 } from "../../lib/persist-scroll";
+import { STYLES_CACHE_VERSION } from "../../lib/styles-cache-version";
 import { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs";
 import { Footer } from "./footer";
 import { Header } from "./header";

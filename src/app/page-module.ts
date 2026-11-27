@@ -1,0 +1,28 @@
+import type { Context } from "hono";
+import type { html } from "hono/html";
+import type { BreadcrumbItem } from "@/components/layout/breadcrumbs";
+import type { SidebarActiveCollection } from "@/components/layout/sidebar";
+import type { AppVariables } from "@/lib/auth";
+import type { LiveProfile } from "@/lib/live-profile";
+import type { PersistScrollTarget } from "@/lib/persist-scroll";
+
+export type LayoutMeta = {
+  title?: string;
+  description?: string;
+  withSidebar?: boolean;
+  liveProfile?: LiveProfile;
+  breadcrumbs?: BreadcrumbItem[];
+  activeCollectionSlug?: string;
+  activeCollectionAriaCurrent?: SidebarActiveCollection["ariaCurrent"];
+  persistScroll?: PersistScrollTarget[];
+  logoOnlyHeader?: boolean;
+  liveSubscribe?: boolean;
+  datastarIntl?: boolean;
+  highlightJs?: boolean;
+};
+
+export type PageModule<TData> = {
+  loader: (c: Context<{ Variables: AppVariables }>) => TData;
+  meta: (data: TData) => LayoutMeta;
+  Page: (data: TData) => ReturnType<typeof html> | string;
+};
