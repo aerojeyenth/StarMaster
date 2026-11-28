@@ -9,7 +9,7 @@ export function AddToWishlistBtnHtml(productSlug: string, onWishlist: boolean): 
   const action = onWishlist
     ? `@post("/api/wishlist/remove?productSlug=${slug}")`
     : `@post("/api/wishlist/add?productSlug=${slug}")`;
-  return `<button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn icon-start icon-only${stateClass}" aria-label="${escapeHtml(label)}"${pressed} data-indicator="_addingToWishlist" data-attr:aria-busy="$_addingToWishlist" data-on:mousedown='${action}'><span class="visually-hidden">${escapeHtml(label)}</span></button>`;
+  return `<button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn icon-start icon-only${stateClass}" aria-label="${escapeHtml(label)}"${pressed} data-indicator="_addingToWishlist" data-attr:aria-busy="$_addingToWishlist" data-on:pointerdown='${action}'><span class="visually-hidden">${escapeHtml(label)}</span></button>`;
 }
 
 export function liveWishlistBtnPatch(productSlug: string, onWishlist: boolean): LivePatch {

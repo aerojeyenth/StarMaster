@@ -1799,26 +1799,40 @@ input {
 }
 
 .add-to-wishlist-btn {
-  --icon-start: var(--icon-wishlist);
+  /* Own glyph token — WebKit can fail to swap shared --icon-start masks on toggle */
+  --wishlist-btn-glyph: var(--icon-wishlist);
+  --icon-start: var(--wishlist-btn-glyph);
   display: inline-grid;
   place-items: center;
   inline-size: 44px;
   block-size: 44px;
   padding: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .add-to-wishlist-btn.icon-start::before {
   margin-inline-end: 0;
+  --icon-glyph: var(--wishlist-btn-glyph);
+  -webkit-mask-image: var(--wishlist-btn-glyph);
+  mask-image: var(--wishlist-btn-glyph);
+}
+
+.add-to-wishlist-btn .visually-hidden {
+  pointer-events: none;
 }
 
 .add-to-wishlist-btn--on-wishlist {
-  --icon-start: var(--icon-wishlist-solid);
+  --wishlist-btn-glyph: var(--icon-wishlist-solid);
+  --icon-start: var(--wishlist-btn-glyph);
   color: var(--accent1);
   border-color: color-mix(in srgb, var(--accent1) 45%, var(--border));
 }
 
-.add-to-wishlist-btn--on-wishlist:hover {
-  border-color: var(--accent1);
+@media (hover: hover) and (pointer: fine) {
+  .add-to-wishlist-btn--on-wishlist:hover {
+    border-color: var(--accent1);
+  }
 }
 
 .add-to-wishlist-msg {
@@ -5682,6 +5696,7 @@ a.architecture-meme-label:hover {
     .wishlist-col-delete-btn::before,
     .wishlist-card-remove-btn::before,
     .wishlist-card-drag-handle::before,
+    .add-to-wishlist-btn.icon-start::before,
     .theme-toggle.icon-start::before {
       animation: webkit-icon-mask-fix 0s;
     }
