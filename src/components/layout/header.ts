@@ -3,6 +3,7 @@ import type { AuthUser } from "../../lib/auth";
 import { CartBadgeHtml } from "../cart/cart-badge";
 import { AuthPopover } from "./auth-popover";
 import { SearchBox } from "./search-box";
+import { SiteLogo } from "./site-logo";
 
 export function Header(
   user: AuthUser | null,
@@ -15,9 +16,7 @@ export function Header(
       <header class="site-header">
         <div class="header-bar header-bar--logo-only">
           <div class="header-start">
-            <a href="/" class="logo"
-              ><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a
-            >
+            ${SiteLogo()}
           </div>
         </div>
       </header>
@@ -38,13 +37,16 @@ export function Header(
               </label>`
               : raw("")
           }
-          <a href="/" class="logo"
-            ><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a
-          >
+          ${SiteLogo()}
         </div>
         <div class="header-search">${SearchBox()}</div>
         <nav class="header-actions" aria-label="Account and shopping">
-          <a href="/order" class="cart-link icon-start" aria-label="Cart" data-no-prefetch>
+          <a
+            href="/order"
+            class="cart-link icon-start desktop-only"
+            aria-label="Cart"
+            data-no-prefetch
+          >
             <span class="cart-link-label">Cart</span>
             ${raw(CartBadgeHtml(cartCount))}
           </a>
@@ -57,13 +59,6 @@ export function Header(
             data-no-prefetch
             >Orders</a
           >
-          <a
-            href="/order-history"
-            class="orders-link icon-start icon-only mobile-only"
-            data-no-prefetch
-          >
-            <span class="visually-hidden">Orders</span>
-          </a>
           ${AuthPopover(user, cartCount)}
         </nav>
       </div>

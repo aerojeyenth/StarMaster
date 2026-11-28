@@ -554,10 +554,6 @@ input {
   --icon-start: var(--icon-orders);
 }
 
-.orders-link.mobile-only.icon-start::before {
-  margin-inline-end: 0;
-}
-
 .cart-link:hover,
 .orders-link:hover,
 .wishlist-link:hover {
@@ -801,6 +797,10 @@ input {
 
 .auth-popover {
   position: relative;
+}
+
+.auth-guest-nav {
+  display: none;
 }
 
 .auth-trigger {
@@ -4592,21 +4592,6 @@ a.architecture-meme-label:hover {
     align-items: center;
   }
 
-  .header-actions :is(.cart-link, .orders-link.mobile-only) {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 44px;
-    block-size: 44px;
-    padding: 0;
-    flex-shrink: 0;
-  }
-
-  .header-actions :is(.cart-link, .orders-link.mobile-only).icon-start::before {
-    margin-inline-end: 0;
-    display: block;
-    vertical-align: unset;
-  }
-
   .header-actions .auth-trigger {
     display: inline-flex;
     align-items: center;
@@ -4649,6 +4634,15 @@ a.architecture-meme-label:hover {
     opacity: 1;
     pointer-events: auto;
   }
+
+  .auth-guest-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
 }
 
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
@@ -4673,12 +4667,26 @@ a.architecture-meme-label:hover {
   }
 
   .header-bar:not(.header-bar--logo-only) {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(2.75rem, 1fr) auto minmax(2.75rem, 1fr);
     grid-template-areas:
-      "start actions"
-      "search search";
+      "start brand actions"
+      "search search search";
     row-gap: var(--space-2);
     column-gap: var(--space-2);
+  }
+
+  .header-bar:not(.header-bar--logo-only) .header-start {
+    display: contents;
+  }
+
+  .header-bar:not(.header-bar--logo-only) .category-nav-toggle {
+    grid-area: start;
+    justify-self: start;
+  }
+
+  .header-bar:not(.header-bar--logo-only) .header-start .logo {
+    grid-area: brand;
+    justify-self: center;
   }
 
   .site-header:has(.header-bar:not(.header-bar--logo-only)) .header-search {

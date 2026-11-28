@@ -78,6 +78,14 @@ export function AuthPopover(user: AuthUser | null, cartCount = 0) {
           loginTitle: "Log in",
           modeSignal: "_headerAuthMode",
         })}
+        <nav class="auth-guest-nav" aria-label="Shopping shortcuts">
+          <a href="/order-history" class="auth-account-link icon-start" data-no-prefetch
+            >Order history</a
+          >
+          <a href="/order" class="auth-account-link icon-start" data-no-prefetch
+            >Cart${raw(CartBadgeHtml(cartCount, { id: AUTH_CART_BADGE_ID }))}</a
+          >
+        </nav>
       </div>
     </div>
   `;
