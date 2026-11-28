@@ -1845,7 +1845,11 @@ input {
 
 .wishlist-board {
   --wishlist-col-min: 16.5rem;
+  /* Contain abspos .visually-hidden labels so wide columns don't inflate page scrollWidth */
+  position: relative;
+  min-inline-size: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   padding-block-end: var(--space-4);
   scrollbar-width: none;
 }
@@ -1972,8 +1976,7 @@ input {
 }
 
 .wishlist-col-delete-btn::before,
-.wishlist-card-remove-btn::before,
-.wishlist-card-drag-handle::before {
+.wishlist-card-remove-btn::before {
   content: "";
   display: block;
   width: var(--icon-style-size, 1.125em);
@@ -2037,10 +2040,6 @@ input {
   border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: var(--shadow-sm);
-  cursor: grab;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
   transition:
     transform 180ms ease,
     box-shadow 180ms ease,
@@ -2058,36 +2057,59 @@ input {
   }
 }
 
-.wishlist-card:active,
-.wishlist-card.wishlist-card--dragging {
+.wishlist-card--dragging {
+  opacity: 0.55;
   cursor: grabbing;
 }
 
-.wishlist-card--dragging {
-  opacity: 0.55;
-}
-
 .wishlist-card-drag-handle {
-  display: flex;
+  display: inline-grid;
+  place-items: center;
   flex-shrink: 0;
-  align-items: center;
   align-self: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  min-inline-size: 2.25rem;
+  min-block-size: 2.25rem;
+  background: transparent;
   color: var(--muted);
-  cursor: inherit;
-  pointer-events: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
   opacity: 0.7;
 }
 
-.wishlist-card:hover .wishlist-card-drag-handle {
+.wishlist-card-drag-handle:hover,
+.wishlist-card-drag-handle:focus-visible {
   opacity: 1;
   color: var(--fg);
+  background: var(--surface-muted);
+}
+
+.wishlist-card-drag-handle:active,
+.wishlist-card--dragging .wishlist-card-drag-handle {
+  cursor: grabbing;
 }
 
 .wishlist-card-drag-handle::before {
+  content: "";
+  display: block;
   width: 1rem;
   height: 1rem;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
   -webkit-mask-image: var(--icon-grip-vertical);
   mask-image: var(--icon-grip-vertical);
+  pointer-events: none;
+  forced-color-adjust: none;
 }
 
 .wishlist-card-link {
@@ -4775,6 +4797,39 @@ a.architecture-meme-label:hover {
     height: 72px;
   }
 
+  .wishlist-board {
+    overflow-x: visible;
+    padding-block-end: 0;
+  }
+
+  .wishlist-columns {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-5);
+    padding-inline-end: 0;
+    min-block-size: 0;
+  }
+
+  .wishlist-column {
+    flex: 1 1 auto;
+    max-inline-size: none;
+    inline-size: 100%;
+  }
+
+  .wishlist-card {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-1);
+  }
+
+  .wishlist-card-img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .wishlist-card-link {
+    gap: var(--space-2);
+  }
+
   .category-grid {
     --catalog-grid-max-cols: 2;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4830,6 +4885,13 @@ a.architecture-meme-label:hover {
   .sidebar a,
   .category-tile,
   .subcategory-card {
+    min-block-size: 48px;
+  }
+
+  .wishlist-card-drag-handle,
+  .wishlist-card-remove-btn,
+  .wishlist-col-delete-btn {
+    min-inline-size: 48px;
     min-block-size: 48px;
   }
 

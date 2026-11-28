@@ -13,14 +13,17 @@ export function WishlistPage(board: WishlistBoard | null, user: AuthUser | null,
     <div class="wishlist-page">
       <div class="page-heading">
         <h1 id="main-heading" tabindex="-1">Wishlist board</h1>
-        <p class="muted">Drag gifts between columns — Christmas, birthdays, or your own lists.</p>
+        <p class="muted">
+          <span class="desktop-only">Drag gifts between columns — Christmas, birthdays, or your own lists.</span>
+          <span class="mobile-only">Move gifts between lists with the grip handle.</span>
+        </p>
       </div>
       ${
         registered && board
           ? html`
             ${WishlistBoardHtml(board)}
             <script nonce="${nonce}" src="${staticSrc("vendor/sortable.min.js")}"></script>
-            <script type="module" nonce="${nonce}" src="${staticSrc("wishlist-board.js", "3")}"></script>
+            <script type="module" nonce="${nonce}" src="${staticSrc("wishlist-board.js", "4")}"></script>
           `
           : html`
             <nav id="wishlist-login-cta" class="wishlist-guest panel-inset" aria-label="Sign in">

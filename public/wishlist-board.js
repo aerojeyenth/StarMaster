@@ -24,6 +24,7 @@ function mountList(listEl) {
     group: { name: "wishlist", pull: true, put: true },
     animation: 150,
     draggable: ".wishlist-card",
+    handle: ".wishlist-card-drag-handle",
     filter: ".wishlist-card-remove, .wishlist-card-remove *",
     preventOnFilter: true,
     ghostClass: "wishlist-card--dragging",
@@ -68,9 +69,14 @@ function afterAddColumn(form) {
   const columns = form.closest(".wishlist-columns");
   const input = document.getElementById("wishlist-new-column");
 
+  const addColumn = form.closest(".wishlist-column--add");
+
   const reveal = () => {
-    if (board instanceof HTMLElement) {
+    if (board instanceof HTMLElement && board.scrollWidth > board.clientWidth + 1) {
       board.scrollLeft = board.scrollWidth;
+    }
+    if (addColumn instanceof HTMLElement) {
+      addColumn.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     input?.focus({ preventScroll: true });
   };

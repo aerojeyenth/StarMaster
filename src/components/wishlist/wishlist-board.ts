@@ -20,7 +20,11 @@ function WishlistCard(item: WishlistItemRow) {
       data-product-slug="${item.slug}"
       id="wishlist-card-${item.slug}"
     >
-      <span class="wishlist-card-drag-handle" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="wishlist-card-drag-handle"
+        aria-label="Drag to move ${item.name}"
+      ></button>
       <a href="${href}" class="wishlist-card-link" data-no-prefetch draggable="false">
         <img
           class="wishlist-card-img"
