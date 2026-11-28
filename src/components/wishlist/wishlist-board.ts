@@ -68,6 +68,8 @@ function WishlistColumn(column: WishlistColumnRow, items: WishlistItemRow[]) {
             ? html`
               <div class="wishlist-column-heading">
                 <h2 id="wishlist-col-title-${column.id}" class="wishlist-column-title">${column.title}</h2>
+              </div>
+              <div class="wishlist-column-actions">
                 <span class="wishlist-column-count" aria-label="${count} items">${count}</span>
               </div>
             `
