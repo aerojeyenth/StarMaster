@@ -4540,7 +4540,7 @@ a.architecture-meme-label:hover {
 }
 
 @media (min-width: 768px) {
-  .sidebar {
+  .page.with-sidebar .sidebar {
     display: block;
     transform: none;
     visibility: visible;
@@ -4630,7 +4630,8 @@ a.architecture-meme-label:hover {
     padding: 0.35rem 0.5rem;
   }
 
-  .page.with-sidebar .sidebar {
+  .page.with-sidebar .sidebar,
+  .page.with-category-nav .sidebar {
     display: block;
     z-index: 55;
     width: min(var(--sidebar-w), min(85dvw, 100%));
@@ -4643,7 +4644,8 @@ a.architecture-meme-label:hover {
       box-shadow 280ms ease;
   }
 
-  .page.with-sidebar:has(.sidebar-toggle-input:checked) .sidebar {
+  .page.with-sidebar:has(.sidebar-toggle-input:checked) .sidebar,
+  .page.with-category-nav:has(.sidebar-toggle-input:checked) .sidebar {
     transform: translateX(0);
     visibility: visible;
     pointer-events: auto;
@@ -4654,14 +4656,16 @@ a.architecture-meme-label:hover {
       box-shadow 280ms ease;
   }
 
-  .page.with-sidebar .sidebar-scrim {
+  .page.with-sidebar .sidebar-scrim,
+  .page.with-category-nav .sidebar-scrim {
     display: block;
     opacity: 0;
     pointer-events: none;
     transition: opacity 280ms ease;
   }
 
-  .page.with-sidebar:has(.sidebar-toggle-input:checked) .sidebar-scrim {
+  .page.with-sidebar:has(.sidebar-toggle-input:checked) .sidebar-scrim,
+  .page.with-category-nav:has(.sidebar-toggle-input:checked) .sidebar-scrim {
     opacity: 1;
     pointer-events: auto;
   }
@@ -4678,7 +4682,9 @@ a.architecture-meme-label:hover {
 
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .page.with-sidebar .sidebar,
-  .page.with-sidebar .sidebar-scrim {
+  .page.with-sidebar .sidebar-scrim,
+  .page.with-category-nav .sidebar,
+  .page.with-category-nav .sidebar-scrim {
     transition-duration: 1ms;
   }
 }

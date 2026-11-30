@@ -50,7 +50,9 @@ export type LayoutOpts = {
 export function layout(opts: LayoutOpts) {
   const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
   const description = opts.description ?? DEFAULT_META_DESCRIPTION;
+  const logoOnlyHeader = opts.logoOnlyHeader === true;
   const withSidebar = opts.withSidebar !== false;
+  const categoryNav = !logoOnlyHeader;
   const nonce = opts.nonce;
   const tabIdAttr = raw(`data-signals:tab-id__ifmissing="'${opts.tabId}'"`);
   const pageInstanceAttr = raw(
@@ -65,7 +67,14 @@ export function layout(opts: LayoutOpts) {
       ? { slug: opts.activeCollectionSlug, ariaCurrent: opts.activeCollectionAriaCurrent }
       : undefined;
 
-  const sidebarPersist = withSidebar ? categoriesNavPersistScroll() : undefined;
+  const sidebarPersist = categoryNav ? categoriesNavPersistScroll() : undefined;
+  const pageClass = [
+    "page",
+    withSidebar ? "with-sidebar" : "",
+    categoryNav && !withSidebar ? "with-category-nav" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const persistScrollTargets: PersistScrollTarget[] = [
     ...(sidebarPersist ? [sidebarPersist] : []),
     ...(opts.persistScroll ?? []),
@@ -200,11 +209,11 @@ export function layout(opts: LayoutOpts) {
   ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
-  ${Header(opts.user, opts.cartCount, withSidebar, opts.logoOnlyHeader === true)}
+  ${Header(opts.user, opts.cartCount, categoryNav, logoOnlyHeader)}
 
-  <div class="page ${withSidebar ? "with-sidebar" : ""}">
+  <div class="${pageClass}">
     ${
-      withSidebar && sidebarPersist
+      categoryNav && sidebarPersist
         ? html`<label for="sidebar-toggle" class="visually-hidden"
           >Categories menu</label
         >
