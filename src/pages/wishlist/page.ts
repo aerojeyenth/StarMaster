@@ -23,7 +23,7 @@ export function WishlistPage(board: WishlistBoard | null, user: AuthUser | null,
           ? html`
             ${WishlistBoardHtml(board)}
             <script nonce="${nonce}" src="${staticSrc("vendor/sortable.min.js")}"></script>
-            <script type="module" nonce="${nonce}" src="${staticSrc("wishlist-board.js", "4")}"></script>
+            <script type="module" nonce="${nonce}" src="${staticSrc("wishlist-board.js", "5")}"></script>
           `
           : html`
             <nav id="wishlist-login-cta" class="wishlist-guest panel-inset" aria-label="Sign in">
