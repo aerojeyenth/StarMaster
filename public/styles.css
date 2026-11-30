@@ -369,7 +369,15 @@ input {
 input {
   background: var(--surface);
   color: var(--fg);
-  font-size: max(1rem, 1em);
+}
+
+/* ≥16px computed size avoids iOS Safari focus zoom */
+input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not(
+    [type="button"]
+  ):not([type="submit"]):not([type="reset"]),
+textarea,
+select {
+  font-size: max(1rem, 16px);
 }
 
 .site-header {
@@ -1951,7 +1959,7 @@ input {
   min-inline-size: 0;
   margin: 0;
   font: inherit;
-  font-size: 1rem;
+  font-size: max(1rem, 16px);
   font-weight: 600;
   line-height: 1.3;
   padding-block: 0;
@@ -2259,7 +2267,7 @@ input {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: max(1rem, 16px);
   line-height: 1.3;
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fg) 4%, transparent);
   transition:
