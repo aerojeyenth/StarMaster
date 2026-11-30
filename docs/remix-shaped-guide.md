@@ -9,7 +9,7 @@ StarMaster is a multi-page app (MPA) on **Hono** + **Bun** + **Datastar**. If yo
 | `root.tsx` | Document shell (header, sidebar, scripts) | `src/components/layout/document.ts` → `layout()` |
 | `loader` | Page data + metadata before HTML | `src/pages/<route>/loader.ts` |
 | default export (page) | Server HTML for the main content | `src/pages/<route>/page.ts` |
-| `action` | POST handlers (mutations) | `src/routes/api/*.ts` |
+| `action` | POST handlers (mutations) | `src/routes/api/*.ts` (cart, auth, orders, wishlist, …) |
 | Resource route (SSE) | Live cart / search patches | `src/routes/live.ts`, `src/routes/analytics-live.ts` |
 | Client state | `data-signals` + SSE morphs | Datastar attributes in components |
 
@@ -19,7 +19,7 @@ StarMaster is a multi-page app (MPA) on **Hono** + **Bun** + **Datastar**. If yo
 2. **Loader** runs DB reads and returns typed data.
 3. **Meta** sets title, description, live profile, sidebar flags.
 4. **Page** renders `hono/html` for the body; **layout** wraps it in a full document.
-5. **POST** `/api/cart/*`, `/auth/*` → like Remix actions; responses are 204, redirect, or Datastar SSE patches.
+5. **POST** `/api/cart/*`, `/api/wishlist/*`, `/auth/*` → like Remix actions; responses are 204, redirect, or Datastar SSE patches.
 6. **GET** `/live` → SSE stream; server pushes HTML fragments when cart or search changes.
 
 ## Where to start reading
@@ -33,6 +33,7 @@ StarMaster is a multi-page app (MPA) on **Hono** + **Bun** + **Datastar**. If yo
 
 - **Search dropdown**: `data-on:input__debounce` + `@get('/api/search')`; server patches `#search-results`.
 - **Cart badge**: SSR count in layout; `GET /live` subscribes to `cart.badge` topic; mutations call `publishCartPrincipalUpdate`.
+- **Wishlist board**: SSR on `/wishlist` for signed-in users; `wishlist.board` on `/live`; product toggles use `wishlist.feedback` (page-local) and `POST /api/wishlist/*`.
 - **Forms (login)**: POST returns SSE element patches on HTTP 200 so Datastar can morph errors in place.
 
 No npm client bundle, no hydration tree—only one runtime script (`datastar.js`) plus optional plugins (`datastar-intl`, persist-scroll).

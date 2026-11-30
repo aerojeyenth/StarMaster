@@ -1,6 +1,6 @@
 # k6 load tests (StarMaster)
 
-Realistic browse + search + occasional add-to-cart against a running deployment (default: prod sslip.io host).
+Realistic browse + search + occasional add-to-cart against a running deployment (default: prod sslip.io host). For local runs: `BASE_URL=http://localhost:3344` (and matching `ORIGIN` if you set `APP_ORIGIN`).
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ k6 run loadtest/realistic-stress.js
 ```bash
 export BASE_URL=https://starmaster.89.116.33.105.sslip.io
 export PERF_TOKEN='your-coolify-secret'
-pnpm run loadtest:stress
+bun run loadtest:stress
 ```
 
 **1000 concurrent users**:
@@ -58,7 +58,7 @@ pnpm run loadtest:stress
 ```bash
 export BASE_URL=https://starmaster.89.116.33.105.sslip.io
 export PERF_TOKEN='your-coolify-secret'
-pnpm run loadtest:1k
+bun run loadtest:1k
 ```
 
 Auto stages when only `K6_VUS_MAX=1000`: **5m** ramp → **10m** at **1000** VUs → **3m** ramp-down. Thresholds: &lt; 5% errors, p(95) &lt; 10s.
@@ -68,7 +68,7 @@ Auto stages when only `K6_VUS_MAX=1000`: **5m** ramp → **10m** at **1000** VUs
 ```bash
 export BASE_URL=https://starmaster.89.116.33.105.sslip.io
 export PERF_TOKEN='your-coolify-secret'   # recommended
-pnpm run loadtest:3k
+bun run loadtest:3k
 ```
 
 Equivalent manual run:

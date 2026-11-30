@@ -36,8 +36,10 @@ export function architectureSsePanelBody() {
                 <strong>Topics</strong> — <code>liveProfile</code> picks <code>/live?topics=…</code>:
                 <code>cart.badge</code> everywhere; <code>cart.lines</code> on <code>/order</code>;
                 <code>orders.history</code> on order history; <code>cart.feedback</code> on product
-                pages. Search and add-to-cart feedback use <code>${"page:${pageInstanceId}"}</code> so
-                only that document’s UI updates—not other tabs.
+                pages; <code>wishlist.board</code> on <code>/wishlist</code>;
+                <code>wishlist.feedback</code> on product pages. Search, add-to-cart, and wishlist
+                product toggles use <code>${"page:${pageInstanceId}"}</code> so only that
+                document’s UI updates—not other tabs.
               </li>
             </ul>
 

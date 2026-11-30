@@ -43,7 +43,7 @@ Unset `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` for local/same-origin asset
 docker compose run --rm --service-ports -p 3000:3000 starmaster
 ```
 
-Expose **3000**; volumes: `starmaster_data` (`/data`), `starmaster_originals`, `starmaster_img_cache`. Set `APP_ORIGIN`. Defaults: `AUTO_SEED=true`, background seed on empty volume (`tail -f /data/seed.log`). `FORCE_RESEED=1` for one-off `bun scripts/seed.ts`.
+Expose **3000**; volumes: `starmaster_data` (`/data` — SQLite + `data.zip`), `starmaster_originals`, `starmaster_img_cache`. Set `APP_ORIGIN`. `DATA_DIR=/data` and `DATABASE_PATH=/data/starmaster.db` are set in compose (see `src/lib/paths.ts` for local defaults). Defaults: `AUTO_SEED=true`, background seed on empty volume (`tail -f /data/seed.log`). `FORCE_RESEED=1` for one-off `bun scripts/seed.ts`.
 
 ## Fly.io
 

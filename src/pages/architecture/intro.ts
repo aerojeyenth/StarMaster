@@ -208,7 +208,7 @@ export function architectureIntro() {
             <div class="architecture-js-bar-meta">
               <span class="architecture-js-bar-name">StarMaster</span>
               <span class="architecture-js-bar-stat">
-                <strong>39&nbsp;KiB</strong> transferred &middot; 3 script files
+                <strong>39&nbsp;KiB</strong> transferred &middot; 3 script files on catalog routes
               </span>
             </div>
             <div class="architecture-js-bar-track" style="--bar-fill: 5.4%">
@@ -216,6 +216,7 @@ export function architectureIntro() {
             </div>
             <p class="architecture-js-bar-quip">
               <code>datastar.js</code>, <code>theme.js</code>, scroll plugin&mdash;that&rsquo;s the gang.
+              <code>/wishlist</code> adds <code>wishlist-board.js</code>.
             </p>
           </div>
         </div>

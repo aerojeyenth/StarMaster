@@ -1,6 +1,6 @@
 # StarMaster
 
-Multi-page NextFaster-style catalog: **Hono** + `hono/html`, **Bun** (SQLite, images, passwords), **Datastar** (SSE + signals), session auth, server-side guest carts.
+Multi-page NextFaster-style catalog: **Hono** + `hono/html`, **Bun** (SQLite, images, passwords), **Datastar** (SSE + signals), session auth, server-side guest carts, registered-user **wishlist** board (`/wishlist`).
 
 ## Code style
 
@@ -21,12 +21,13 @@ bun run dev             # default http://localhost:3344 (PORT unset)
 
 ## Docs
 
-| Topic                                        | File                                                     |
-| -------------------------------------------- | -------------------------------------------------------- |
-| **Code tour for React / Remix devs**         | [docs/remix-shaped-guide.md](docs/remix-shaped-guide.md) |
-| Seed, warm, CDN, Docker, Fly, lint/typecheck | [scripts.md](scripts.md)                                 |
-| `/healthz/perf`, analytics, k6               | [performance.md](performance.md)                         |
-| Cloudflare R2 setup                          | [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md)         |
-| k6 scenarios & thresholds                    | [loadtest/README.md](loadtest/README.md)                 |
+| Topic                                        | File                                                      |
+| -------------------------------------------- | --------------------------------------------------------- |
+| **Architecture** (stack, routes, live SSE)   | [ARCHITECTURE.md](ARCHITECTURE.md) · also `/architecture` |
+| **Code tour for React / Remix devs**         | [docs/remix-shaped-guide.md](docs/remix-shaped-guide.md)  |
+| Seed, warm, CDN, Docker, Fly, lint/typecheck | [scripts.md](scripts.md)                                  |
+| `/healthz/perf`, analytics, k6               | [performance.md](performance.md)                          |
+| Cloudflare R2 setup                          | [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md)          |
+| k6 scenarios & thresholds                    | [loadtest/README.md](loadtest/README.md)                  |
 
 **Run:** `bun run dev` (watch) · `bun run start` (prod) · `bun run seed` (catalog + mirror)

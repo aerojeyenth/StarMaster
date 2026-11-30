@@ -24,16 +24,18 @@ export function architectureServerPanelBody() {
               <div class="architecture-stack-row">
                 <dt>API</dt>
                 <dd>
-                  <code>src/routes/api/</code> serves search HTML, cart/auth actions, and health.
-                  Datastar requests get HTTP <code>200</code> with patch bodies so morph always runs.
+                  <code>src/routes/api/</code> serves search HTML, cart/auth/order/wishlist actions,
+                  on-demand images, and health. Datastar requests get HTTP <code>200</code> with patch
+                  bodies so morph always runs.
                 </dd>
               </div>
               <div class="architecture-stack-row">
                 <dt>Auth & cart</dt>
                 <dd>
                   HTTP-only session cookie; guests keyed by <code>tab_id</code>. Cart rows merge on
-                  login. Checkout writes mock orders; history pages SSR the first page, then SSE can
-                  append after checkout.
+                  login. Registered users get a Kanban wishlist (<code>/wishlist</code>,
+                  <code>wishlist-board.js</code>). Checkout writes mock orders; history pages SSR the
+                  first page, then SSE can append after checkout.
                 </dd>
               </div>
               <div class="architecture-stack-row">
