@@ -1,8 +1,8 @@
 import { html, raw } from "hono/html";
 import type { WishlistBoard, WishlistColumnRow, WishlistItemRow } from "@/db/queries";
 import type { LivePatch } from "@/lib/datastar";
-import { imgSrc } from "@/lib/images";
 import { htmlString } from "@/lib/html/render-string";
+import { imgSrc } from "@/lib/images";
 
 export const WISHLIST_BOARD_ID = "wishlist-board";
 export const WISHLIST_COLUMNS_BODY_ID = "wishlist-columns-body";

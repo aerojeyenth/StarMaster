@@ -1,9 +1,9 @@
 import { Hono } from "hono";
+import { WishlistColumnsBodyString } from "@/components/wishlist/wishlist-board";
 import { htmlString } from "@/lib/html/render-string";
 import { allCartBadgesHtml } from "../components/cart/cart-badge";
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { OrderHistoryRegionString } from "../components/orders/order-history-region";
-import { WishlistColumnsBodyString } from "@/components/wishlist/wishlist-board";
 import { getCartCount, getDetailedCart, getWishlistBoard } from "../db/queries";
 import {
   type AppVariables,

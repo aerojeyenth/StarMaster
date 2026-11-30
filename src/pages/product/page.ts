@@ -1,9 +1,9 @@
 import { html, raw } from "hono/html";
 import { ProductCard } from "@/components/catalog/product-card";
+import { AddToWishlistBtnHtml } from "@/components/wishlist/add-to-wishlist-btn";
 import type { Product } from "@/db/queries";
 import type { AuthUser } from "@/lib/auth";
 import { isRegisteredUser } from "@/lib/auth";
-import { AddToWishlistBtnHtml } from "@/components/wishlist/add-to-wishlist-btn";
 import { imgSrc } from "@/lib/images";
 
 export function ProductPage(

@@ -1,9 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
-import {
-  wishlistBoardSsePatch,
-} from "@/components/wishlist/wishlist-board";
 import { addToWishlistBtnSsePatch } from "@/components/wishlist/add-to-wishlist-btn";
+import { wishlistBoardSsePatch } from "@/components/wishlist/wishlist-board";
 import { addToWishlistFeedbackSsePatch } from "@/components/wishlist/wishlist-feedback";
 import {
   addWishlistItem,
@@ -16,10 +14,7 @@ import {
 } from "@/db/queries";
 import { type AppVariables, isRegisteredUser, pageStreamKeyFromContext } from "@/lib/auth";
 import { liveBus, sseElementPatches, userStreamKey } from "@/lib/datastar";
-import {
-  publishWishlistBoardUpdate,
-  publishWishlistProductFeedback,
-} from "@/lib/live-publish";
+import { publishWishlistBoardUpdate, publishWishlistProductFeedback } from "@/lib/live-publish";
 import { isValidProductSlug } from "@/lib/validate";
 import { isDatastarRequest } from "./_shared";
 
@@ -93,7 +88,11 @@ wishlistRoutes.post("/api/wishlist/move", async (c) => {
   const productSlug = String(c.req.query("productSlug") ?? "");
   const columnId = Number(c.req.query("columnId"));
   const position = Number(c.req.query("position"));
-  if (!isValidProductSlug(productSlug) || !Number.isFinite(columnId) || !Number.isFinite(position)) {
+  if (
+    !isValidProductSlug(productSlug) ||
+    !Number.isFinite(columnId) ||
+    !Number.isFinite(position)
+  ) {
     return c.text("Bad Request", 400);
   }
 

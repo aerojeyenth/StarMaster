@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { PageModule } from "@/app/page-module";
-import { type WishlistBoard, getWishlistBoard } from "@/db/queries";
+import { getWishlistBoard, type WishlistBoard } from "@/db/queries";
 import type { AppVariables } from "@/lib/auth";
 import { type AuthUser, isRegisteredUser } from "@/lib/auth";
 import { metaDescription } from "@/lib/html";

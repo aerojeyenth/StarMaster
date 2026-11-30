@@ -10,8 +10,8 @@ import { homeModule } from "@/pages/home";
 import { orderModule } from "@/pages/order";
 import { orderHistoryModule } from "@/pages/order-history";
 import { productHttpStatus, productModule } from "@/pages/product";
-import { wishlistModule } from "@/pages/wishlist";
 import { subcategoryHttpStatus, subcategoryModule } from "@/pages/subcategory";
+import { wishlistModule } from "@/pages/wishlist";
 
 export const pages = new Hono<{ Variables: AppVariables }>();
 

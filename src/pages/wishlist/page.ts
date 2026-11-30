@@ -1,9 +1,9 @@
 import { html } from "hono/html";
+import { LoginFormFragment } from "@/components/auth/login-forms";
+import { WishlistBoardHtml } from "@/components/wishlist/wishlist-board";
 import type { WishlistBoard } from "@/db/queries";
 import type { AuthUser } from "@/lib/auth";
 import { isRegisteredUser } from "@/lib/auth";
-import { LoginFormFragment } from "@/components/auth/login-forms";
-import { WishlistBoardHtml } from "@/components/wishlist/wishlist-board";
 import { staticSrc } from "@/lib/cdn";
 
 export function WishlistPage(board: WishlistBoard | null, user: AuthUser | null, nonce: string) {

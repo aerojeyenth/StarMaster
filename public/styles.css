@@ -372,9 +372,9 @@ input {
 }
 
 /* ≥16px computed size avoids iOS Safari focus zoom */
-input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not(
-    [type="button"]
-  ):not([type="submit"]):not([type="reset"]),
+input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not(
+  [type="submit"]
+):not([type="reset"]),
 textarea,
 select {
   font-size: max(1rem, 16px);

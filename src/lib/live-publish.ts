@@ -3,10 +3,10 @@ import { liveCartBadgePatch, liveCartFeedbackPatch } from "../components/cart/ca
 import { OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderPlacedToastPatch } from "../components/layout/toast";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
+import { liveSearchDropdownPatch } from "../components/search/search-results";
 import { liveWishlistBtnPatch } from "../components/wishlist/add-to-wishlist-btn";
 import { liveWishlistBoardPatch } from "../components/wishlist/wishlist-board";
 import { liveWishlistFeedbackPatch } from "../components/wishlist/wishlist-feedback";
-import { liveSearchDropdownPatch } from "../components/search/search-results";
 import { getCartSummary, getWishlistBoard } from "../db/queries";
 import type { AuthUser } from "./auth";
 import { type LivePatch, liveBus, type StreamKey, userStreamKey } from "./datastar";
