@@ -43,7 +43,7 @@ export function Header(
         <nav class="header-actions" aria-label="Account and shopping">
           <a
             href="/order"
-            class="cart-link icon-start desktop-only"
+            class="cart-link icon-start"
             aria-label="Cart"
             data-no-prefetch
           >
