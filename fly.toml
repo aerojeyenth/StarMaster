@@ -4,12 +4,12 @@
 #
 
 app = 'starmaster'
-primary_region = 'lhr'
+primary_region = 'iad'
 
 [build]
 
-# SQLite + seed artifacts (starmaster.db, data.zip, img-cache). Create the volume before deploy:
-#   fly volumes create data -a starmaster --region lhr --size 20
+# SQLite + seed artifacts (starmaster.db, data.zip). Create the volume before deploy:
+#   fly volumes create data -a starmaster --region iad --size 5
 # One machine only — a Fly volume attaches to a single VM.
 [mounts]
   source = 'data'
@@ -19,6 +19,11 @@ primary_region = 'lhr'
   APP_ORIGIN = 'https://starmaster.fly.dev'
   AUTO_SEED = 'false'
   SEED_MIRROR_IMAGES = 'false'
+  DATA_DIR = '/data'
+  DATABASE_PATH = '/data/starmaster.db'
+  SEED_ZIP_PATH = '/data/data.zip'
+  WARM_IMAGE_CACHE = 'false'
+  WARM_IMAGE_CACHE_ON_BOOT = 'false'
   STATIC_CDN_BASE_URL = 'https://cdn.starmaster.online/static'
   IMAGE_CDN_BASE_URL = 'https://cdn.starmaster.online/img'
 

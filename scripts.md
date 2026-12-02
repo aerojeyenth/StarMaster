@@ -47,4 +47,4 @@ Expose **3000**; volumes: `starmaster_data` (`/data` — SQLite + `data.zip`), `
 
 ## Fly.io
 
-[`fly.toml`](fly.toml) — single machine, `/data` volume (`fly volumes create`). Defaults: `AUTO_SEED=false`, `SEED_MIRROR_IMAGES=false`; CDN env like Docker.
+[`fly.toml`](fly.toml) — single machine in `iad`, `/data` volume (`fly volumes create data -a starmaster --region iad --size 5`). Defaults: `AUTO_SEED=false`, `SEED_MIRROR_IMAGES=false`; CDN env like Docker. Greenfield empty volume: set `AUTO_SEED=true` once, then flip back after seed.
