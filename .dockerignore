@@ -8,6 +8,7 @@ data/*.db-*
 *.db.bak
 starmaster-fly.db.bak
 data/data.zip
+data/_extracted_data.sql
 data/originals
 data/img-cache
 *.log
