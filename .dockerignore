@@ -3,6 +3,14 @@ node_modules
 .git
 .agents
 .claude
+.cursor
+docs
+loadtest
+*.md
+biome.json
+tsconfig.json
+wrangler.toml
+skills-lock.json
 data/*.db
 data/*.db-*
 *.db.bak
