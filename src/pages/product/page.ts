@@ -22,50 +22,52 @@ export function ProductPage(
       <div class="product-detail-main">
         <img
           class="product-hero"
-          src="${imgSrc(product.image_url, { width: 256, quality: 80 })}"
+          src="${imgSrc(product.image_url, { width: 128, quality: 80 })}"
           alt="${product.name}"
-          width="256"
-          height="256"
+          width="128"
+          height="128"
           loading="eager"
           fetchpriority="high"
           decoding="async"
         />
-        <p class="product-description">${product.description}</p>
-      </div>
-      <p class="product-price">$${Number(product.price).toFixed(2)}</p>
-      <div class="product-actions">
-        <div class="add-to-cart">
-          <button
-            type="button"
-            class="btn-primary add-to-cart-btn icon-start"
-            data-indicator="_addingToCart"
-            data-attr:aria-busy="$_addingToCart"
-            data-on:mousedown='@post("/api/cart/add?productSlug=${encodeQueryComponent(product.slug)}")'
-          >
-            Add to cart
-          </button>
-          <p
-            id="add-to-cart-msg"
-            class="form-msg add-to-cart-msg"
-            role="status"
-            aria-live="polite"
-          ></p>
+        <div class="product-detail-info">
+          <p class="product-description">${product.description}</p>
+          <p class="product-price">$${Number(product.price).toFixed(2)}</p>
         </div>
-        ${
-          showWishlist
-            ? html`
-              <div class="add-to-wishlist">
-                ${raw(AddToWishlistBtnHtml(product.slug, onWishlist))}
-                <p
-                  id="add-to-wishlist-msg"
-                  class="form-msg add-to-wishlist-msg"
-                  role="status"
-                  aria-live="polite"
-                ></p>
-              </div>
-            `
-            : raw("")
-        }
+        <div class="product-actions">
+          <div class="add-to-cart">
+            <button
+              type="button"
+              class="btn-primary add-to-cart-btn icon-start"
+              data-indicator="_addingToCart"
+              data-attr:aria-busy="$_addingToCart"
+              data-on:mousedown='@post("/api/cart/add?productSlug=${encodeQueryComponent(product.slug)}")'
+            >
+              Add to cart
+            </button>
+            <p
+              id="add-to-cart-msg"
+              class="form-msg add-to-cart-msg"
+              role="status"
+              aria-live="polite"
+            ></p>
+          </div>
+          ${
+            showWishlist
+              ? html`
+                <div class="add-to-wishlist">
+                  ${raw(AddToWishlistBtnHtml(product.slug, onWishlist))}
+                  <p
+                    id="add-to-wishlist-msg"
+                    class="form-msg add-to-wishlist-msg"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
+                </div>
+              `
+              : raw("")
+          }
+        </div>
       </div>
       ${
         related.length > 0
