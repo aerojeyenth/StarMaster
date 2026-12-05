@@ -409,7 +409,7 @@ select {
   width: 100%;
   max-width: 80rem;
   margin-inline: auto;
-  grid-template-columns: 1fr minmax(12rem, 32rem) 1fr;
+  grid-template-columns: 1fr minmax(12rem, 28rem) 1fr;
   grid-template-areas: "start search actions";
 }
 
@@ -432,7 +432,7 @@ select {
   min-inline-size: 0;
   justify-self: center;
   inline-size: 100%;
-  max-inline-size: 32rem;
+  max-inline-size: 28rem;
 }
 
 .header-actions {
@@ -572,8 +572,40 @@ select {
   text-decoration: none;
 }
 
-.cart-link-label {
+.cart-link-label,
+.wishlist-link-label,
+.orders-link-label {
   white-space: nowrap;
+}
+
+.header-actions .wishlist-link-label,
+.header-actions .orders-link-label {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .header-actions .wishlist-link-label,
+  .header-actions .orders-link-label {
+    display: inline;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .header-actions .wishlist-link,
+  .header-actions .orders-link {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+  }
+
+  .header-actions .wishlist-link.icon-start::before,
+  .header-actions .orders-link.icon-start::before {
+    margin-inline-end: 0;
+    display: block;
+    vertical-align: unset;
+  }
 }
 
 .cart-badge {

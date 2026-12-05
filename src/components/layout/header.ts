@@ -50,15 +50,22 @@ export function Header(
             <span class="cart-link-label">Cart</span>
             ${raw(CartBadgeHtml(cartCount))}
           </a>
-          <a href="/wishlist" class="wishlist-link icon-start desktop-only" data-no-prefetch
-            >Wishlist</a
+          <a
+            href="/wishlist"
+            class="wishlist-link icon-start desktop-only"
+            aria-label="Wishlist"
+            data-no-prefetch
           >
+            <span class="wishlist-link-label">Wishlist</span>
+          </a>
           <a
             href="/order-history"
             class="orders-link icon-start desktop-only"
+            aria-label="Orders"
             data-no-prefetch
-            >Orders</a
           >
+            <span class="orders-link-label">Orders</span>
+          </a>
           ${AuthPopover(user, cartCount)}
         </nav>
       </div>
