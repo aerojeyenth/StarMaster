@@ -2,6 +2,8 @@ import { html, raw } from "hono/html";
 import type { Collection } from "../../db/queries";
 import type { AuthUser } from "../../lib/auth";
 import {
+  absoluteStaticSrc,
+  appOrigin,
   cdnPreconnectOrigins,
   highlightJsCdnAsset,
   highlightJsThemeStylesheet,
@@ -109,6 +111,18 @@ export function layout(opts: LayoutOpts) {
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="${description}" />
   <title>${title}</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="StarMaster" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${description}" />
+  <meta property="og:url" content="${appOrigin()}" />
+  <meta property="og:image" content="${absoluteStaticSrc("og.png")}" />
+  <meta property="og:image:width" content="1568" />
+  <meta property="og:image:height" content="788" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${description}" />
+  <meta name="twitter:image" content="${absoluteStaticSrc("og.png")}" />
   <link rel="icon" href="${staticSrc("favicon.svg")}" type="image/svg+xml" sizes="any" />
   <script type="importmap" nonce="${nonce}">
     ${raw(

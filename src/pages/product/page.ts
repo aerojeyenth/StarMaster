@@ -4,6 +4,7 @@ import { AddToWishlistBtnHtml } from "@/components/wishlist/add-to-wishlist-btn"
 import type { Product } from "@/db/queries";
 import type { AuthUser } from "@/lib/auth";
 import { isRegisteredUser } from "@/lib/auth";
+import { encodeQueryComponent } from "@/lib/html";
 import { imgSrc } from "@/lib/images";
 
 export function ProductPage(
@@ -39,7 +40,7 @@ export function ProductPage(
             class="btn-primary add-to-cart-btn icon-start"
             data-indicator="_addingToCart"
             data-attr:aria-busy="$_addingToCart"
-            data-on:mousedown='@post("/api/cart/add?productSlug=${encodeURIComponent(product.slug)}")'
+            data-on:mousedown='@post("/api/cart/add?productSlug=${encodeQueryComponent(product.slug)}")'
           >
             Add to cart
           </button>

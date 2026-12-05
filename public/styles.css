@@ -548,6 +548,7 @@ select {
   border-radius: var(--radius-pill);
   text-decoration: none;
   border: 1px solid transparent;
+  white-space: nowrap;
 }
 
 .cart-link {
@@ -2012,10 +2013,6 @@ select {
   background: var(--surface);
 }
 
-.desktop-only {
-  display: none;
-}
-
 .mobile-only {
   display: inline;
 }
@@ -2032,16 +2029,16 @@ select {
     margin-left: var(--sidebar-w);
   }
 
-  .desktop-only {
-    display: inline;
-  }
-
   .mobile-only {
     display: none;
   }
 }
 
 @media (max-width: 767px) {
+  .desktop-only {
+    display: none;
+  }
+
   .breadcrumb {
     --breadcrumb-row-gap: 0.1rem;
     --breadcrumb-link-pad-block: 0.1rem;

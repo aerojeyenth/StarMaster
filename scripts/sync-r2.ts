@@ -32,6 +32,7 @@ const STATIC_FILES = [
   "placeholder.svg",
   "datastar-rocket-48.png",
   "favicon.svg",
+  "og.png",
 ] as const;
 
 /** Vendored ESM deps imported by static JS (e.g. analytics-globe → cobe). */

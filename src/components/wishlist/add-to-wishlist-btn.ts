@@ -1,11 +1,11 @@
 import type { LivePatch } from "@/lib/datastar";
-import { escapeHtml } from "@/lib/html";
+import { encodeQueryComponent, escapeHtml } from "@/lib/html";
 
 export function AddToWishlistBtnHtml(productSlug: string, onWishlist: boolean): string {
   const stateClass = onWishlist ? " add-to-wishlist-btn--on-wishlist" : "";
   const label = onWishlist ? "Remove from wishlist" : "Add to wishlist";
   const pressed = onWishlist ? ' aria-pressed="true"' : "";
-  const slug = encodeURIComponent(productSlug);
+  const slug = encodeQueryComponent(productSlug);
   const action = onWishlist
     ? `@post("/api/wishlist/remove?productSlug=${slug}")`
     : `@post("/api/wishlist/add?productSlug=${slug}")`;

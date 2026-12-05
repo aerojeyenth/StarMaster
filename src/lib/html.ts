@@ -1,5 +1,5 @@
 export const DEFAULT_META_DESCRIPTION =
-  "Browse and shop thousands of products on StarMaster—explore collections, categories, and product details.";
+  "An OSS ecommerce app with 1,000,000+ products. Built with Hono, Bun, and Datastar.";
 
 const META_DESCRIPTION_MAX = 160;
 
@@ -18,4 +18,13 @@ export function escapeHtml(s: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+/**
+ * Encode a query-string value for Datastar `@get`/`@post` URLs in HTML attributes.
+ * `encodeURIComponent` leaves `'` unescaped (ECMAScript); that breaks single-quoted
+ * attributes for slugs like `crafters'-loom`.
+ */
+export function encodeQueryComponent(value: string): string {
+  return encodeURIComponent(value).replaceAll("'", "%27");
 }

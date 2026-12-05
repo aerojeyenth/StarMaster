@@ -1,12 +1,13 @@
 import { html } from "hono/html";
 import { CART_QUANTITY_MAX, type CartLine } from "../../db/queries";
+import { encodeQueryComponent } from "../../lib/html";
 import { imgSrc } from "../../lib/images";
 
 export function CartItem(item: CartLine) {
   const cost = (Number(item.price) * item.quantity).toFixed(2);
   const unitPrice = Number(item.price).toFixed(2);
   const href = `/products/${item.category_slug ?? "unknown"}/${item.subcategory_slug}/${item.slug}`;
-  const slugQ = encodeURIComponent(item.slug);
+  const slugQ = encodeQueryComponent(item.slug);
   const atMax = item.quantity >= CART_QUANTITY_MAX;
 
   return html`

@@ -53,6 +53,29 @@ export function staticSrc(file: string, version?: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 }
 
+/** Public app origin for absolute URLs (OG tags, etc.). */
+export function appOrigin(): string {
+  const configured = process.env.APP_ORIGIN?.trim().replace(/\/+$/, "");
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      return configured;
+    }
+  }
+  return STARMASTER_APP_ORIGINS[0];
+}
+
+/**
+ * Absolute URL for a `public/` asset. Uses CDN base when set; otherwise `APP_ORIGIN`.
+ * Required for Open Graph / Twitter image tags (crawlers reject relative paths).
+ */
+export function absoluteStaticSrc(file: string, version?: string): string {
+  const src = staticSrc(file, version);
+  if (/^https?:\/\//i.test(src)) return src;
+  return `${appOrigin()}${src.startsWith("/") ? src : `/${src}`}`;
+}
+
 /** Latin WOFF2 on the app origin (same site as HTML for browser font cache). */
 export function fontSrc(file: string): string {
   const name = file.startsWith("/") ? file.slice(1) : file;
