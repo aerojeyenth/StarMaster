@@ -271,6 +271,7 @@ export function layout(opts: LayoutOpts) {
     }
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
+  <script src="${staticSrc("mousedown-nav.js")}" defer></script>
 </head>
 <body
   ${tabIdAttr}
