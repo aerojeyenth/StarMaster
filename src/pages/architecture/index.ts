@@ -10,7 +10,6 @@ export const architectureModule: PageModule<Record<string, never>> = {
       "Hypermedia architecture for React devs—Hono SSR, Datastar, and SSE instead of a client SPA.",
     ),
     withSidebar: false,
-    liveSubscribe: false,
     highlightJs: true,
     pageStyles: ["architecture"],
   }),

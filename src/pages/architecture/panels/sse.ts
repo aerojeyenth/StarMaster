@@ -7,11 +7,12 @@ export function architectureSsePanelBody() {
 
             <p class="architecture-lead">
               Long-lived <code>GET /live</code> is <strong>optional</strong>. Layout defaults to
-              <code>liveSubscribe: true</code>, but pages that do not need cross-place sync turn it off
-              (<code>/architecture</code>, <code>/analytics</code>, seeding). Most interactions work
-              without it: SSR on navigation, HTML morph on <code>@get</code>/<code>@post</code>, or
-              <strong>one-shot</strong> SSE on the same request (auth errors; add-to-cart toast falls
-              back here when the page <code>/live</code> track is not ready).
+              <code>liveSubscribe: true</code> so header chrome (cart badge + search) stays live;
+              only pages without that chrome turn it off (catalog seeding / logo-only header). Most
+              interactions also work without it: SSR on navigation, HTML morph on
+              <code>@get</code>/<code>@post</code>, or <strong>one-shot</strong> SSE on the same
+              request (auth errors; add-to-cart toast falls back here when the page
+              <code>/live</code> track is not ready).
             </p>
 
             <h3 class="architecture-subhead">Why use it at all?</h3>
@@ -28,9 +29,10 @@ export function architectureSsePanelBody() {
                 or browser tabs at the same time (badge + cart page + another tab on a product).
               </li>
               <li>
-                <strong>When you do not</strong> — Read-only or isolated pages
-                (<code>liveSubscribe: false</code>), or rare POST fallbacks when long-lived
-                <code>/live</code> is unavailable (auth errors, add-to-cart before the socket is up).
+                <strong>When you do not</strong> — Pages without interactive header chrome
+                (<code>liveSubscribe: false</code> on seeding), or rare POST fallbacks when
+                long-lived <code>/live</code> is unavailable (auth errors, add-to-cart before the
+                socket is up).
               </li>
               <li>
                 <strong>Topics</strong> — <code>liveProfile</code> picks <code>/live?topics=…</code>:

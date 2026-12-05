@@ -21,7 +21,6 @@ export const analyticsModule: PageModule<AnalyticsData> = {
       "Live server analytics—viewers, page views, performance, and SSE-powered charts.",
     ),
     withSidebar: false,
-    liveSubscribe: false,
     pageStyles: ["analytics"],
   }),
   Page: (data) => AnalyticsPage(data.nonce, data.dashboardInitial),
