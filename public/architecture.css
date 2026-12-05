@@ -1,6 +1,7 @@
 /* /architecture — system overview (layout aligned with /analytics) */
 .architecture-page {
   box-sizing: border-box;
+  width: 100%;
   max-inline-size: min(76rem, 100%);
   margin-inline: auto;
   padding-block: clamp(1rem, 2vw, 1.75rem) 3rem;

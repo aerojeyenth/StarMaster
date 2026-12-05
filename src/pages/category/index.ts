@@ -42,6 +42,7 @@ export const categoryModule: PageModule<CategoryData> = {
             `Browse ${data.category.product_count.toLocaleString()} products in ${data.category.name} on StarMaster.`,
           ),
           breadcrumbs: breadcrumbsForCategory(data.category),
+          pageStyles: ["catalog-list"],
           ...collectionNavMeta(data.category.slug),
         }
       : defaultNotFoundMeta(data.message),

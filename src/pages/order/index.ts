@@ -25,6 +25,7 @@ export const orderModule: PageModule<OrderData> = {
     description: metaDescription("Review items in your cart and check out on StarMaster."),
     withSidebar: false,
     liveProfile: "order",
+    pageStyles: ["order"],
   }),
   Page: (data) => OrderPage(data.items, data.user),
 };

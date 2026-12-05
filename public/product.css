@@ -1,0 +1,219 @@
+/* /products/... — product detail */
+.product-detail h1 {
+  margin: 0;
+  padding-top: 0.25rem;
+  color: var(--accent1);
+  font-size: 1.25rem;
+}
+
+.product-detail-main {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.product-hero {
+  width: 224px;
+  height: 224px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  flex-shrink: 0;
+}
+
+.product-description {
+  margin: 0;
+  flex: 1;
+}
+
+.product-price {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.add-to-wishlist {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.add-to-wishlist-btn {
+  /* Own glyph token — WebKit can fail to swap shared --icon-start masks on toggle */
+  --wishlist-btn-glyph: var(--icon-wishlist);
+  --icon-start: var(--wishlist-btn-glyph);
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.add-to-wishlist-btn.icon-start::before {
+  margin-inline-end: 0;
+  --icon-glyph: var(--wishlist-btn-glyph);
+  -webkit-mask-image: var(--wishlist-btn-glyph);
+  mask-image: var(--wishlist-btn-glyph);
+}
+
+.add-to-wishlist-btn .visually-hidden {
+  pointer-events: none;
+}
+
+.add-to-wishlist-btn--on-wishlist {
+  --wishlist-btn-glyph: var(--icon-wishlist-solid);
+  --icon-start: var(--wishlist-btn-glyph);
+  color: var(--accent1);
+  border-color: color-mix(in srgb, var(--accent1) 45%, var(--border));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .add-to-wishlist-btn--on-wishlist:hover {
+    border-color: var(--accent1);
+  }
+}
+
+.add-to-wishlist-msg {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(100% + 0.35rem);
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.add-to-wishlist-msg.form-msg-success {
+  animation: add-to-cart-msg-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.add-to-cart {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* Press feedback only — add-to-cart fires @post on mousedown, so this never gates the request. */
+@media (prefers-reduced-motion: no-preference) {
+  .add-to-cart-btn:not(:disabled) {
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .add-to-cart-btn:not(:disabled):active {
+    transform: scale(0.96);
+    box-shadow: inset 0 2px 6px color-mix(in srgb, var(--btn-on-accent) 18%, transparent);
+  }
+}
+
+.form-msg {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Out of flow so the success line does not shift related products (CLS).
+   Entry motion runs on each replace (datastar-mode: replace + @keyframes). */
+@keyframes add-to-cart-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.add-to-cart-msg {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(100% + 0.35rem);
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.add-to-cart-msg.form-msg-success {
+  animation: add-to-cart-msg-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.add-to-cart:has(.add-to-cart-btn:disabled) .add-to-cart-msg {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .add-to-cart-msg.form-msg-success {
+    animation-duration: 1ms;
+  }
+}
+
+.form-msg-success {
+  color: var(--accent1);
+}
+
+.related-products {
+  margin-top: 2rem;
+}
+
+.related-products h2 {
+  color: var(--accent1);
+}
+
+.related-products .product-grid {
+  --catalog-grid-max-cols: 4;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(
+        min(
+          100%,
+          max(
+            14rem,
+            calc(
+              (100% - (var(--catalog-grid-max-cols) - 1) * var(--space-4)) /
+              var(--catalog-grid-max-cols)
+            )
+          )
+        ),
+        1fr
+      )
+    );
+}
+
+@media (min-width: 768px) {
+  .product-hero {
+    width: 256px;
+    height: 256px;
+  }
+}
+
+@media (max-width: 640px) {
+  .product-detail-main {
+    flex-direction: column;
+  }
+
+  .product-hero {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    max-width: 20rem;
+    align-self: center;
+  }
+
+  .add-to-cart-msg {
+    white-space: normal;
+    max-inline-size: min(100%, 20rem);
+  }
+}

@@ -40,6 +40,7 @@ export const subcategoryModule: PageModule<SubcategoryData> = {
             `Browse ${data.subcategory.product_count.toLocaleString()} products in ${data.subcategory.name} on StarMaster.`,
           ),
           breadcrumbs: breadcrumbsForSubcategory(data.category, data.subcategory),
+          pageStyles: ["catalog-list"],
           ...collectionNavMeta(data.category),
         }
       : defaultNotFoundMeta(data.message),

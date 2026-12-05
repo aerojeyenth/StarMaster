@@ -20,7 +20,15 @@ export type LayoutMeta = {
   datastarIntl?: boolean;
   highlightJs?: boolean;
   /** Extra stylesheets loaded after shared `styles.css` (page-only CSS). */
-  pageStyles?: ("architecture" | "analytics")[];
+  pageStyles?: (
+    | "architecture"
+    | "analytics"
+    | "wishlist"
+    | "product"
+    | "order"
+    | "order-history"
+    | "catalog-list"
+  )[];
 };
 
 export type PageModule<TData> = {

@@ -1,0 +1,95 @@
+/* Catalog list cards (category / subcategory / collection / product related) */
+.subcategory-card,
+.product-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  overflow: visible;
+  text-decoration: none;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    translate 180ms ease,
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.subcategory-card {
+  min-block-size: 44px;
+}
+
+.subcategory-card:hover,
+.product-card:hover {
+  translate: -2px -2px;
+  background: color-mix(in srgb, var(--accent2) 16%, var(--surface));
+  border-color: var(--accent1);
+  box-shadow: var(--shadow-md);
+  text-decoration: none;
+}
+
+.subcategory-card img,
+.product-card img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.product-card {
+  min-height: 130px;
+}
+
+.product-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.product-card-name,
+.subcategory-card span {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.product-card:hover .product-card-name,
+.subcategory-card:hover span {
+  text-decoration: underline;
+}
+
+.product-card-desc {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subcategory-card,
+  .product-card {
+    transition: none;
+  }
+
+  .subcategory-card:hover,
+  .product-card:hover {
+    transform: none;
+    translate: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .subcategory-card {
+    min-block-size: 48px;
+  }
+}

@@ -54,6 +54,7 @@ export const productModule: PageModule<ProductData> = {
           description: metaDescription(`${data.product.name}. ${data.product.description}`),
           liveProfile: "product",
           breadcrumbs: breadcrumbsForProduct(data.category, data.subcategory, data.product),
+          pageStyles: ["product", "catalog-list"],
           ...collectionNavMeta(data.category),
         }
       : defaultNotFoundMeta(data.message),

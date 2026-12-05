@@ -4,7 +4,16 @@ import { transform } from "lightningcss";
 import { writeStaticSidecars } from "./static-sidecars";
 
 /** Set `STYLES_MINIFY=0` to serve raw public CSS (e.g. debugging in Network tab). */
-export const MINIFIED_STYLESHEETS = ["styles.css", "architecture.css", "analytics.css"] as const;
+export const MINIFIED_STYLESHEETS = [
+  "styles.css",
+  "architecture.css",
+  "analytics.css",
+  "wishlist.css",
+  "product.css",
+  "order.css",
+  "order-history.css",
+  "catalog-list.css",
+] as const;
 
 export type MinifiedStylesheet = (typeof MINIFIED_STYLESHEETS)[number];
 

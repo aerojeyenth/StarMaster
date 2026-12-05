@@ -6,7 +6,10 @@
  */
 
 import { imageCdnBase, STARMASTER_CDN_ORIGIN, staticCdnBase } from "../src/lib/cdn";
+import { MINIFIED_STYLESHEETS } from "../src/lib/minified-styles";
 import { STYLES_CACHE_VERSION } from "../src/lib/styles-cache-version";
+
+const VERSIONED_STATIC_CSS = new Set(MINIFIED_STYLESHEETS.map((name) => `static/${name}`));
 
 const DEFAULT_STATIC_BASE = `${STARMASTER_CDN_ORIGIN}/static`;
 const DEFAULT_IMAGE_BASE = `${STARMASTER_CDN_ORIGIN}/img`;
@@ -42,12 +45,7 @@ export function r2KeysToCdnUrls(keys: string[]): string[] {
     if (!url) continue;
     urls.push(url);
     // HTML uses `?v=` on CSS; CF caches that URL separately from the bare path.
-    if (
-      (key === "static/styles.css" ||
-        key === "static/architecture.css" ||
-        key === "static/analytics.css") &&
-      STYLES_CACHE_VERSION
-    ) {
+    if (VERSIONED_STATIC_CSS.has(key) && STYLES_CACHE_VERSION) {
       urls.push(`${url}?v=${encodeURIComponent(STYLES_CACHE_VERSION)}`);
     }
   }

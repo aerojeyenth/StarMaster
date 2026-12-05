@@ -46,7 +46,15 @@ export type LayoutOpts = {
   /** Load highlight.js from cdnjs (e.g. architecture code samples). */
   highlightJs?: boolean;
   /** Extra stylesheets loaded after shared `styles.css` (page-only CSS). */
-  pageStyles?: ("architecture" | "analytics")[];
+  pageStyles?: (
+    | "architecture"
+    | "analytics"
+    | "wishlist"
+    | "product"
+    | "order"
+    | "order-history"
+    | "catalog-list"
+  )[];
 };
 
 export function layout(opts: LayoutOpts) {

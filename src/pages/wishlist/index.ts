@@ -29,6 +29,7 @@ export const wishlistModule: PageModule<WishlistData> = {
     ),
     withSidebar: false,
     liveProfile: "wishlist",
+    pageStyles: ["wishlist"],
   }),
   Page: (data) => WishlistPage(data.board, data.user, data.nonce),
 };

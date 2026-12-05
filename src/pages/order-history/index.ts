@@ -33,6 +33,7 @@ export const orderHistoryModule: PageModule<OrderHistoryData> = {
     withSidebar: false,
     liveProfile: "history",
     datastarIntl: isRegisteredUser(data.user),
+    pageStyles: ["order-history"],
   }),
   Page: (data) => OrderHistoryPage(data.user, data.view),
 };
