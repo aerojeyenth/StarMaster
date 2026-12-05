@@ -4,12 +4,13 @@ import { encodeQueryComponent, escapeHtml } from "@/lib/html";
 export function AddToWishlistBtnHtml(productSlug: string, onWishlist: boolean): string {
   const stateClass = onWishlist ? " add-to-wishlist-btn--on-wishlist" : "";
   const label = onWishlist ? "Remove from wishlist" : "Add to wishlist";
-  const pressed = onWishlist ? ' aria-pressed="true"' : "";
+  const pressed = onWishlist ? "true" : "false";
   const slug = encodeQueryComponent(productSlug);
   const action = onWishlist
     ? `@post("/api/wishlist/remove?productSlug=${slug}")`
     : `@post("/api/wishlist/add?productSlug=${slug}")`;
-  return `<button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn icon-start icon-only${stateClass}" aria-label="${escapeHtml(label)}"${pressed} data-indicator="_addingToWishlist" data-attr:aria-busy="$_addingToWishlist" data-on:pointerdown='${action}'><span class="visually-hidden">${escapeHtml(label)}</span></button>`;
+  // click (not pointerdown): iOS WebKit can miss the solid icon if we replace mid-touch
+  return `<button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn icon-start icon-only${stateClass}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}" data-indicator="_addingToWishlist" data-attr:aria-busy="$_addingToWishlist" data-on:click='${action}'><span class="visually-hidden">${escapeHtml(label)}</span></button>`;
 }
 
 export function liveWishlistBtnPatch(productSlug: string, onWishlist: boolean): LivePatch {

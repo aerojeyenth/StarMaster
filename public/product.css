@@ -47,9 +47,9 @@
 }
 
 .add-to-wishlist-btn {
-  /* Own glyph token — WebKit can fail to swap shared --icon-start masks on toggle */
-  --wishlist-btn-glyph: var(--icon-wishlist);
-  --icon-start: var(--wishlist-btn-glyph);
+  /* Direct --icon-start per state — WebKit often skips mask invalidation when only a
+     shared custom property feeding -webkit-mask-image changes (iOS Chrome/Safari). */
+  --icon-start: var(--icon-wishlist);
   display: inline-grid;
   place-items: center;
   inline-size: 44px;
@@ -61,24 +61,33 @@
 
 .add-to-wishlist-btn.icon-start::before {
   margin-inline-end: 0;
-  --icon-glyph: var(--wishlist-btn-glyph);
-  -webkit-mask-image: var(--wishlist-btn-glyph);
-  mask-image: var(--wishlist-btn-glyph);
+  --icon-glyph: var(--icon-wishlist);
+  -webkit-mask-image: var(--icon-wishlist);
+  mask-image: var(--icon-wishlist);
 }
 
 .add-to-wishlist-btn .visually-hidden {
   pointer-events: none;
 }
 
-.add-to-wishlist-btn--on-wishlist {
-  --wishlist-btn-glyph: var(--icon-wishlist-solid);
-  --icon-start: var(--wishlist-btn-glyph);
+.add-to-wishlist-btn--on-wishlist,
+.add-to-wishlist-btn[aria-pressed="true"] {
+  --icon-start: var(--icon-wishlist-solid);
   color: var(--accent1);
   border-color: color-mix(in srgb, var(--accent1) 45%, var(--border));
 }
 
+/* Separate mask declarations (not a var swap) so WebKit must recompute the glyph */
+.add-to-wishlist-btn--on-wishlist.icon-start::before,
+.add-to-wishlist-btn[aria-pressed="true"].icon-start::before {
+  --icon-glyph: var(--icon-wishlist-solid);
+  -webkit-mask-image: var(--icon-wishlist-solid);
+  mask-image: var(--icon-wishlist-solid);
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .add-to-wishlist-btn--on-wishlist:hover {
+  .add-to-wishlist-btn--on-wishlist:hover,
+  .add-to-wishlist-btn[aria-pressed="true"]:hover {
     border-color: var(--accent1);
   }
 }

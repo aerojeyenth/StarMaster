@@ -2410,6 +2410,12 @@ select {
       animation: webkit-icon-mask-fix 0s;
     }
 
+    /* Restart paint when wishlist state flips (class/aria change after SSE morph) */
+    .add-to-wishlist-btn--on-wishlist.icon-start::before,
+    .add-to-wishlist-btn[aria-pressed="true"].icon-start::before {
+      animation: webkit-icon-mask-fix 0.001s;
+    }
+
     /* #325900 — registered non-inheriting icon tokens fail to update on some overrides */
     @property --icon-start {
       syntax: "*";
