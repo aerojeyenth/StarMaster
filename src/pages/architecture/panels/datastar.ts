@@ -17,15 +17,19 @@ export function architectureDatastarPanelBody() {
                 <dd>
                   <code>data-on:click="@get('/api/…')"</code> and
                   <code>@post(…, { contentType: 'form' })</code> call the server. Search debounces
-                  input and patches the dropdown; auth forms post without a full-page reload.
+                  input and patches the dropdown; auth forms post without a full-page reload. One
+                  <code>data-on:mousedown__window</code> on the document starts same-origin link
+                  loads when <code>$fast_nav</code> is on.
                 </dd>
               </div>
               <div class="architecture-stack-row">
                 <dt>Signals</dt>
                 <dd>
                   Tiny client state only where the server does not own it: login vs signup mode,
-                  <code>$tabId</code>, search <code>$q</code>. Cart counts and line items come from
-                  the server, not a client store.
+                  <code>$tabId</code>, search <code>$q</code>, and <code>$fast_nav</code> for
+                  mousedown vs click navigation. Cart counts and line items come from the server,
+                  not a client store. The footer control writes <code>starmaster_nav</code> in
+                  <code>localStorage</code>; missing means mousedown.
                 </dd>
               </div>
               <div class="architecture-stack-row">

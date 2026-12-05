@@ -252,13 +252,24 @@ export function architectureIntro() {
                 <li>
                   <code>data-on</code> / <code>@get</code>&mdash;no route manifest to download
                 </li>
-                <li>Feels snappy&mdash;because the answer is the page, not a JSON side quest</li>
+                <li>
+                  Speculation Rules prefetch same-origin pages at moderate eagerness, skipping API,
+                  live streams, cart, orders, and <code>data-no-prefetch</code>
+                </li>
+                <li>
+                  Same-origin links start on <code>mousedown</code> by default. The footer control
+                  switches that to a full click and stores <code>starmaster_nav</code>
+                </li>
               </ul>
             </article>
           </div>
           <p class="architecture-js-prefetch-punch">
-            Nobody&rsquo;s wrong here&mdash;NextFaster chose to prefetch tomorrow so today feels
-            frictionless. We chose HTML now and jokes later. Same shelves. Different cafeteria sizes.
+            Nobody&rsquo;s wrong here. NextFaster prefetches so the click is already warm, then
+            navigates on <code>mousedown</code>. StarMaster asks the browser to prefetch with
+            Speculation Rules and, by default, starts that same full-page load on
+            <code>mousedown</code>&mdash;one Datastar listener on the document, not a router. The
+            footer control turns it back into a normal click and remembers the choice. Modified
+            clicks, new tabs, outside links, and in-page hashes stay with the browser.
           </p>
         </div>
 

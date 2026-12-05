@@ -1,4 +1,5 @@
 import { html } from "hono/html";
+import { NavTimingToggle } from "./nav-timing-toggle";
 import { ThemeToggle } from "./theme-toggle";
 
 export function Footer() {
@@ -20,7 +21,10 @@ export function Footer() {
             <span class="visually-hidden">View source on GitHub</span>
           </a>
         </nav>
-        ${ThemeToggle()}
+        <div class="footer-toggles">
+          ${NavTimingToggle()}
+          ${ThemeToggle()}
+        </div>
       </div>
     </footer>
   `;

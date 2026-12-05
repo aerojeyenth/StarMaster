@@ -24,6 +24,22 @@ import { Footer } from "./footer";
 import { Header } from "./header";
 import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 
+/** Same-origin primary-button navigation on mousedown when `$fast_nav` is on. */
+const FAST_NAV_MOUSEDOWN = [
+  "if (!$fast_nav || evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;",
+  "const from = evt.target instanceof Element ? evt.target : evt.target?.parentElement;",
+  'const a = from?.closest?.("a[href]");',
+  'if (!a || a.hasAttribute("download") || a.hasAttribute("data-no-fast-nav")) return;',
+  'if (a.target && a.target !== "_self") return;',
+  "let url;",
+  "try { url = new URL(a.href, location.href) } catch (e) { return }",
+  "if (url.origin !== location.origin) return;",
+  "if (url.pathname === location.pathname && url.search === location.search && url.hash) return;",
+  "evt.preventDefault();",
+  'a.addEventListener("click", (e) => e.preventDefault(), { capture: true, once: true });',
+  "location.assign(a.href)",
+].join(" ");
+
 export type LayoutOpts = {
   title?: string;
   description?: string;
@@ -93,7 +109,14 @@ export function layout(opts: LayoutOpts) {
   );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
+  const fastNavRead = `try { $fast_nav = localStorage.getItem('starmaster_nav') !== 'click' } catch (e) {}`;
+  const initExpr = liveSubscribe ? `${fastNavRead}; @get('${livePath}')` : fastNavRead;
+  const fastNavSignalAttr = raw(`data-signals:fast_nav__ifmissing="true"`);
+  const initAttr = raw(`data-init="${initExpr}"`);
+  const fastNavMousedownAttr = raw(`data-on:mousedown__window='${FAST_NAV_MOUSEDOWN}'`);
+  const fastNavStorageAttr = raw(
+    `data-on:storage__window='if (evt.key === "starmaster_nav") $fast_nav = evt.newValue !== "click"'`,
+  );
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -267,7 +290,52 @@ export function layout(opts: LayoutOpts) {
   }
   <script type="module" nonce="${nonce}">
     if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
+      await import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
+    }
+    if (!("interestForElement" in HTMLButtonElement.prototype)) {
+      const probe = document.createElement("div");
+      probe.popover = "hint";
+      const hintNative = probe.popover === "hint";
+      for (const trigger of document.querySelectorAll("[interestfor]")) {
+        const hintId = trigger.getAttribute("interestfor");
+        const hint = hintId ? document.getElementById(hintId) : null;
+        if (!(hint instanceof HTMLElement) || hint.getAttribute("popover") !== "hint") continue;
+        let hideTimer = 0;
+        let pressTimer = 0;
+        const open = () => {
+          window.clearTimeout(hideTimer);
+          if (hint.matches(":popover-open")) return;
+          try {
+            hint.showPopover({ source: trigger });
+          } catch {
+            hint.showPopover();
+          }
+        };
+        const queueClose = () => {
+          window.clearTimeout(hideTimer);
+          hideTimer = window.setTimeout(() => {
+            if (hint.matches(":popover-open")) hint.hidePopover();
+          }, 120);
+        };
+        trigger.addEventListener("pointerenter", open);
+        trigger.addEventListener("focus", open);
+        trigger.addEventListener("pointerleave", queueClose);
+        trigger.addEventListener("blur", queueClose);
+        hint.addEventListener("pointerenter", () => window.clearTimeout(hideTimer));
+        hint.addEventListener("pointerleave", queueClose);
+        trigger.addEventListener("pointerdown", (event) => {
+          if (event.pointerType === "mouse") return;
+          pressTimer = window.setTimeout(open, 500);
+        });
+        const clearPress = () => window.clearTimeout(pressTimer);
+        trigger.addEventListener("pointerup", clearPress);
+        trigger.addEventListener("pointercancel", clearPress);
+        if (!hintNative) {
+          document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && hint.matches(":popover-open")) hint.hidePopover();
+          });
+        }
+      }
     }
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
@@ -275,7 +343,10 @@ export function layout(opts: LayoutOpts) {
 <body
   ${tabIdAttr}
   ${pageInstanceAttr}
-  ${liveSseAttr}
+  ${fastNavSignalAttr}
+  ${initAttr}
+  ${fastNavMousedownAttr}
+  ${fastNavStorageAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount, categoryNav, logoOnlyHeader)}

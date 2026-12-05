@@ -35,7 +35,10 @@ export function architectureComparePanelBody() {
                   <li>Full HTML per navigation (MPA)</li>
                   <li>One <code>datastar.js</code> module—no npm in the browser</li>
                   <li>Live UI via SSE element patches, not Redux</li>
-                  <li>Small <code>data-signals</code> for form mode, search query, tabs</li>
+                  <li>
+                    Small <code>data-signals</code> for form mode, search query, tabs, and whether
+                    links start on mousedown
+                  </li>
                 </ul>
               </article>
             </div>
