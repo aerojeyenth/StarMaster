@@ -42,7 +42,7 @@ const qSearchPrefix = db.query<Product, [string]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products
    WHERE name LIKE ? COLLATE NOCASE
-   ORDER BY name ASC
+   ORDER BY name COLLATE NOCASE ASC
    LIMIT 10`,
 );
 
