@@ -1,5 +1,5 @@
 export const DEFAULT_META_DESCRIPTION =
-  "An OSS ecommerce app with 1,000,000+ products. Built with Hono, Bun, and Datastar.";
+  "Explore a million-SKU open-source catalog on StarMaster—server-rendered shelves, live cart and search over the wire. Built with Hono, Bun, and Datastar.";
 
 const META_DESCRIPTION_MAX = 160;
 

@@ -32,8 +32,9 @@ export const homeModule: PageModule<HomeData> = {
           liveSubscribe: false,
         }
       : {
+          title: "Fast 1M-SKU catalog with live cart & search",
           description: metaDescription(
-            `Explore ${data.productCount.toLocaleString()} products across ${data.collections.length} collections on StarMaster.`,
+            `Explore ${data.productCount.toLocaleString()} products across ${data.collections.length} collections on StarMaster—server-rendered shelves with live cart and search. Built with Hono, Bun, and Datastar for speed, not spinners.`,
           ),
         },
   Page: (data) =>

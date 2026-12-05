@@ -60,7 +60,9 @@ export type LayoutOpts = {
 };
 
 export function layout(opts: LayoutOpts) {
-  const title = opts.title ? `${opts.title} | StarMaster` : "StarMaster";
+  const title = opts.title
+    ? `${opts.title} | StarMaster`
+    : "StarMaster — fast open-source catalog with 1M+ products";
   const description = opts.description ?? DEFAULT_META_DESCRIPTION;
   const logoOnlyHeader = opts.logoOnlyHeader === true;
   const withSidebar = opts.withSidebar !== false;
@@ -117,8 +119,8 @@ export function layout(opts: LayoutOpts) {
   <meta property="og:description" content="${description}" />
   <meta property="og:url" content="${appOrigin()}" />
   <meta property="og:image" content="${absoluteStaticSrc("og.png")}" />
-  <meta property="og:image:width" content="1568" />
-  <meta property="og:image:height" content="788" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${title}" />
   <meta name="twitter:description" content="${description}" />
