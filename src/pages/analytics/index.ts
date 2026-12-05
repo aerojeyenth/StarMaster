@@ -22,6 +22,7 @@ export const analyticsModule: PageModule<AnalyticsData> = {
     ),
     withSidebar: false,
     liveSubscribe: false,
+    pageStyles: ["analytics"],
   }),
   Page: (data) => AnalyticsPage(data.nonce, data.dashboardInitial),
 };

@@ -45,6 +45,8 @@ export type LayoutOpts = {
   datastarIntl?: boolean;
   /** Load highlight.js from cdnjs (e.g. architecture code samples). */
   highlightJs?: boolean;
+  /** Extra stylesheets loaded after shared `styles.css` (page-only CSS). */
+  pageStyles?: ("architecture" | "analytics")[];
 };
 
 export function layout(opts: LayoutOpts) {
@@ -81,6 +83,15 @@ export function layout(opts: LayoutOpts) {
   ];
   const needsPersistScrollPlugin = persistScrollTargets.length > 0;
   const needsIntlPlugin = opts.datastarIntl === true;
+  const pageStyles = opts.pageStyles ?? [];
+  const pageStylePreloads = pageStyles.map(
+    (name) =>
+      html`<link rel="preload" href="${staticSrc(`${name}.css`, STYLES_CACHE_VERSION)}" as="style" />`,
+  );
+  const pageStyleLinks = pageStyles.map(
+    (name) =>
+      html`<link rel="stylesheet" href="${staticSrc(`${name}.css`, STYLES_CACHE_VERSION)}" />`,
+  );
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -147,6 +158,7 @@ export function layout(opts: LayoutOpts) {
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
   <link rel="preload" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" as="style" />
+  ${pageStylePreloads}
   <link
     rel="modulepreload"
     href="${staticSrc(needsIntlPlugin ? "datastar-intl.js" : "datastar.js")}"
@@ -162,6 +174,7 @@ export function layout(opts: LayoutOpts) {
       : raw("")
   }
   <link rel="stylesheet" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" />
+  ${pageStyleLinks}
   ${
     opts.highlightJs === true
       ? html`<script nonce="${nonce}">

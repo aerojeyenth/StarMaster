@@ -19,6 +19,8 @@ export type LayoutMeta = {
   liveSubscribe?: boolean;
   datastarIntl?: boolean;
   highlightJs?: boolean;
+  /** Extra stylesheets loaded after shared `styles.css` (page-only CSS). */
+  pageStyles?: ("architecture" | "analytics")[];
 };
 
 export type PageModule<TData> = {

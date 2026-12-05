@@ -41,8 +41,13 @@ export function r2KeysToCdnUrls(keys: string[]): string[] {
     const url = r2KeyToCdnUrl(key);
     if (!url) continue;
     urls.push(url);
-    // HTML uses `?v=` on styles.css; CF caches that URL separately from the bare path.
-    if (key === "static/styles.css" && STYLES_CACHE_VERSION) {
+    // HTML uses `?v=` on CSS; CF caches that URL separately from the bare path.
+    if (
+      (key === "static/styles.css" ||
+        key === "static/architecture.css" ||
+        key === "static/analytics.css") &&
+      STYLES_CACHE_VERSION
+    ) {
       urls.push(`${url}?v=${encodeURIComponent(STYLES_CACHE_VERSION)}`);
     }
   }

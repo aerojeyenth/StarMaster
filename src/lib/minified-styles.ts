@@ -3,8 +3,12 @@ import { join } from "node:path";
 import { transform } from "lightningcss";
 import { writeStaticSidecars } from "./static-sidecars";
 
-/** Set `STYLES_MINIFY=0` to serve raw `public/styles.css` (e.g. debugging in Network tab). */
-const STYLES_PATH = join(import.meta.dir, "../../public/styles.css");
+/** Set `STYLES_MINIFY=0` to serve raw public CSS (e.g. debugging in Network tab). */
+export const MINIFIED_STYLESHEETS = ["styles.css", "architecture.css", "analytics.css"] as const;
+
+export type MinifiedStylesheet = (typeof MINIFIED_STYLESHEETS)[number];
+
+const PUBLIC_DIR = join(import.meta.dir, "../../public");
 
 type StylesCache = {
   mtimeMs: number;
@@ -12,7 +16,11 @@ type StylesCache = {
   etag: string;
 };
 
-let cache: StylesCache | undefined;
+const caches = new Map<MinifiedStylesheet, StylesCache>();
+
+function stylesheetPath(file: MinifiedStylesheet): string {
+  return join(PUBLIC_DIR, file);
+}
 
 function finalizeCssBody(code: Uint8Array, mtimeMs: number): StylesCache {
   return { mtimeMs, body: code, etag: etagFor(code, mtimeMs) };
@@ -23,51 +31,61 @@ function etagFor(body: Uint8Array, mtimeMs: number): string {
   return `W/"${mtimeMs}-${body.length}-${digest}"`;
 }
 
-async function rawStylesBytes(): Promise<{ body: Uint8Array; mtimeMs: number }> {
-  const file = Bun.file(STYLES_PATH);
-  const { mtimeMs } = await stat(STYLES_PATH);
-  const body = new Uint8Array(await file.arrayBuffer());
+async function rawStylesBytes(
+  file: MinifiedStylesheet,
+): Promise<{ body: Uint8Array; mtimeMs: number }> {
+  const path = stylesheetPath(file);
+  const fileHandle = Bun.file(path);
+  const { mtimeMs } = await stat(path);
+  const body = new Uint8Array(await fileHandle.arrayBuffer());
   return { body, mtimeMs };
 }
 
-async function rebuildCache(): Promise<void> {
-  const { body: raw, mtimeMs } = await rawStylesBytes();
+async function rebuildCache(file: MinifiedStylesheet): Promise<void> {
+  const { body: raw, mtimeMs } = await rawStylesBytes(file);
 
   if (process.env.STYLES_MINIFY === "0") {
-    cache = finalizeCssBody(raw, mtimeMs);
-    await writeStaticSidecars("styles.css", cache.body);
+    const next = finalizeCssBody(raw, mtimeMs);
+    caches.set(file, next);
+    await writeStaticSidecars(file, next.body);
     return;
   }
 
   try {
     const result = transform({
-      filename: "styles.css",
+      filename: file,
       code: raw,
       minify: true,
     });
     for (const warning of result.warnings) {
-      console.warn(`[styles.css] ${warning.message}`);
+      console.warn(`[${file}] ${warning.message}`);
     }
-    cache = finalizeCssBody(result.code, mtimeMs);
-    await writeStaticSidecars("styles.css", cache.body);
+    const next = finalizeCssBody(result.code, mtimeMs);
+    caches.set(file, next);
+    await writeStaticSidecars(file, next.body);
   } catch (error) {
-    console.error("[styles.css] minify failed, serving raw:", error);
-    cache = finalizeCssBody(raw, mtimeMs);
-    await writeStaticSidecars("styles.css", cache.body);
+    console.error(`[${file}] minify failed, serving raw:`, error);
+    const next = finalizeCssBody(raw, mtimeMs);
+    caches.set(file, next);
+    await writeStaticSidecars(file, next.body);
   }
 }
 
-export async function getMinifiedStylesCss(): Promise<{
+export async function getMinifiedStylesCss(
+  file: MinifiedStylesheet = "styles.css",
+): Promise<{
   body: Uint8Array<ArrayBuffer>;
   etag: string;
 }> {
-  const { mtimeMs } = await stat(STYLES_PATH);
-  if (!cache || cache.mtimeMs !== mtimeMs) {
-    await rebuildCache();
+  const path = stylesheetPath(file);
+  const { mtimeMs } = await stat(path);
+  const cached = caches.get(file);
+  if (!cached || cached.mtimeMs !== mtimeMs) {
+    await rebuildCache(file);
   }
-  const hit = cache;
+  const hit = caches.get(file);
   if (!hit) {
-    throw new Error("styles cache missing after rebuild");
+    throw new Error(`${file} cache missing after rebuild`);
   }
   // Copy so Hono's body() gets a Uint8Array backed by a plain ArrayBuffer.
   const body = new Uint8Array(hit.body.byteLength);

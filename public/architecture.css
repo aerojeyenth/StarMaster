@@ -1,0 +1,1238 @@
+/* /architecture — system overview (layout aligned with /analytics) */
+.architecture-page {
+  box-sizing: border-box;
+  max-inline-size: min(76rem, 100%);
+  margin-inline: auto;
+  padding-block: clamp(1rem, 2vw, 1.75rem) 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 2.5vw, 1.75rem);
+  font-family: var(--font-sans);
+}
+
+.architecture-hero {
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(
+      85% 110% at 0% 0%,
+      color-mix(in srgb, var(--accent2) 12%, transparent),
+      transparent 50%
+    ),
+    radial-gradient(
+      70% 90% at 100% 100%,
+      color-mix(in srgb, var(--accent1) 10%, transparent),
+      transparent 55%
+    ),
+    var(--surface);
+  box-shadow: var(--shadow-md);
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (min-width: 52rem) {
+  .architecture-hero {
+    padding: var(--space-7) var(--space-6);
+    grid-template-columns: 1fr minmax(12rem, 22rem);
+    align-items: center;
+  }
+}
+
+.architecture-hero-copy {
+  min-inline-size: 0;
+}
+
+.architecture-eyebrow {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent1);
+}
+
+.architecture-hero h1 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.35rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+  color: var(--fg);
+}
+
+.architecture-hero-lede {
+  margin: 0;
+  max-inline-size: 40rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.architecture-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-tag {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--accent1) 28%, var(--border));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent1) 6%, var(--surface));
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-strong);
+}
+
+.architecture-hero-diagram {
+  padding: var(--space-4);
+  border: 1px dashed color-mix(in srgb, var(--border) 80%, var(--accent1));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
+}
+
+.architecture-hero-diagram-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.architecture-hero-diagram-node {
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.architecture-hero-diagram-node--accent {
+  border-color: color-mix(in srgb, var(--accent1) 40%, var(--border));
+  color: var(--accent1);
+  background: color-mix(in srgb, var(--accent1) 8%, var(--surface));
+}
+
+.architecture-hero-diagram-arrow {
+  color: var(--muted);
+  font-size: 0.75rem;
+  user-select: none;
+}
+
+/* Meme block: NextFaster hook chaos vs Datastar zen */
+.architecture-meme {
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-6) var(--space-5);
+  border: 2px solid color-mix(in srgb, var(--fg) 18%, var(--border));
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--error) 6%, transparent) 0%,
+      transparent 42%,
+      color-mix(in srgb, var(--accent1) 8%, transparent) 100%
+    ),
+    var(--surface-muted);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.architecture-meme-intro {
+  text-align: center;
+  max-inline-size: 42rem;
+  margin-inline: auto;
+}
+
+.architecture-meme-kicker {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--error) 70%, var(--fg));
+}
+
+.architecture-meme-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-serif);
+  font-size: clamp(1.15rem, 0.95rem + 0.9vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  color: var(--fg);
+}
+
+.architecture-meme-lede {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.architecture-meme-intro a {
+  color: var(--accent1);
+  font-weight: 600;
+  text-underline-offset: 0.15em;
+}
+
+.architecture-meme-intro a:hover {
+  text-decoration-thickness: 2px;
+}
+
+a.architecture-meme-label {
+  text-decoration: none;
+}
+
+a.architecture-meme-label:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.architecture-meme-arena {
+  display: grid;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+@media (min-width: 48rem) {
+  .architecture-meme-arena {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+.architecture-meme-side {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-block-size: 12rem;
+}
+
+.architecture-meme-side--chaos {
+  border: 2px dashed color-mix(in srgb, var(--error) 45%, var(--border));
+  background: color-mix(in srgb, var(--error) 4%, var(--surface));
+  transform: rotate(-0.35deg);
+  box-shadow: 3px 4px 0 color-mix(in srgb, var(--error) 22%, transparent);
+}
+
+.architecture-meme-side--zen {
+  border: 2px solid color-mix(in srgb, var(--accent1) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent1) 7%, var(--surface));
+  transform: rotate(0.25deg);
+  box-shadow: 3px 4px 0 color-mix(in srgb, var(--accent1) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .architecture-meme-side--chaos {
+    animation: architecture-meme-wobble 6s ease-in-out infinite;
+  }
+}
+
+@keyframes architecture-meme-wobble {
+  0%,
+  100% {
+    transform: rotate(-0.35deg);
+  }
+  50% {
+    transform: rotate(0.45deg);
+  }
+}
+
+.architecture-meme-side-head {
+  margin: 0;
+}
+
+.architecture-meme-label {
+  display: inline-block;
+  margin-block-end: var(--space-2);
+  padding: 0.25rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.architecture-meme-label--pain {
+  background: color-mix(in srgb, var(--error) 14%, var(--surface));
+  color: var(--error);
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+}
+
+.architecture-meme-label--calm {
+  background: color-mix(in srgb, var(--accent1) 12%, var(--surface));
+  color: var(--accent1);
+  border: 1px solid color-mix(in srgb, var(--accent1) 35%, transparent);
+}
+
+.architecture-meme-caption {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.architecture-meme-tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-meme-chip {
+  padding: 0.28rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--fg) 20%, var(--border));
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  box-shadow: 1px 1px 0 color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.architecture-meme-chip:nth-child(3n) {
+  transform: rotate(-2deg);
+}
+
+.architecture-meme-chip:nth-child(4n) {
+  transform: rotate(1.5deg);
+}
+
+.architecture-meme-chip:nth-child(5n) {
+  transform: rotate(-1deg);
+}
+
+.architecture-meme-chip--directive {
+  border-color: color-mix(in srgb, var(--error) 50%, var(--border));
+  background: color-mix(in srgb, var(--error) 8%, var(--surface));
+  color: var(--error);
+}
+
+.architecture-meme-chip--datastar {
+  border-color: color-mix(in srgb, var(--accent1) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent1) 12%, var(--surface));
+  color: var(--accent1);
+  font-size: 0.75rem;
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--accent1) 20%, transparent);
+}
+
+.architecture-meme-zen-directive {
+  margin: 0;
+  text-align: center;
+}
+
+.architecture-meme-chip--infra {
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.architecture-meme-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: var(--space-2);
+}
+
+@media (min-width: 48rem) {
+  .architecture-meme-vs {
+    padding-block: 0;
+  }
+}
+
+.architecture-meme-vs-ring {
+  display: grid;
+  place-items: center;
+  inline-size: 3.25rem;
+  block-size: 3.25rem;
+  border: 3px solid var(--fg);
+  border-radius: 50%;
+  background: var(--bg);
+  font-family: var(--font-serif);
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: lowercase;
+  color: var(--fg);
+  box-shadow: var(--shadow-sm);
+  rotate: -8deg;
+}
+
+.architecture-meme-zen-core {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+}
+
+.architecture-meme-zen-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.architecture-meme-zen-brand:hover {
+  background: color-mix(in srgb, var(--accent1) 8%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent1) 22%, transparent);
+  transform: translateY(-1px);
+}
+
+.architecture-meme-zen-brand:focus-visible {
+  outline: 2px solid var(--accent1);
+  outline-offset: 3px;
+}
+
+.architecture-meme-zen-logo {
+  display: block;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent1) 25%, transparent));
+}
+
+.architecture-meme-zen-word {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--accent1);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--accent1) 35%, transparent);
+}
+
+.architecture-meme-zen-link-hint {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent1) 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.architecture-meme-zen-equals {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 300;
+  color: var(--muted);
+}
+
+.architecture-meme-zen-rest {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.architecture-meme-zen-list {
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.architecture-meme-zen-list li + li {
+  margin-block-start: 0.35rem;
+}
+
+.architecture-meme-footnote {
+  margin: 0;
+  margin-block-start: auto;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.architecture-meme-footnote--chaos {
+  font-style: italic;
+}
+
+.architecture-meme-footnote--zen code {
+  font-size: 0.85em;
+}
+
+.architecture-meme-punchline {
+  margin: 0;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px dashed var(--border);
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.architecture-meme-truth {
+  padding: var(--space-4) var(--space-4);
+  border: 2px solid color-mix(in srgb, var(--accent1) 28%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent1) 4%, var(--surface));
+}
+
+.architecture-meme-truth-title {
+  margin: 0 0 var(--space-3);
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.architecture-meme-truth-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 40rem) {
+  .architecture-meme-truth-body {
+    grid-template-columns: 1fr 1.35fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
+}
+
+.architecture-meme-truth-line {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.architecture-meme-truth-line--lie {
+  border: 1px dashed color-mix(in srgb, var(--error) 40%, var(--border));
+  background: color-mix(in srgb, var(--error) 5%, var(--surface));
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.architecture-meme-truth-line--fact {
+  border: 1px solid color-mix(in srgb, var(--accent1) 35%, var(--border));
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.architecture-meme-truth-label {
+  display: block;
+  margin-block-end: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.architecture-meme-truth-line--lie .architecture-meme-truth-label {
+  color: color-mix(in srgb, var(--error) 75%, var(--fg));
+}
+
+.architecture-meme-truth-line--fact .architecture-meme-truth-label {
+  color: var(--accent1);
+}
+
+.architecture-meme-truth-kicker {
+  margin: var(--space-3) 0 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px dashed var(--border);
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.architecture-js-compare {
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.architecture-js-compare-head {
+  text-align: center;
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}
+
+.architecture-js-compare-head h2 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 1.05rem + 1vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: var(--fg);
+}
+
+.architecture-js-compare-lede {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.architecture-js-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.architecture-js-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.architecture-js-bar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.architecture-js-bar-name {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-strong);
+}
+
+.architecture-js-bar-row--next .architecture-js-bar-name {
+  color: color-mix(in srgb, var(--error) 85%, var(--fg));
+}
+
+.architecture-js-bar-row--star .architecture-js-bar-name {
+  color: var(--accent1);
+}
+
+.architecture-js-bar-stat {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.architecture-js-bar-stat strong {
+  color: var(--text-strong);
+  font-weight: 700;
+}
+
+.architecture-js-bar-track {
+  block-size: 1.35rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.architecture-js-bar-fill {
+  display: block;
+  block-size: 100%;
+  inline-size: var(--bar-fill, 0%);
+  border-radius: inherit;
+  transition: inline-size 0.4s ease;
+}
+
+.architecture-js-bar-row--next .architecture-js-bar-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--error) 70%, #f4a261),
+    color-mix(in srgb, var(--error) 45%, transparent)
+  );
+}
+
+.architecture-js-bar-row--star .architecture-js-bar-fill {
+  background: linear-gradient(
+    90deg,
+    var(--accent1),
+    color-mix(in srgb, var(--accent1) 55%, var(--accent2))
+  );
+}
+
+.architecture-js-bar-quip {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.architecture-js-ratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 2px dashed color-mix(in srgb, var(--accent1) 35%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent1) 5%, var(--surface-muted));
+  text-align: center;
+}
+
+.architecture-js-ratio-badge {
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 800;
+  font-style: italic;
+  color: var(--accent1);
+  line-height: 1;
+}
+
+.architecture-js-ratio p {
+  margin: 0;
+  flex: 1 1 14rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.architecture-js-prefetch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.architecture-js-prefetch-title {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.architecture-compare-grid--prefetch {
+  margin-block-end: 0;
+}
+
+.architecture-compare-grid--prefetch h4.architecture-vs-heading {
+  margin: 0 0 var(--space-3);
+  font-size: 0.8125rem;
+}
+
+.architecture-js-prefetch-punch {
+  margin: 0;
+  text-align: center;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.architecture-js-compare-footnote {
+  margin: 0;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.architecture-js-compare-footnote a {
+  color: var(--accent1);
+  font-weight: 500;
+}
+
+.architecture-tabs-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.architecture-tab-btn {
+  flex: 1 1 auto;
+  min-inline-size: 6.5rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.architecture-tab-btn:hover {
+  color: var(--accent1);
+  background: var(--surface);
+}
+
+.architecture-tab-btn[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--accent1) 35%, var(--border));
+  background: var(--surface);
+  color: var(--accent1);
+  box-shadow: var(--shadow-sm);
+}
+
+.architecture-tabpanels {
+  min-inline-size: 0;
+}
+
+.architecture-tab-panel {
+  padding: clamp(var(--space-4), 2.5vw, var(--space-5));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.architecture-tab-title {
+  margin: 0 0 var(--space-4);
+  font-size: clamp(1.05rem, 0.95rem + 0.35vw, 1.25rem);
+  font-weight: 600;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.architecture-lead {
+  margin: 0 0 var(--space-4);
+  max-inline-size: 42rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.architecture-footnote {
+  margin: var(--space-4) 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.architecture-footnote a {
+  color: var(--accent1);
+  font-weight: 500;
+}
+
+.architecture-compare-grid {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+@media (min-width: 40rem) {
+  .architecture-compare-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+.architecture-vs-card {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.architecture-vs-card--accent {
+  border-color: color-mix(in srgb, var(--accent1) 32%, var(--border));
+  background: color-mix(in srgb, var(--accent1) 5%, var(--surface));
+}
+
+.architecture-vs-heading {
+  margin: 0 0 var(--space-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent1);
+}
+
+.architecture-prose--plain {
+  padding-inline-start: 1.1rem;
+}
+
+.architecture-mini-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+  padding: var(--space-4);
+  border: 1px dashed color-mix(in srgb, var(--border) 80%, var(--accent1));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface-muted) 75%, transparent);
+}
+
+.architecture-mini-diagram-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 36rem) {
+  .architecture-mini-diagram-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+}
+
+.architecture-mini-label {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-inline-size: 5.5rem;
+}
+
+.architecture-mini-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.architecture-mini-track--accent {
+  color: var(--accent1);
+}
+
+.architecture-mini-track span:not([aria-hidden]) {
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.architecture-mini-track--accent span:not([aria-hidden]) {
+  border-color: color-mix(in srgb, var(--accent1) 35%, var(--border));
+}
+
+.architecture-hero-diagram--inset {
+  margin-block-start: var(--space-4);
+}
+
+.architecture-subhead {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent1);
+}
+
+.architecture-lead--tight {
+  margin-block-end: var(--space-3);
+}
+
+.architecture-code-duo {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+@media (min-width: 48rem) {
+  .architecture-code-duo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+.architecture-code-col {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.architecture-code-label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.architecture-code-label code {
+  font-size: 1em;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.architecture-code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface-muted) 90%, var(--surface));
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--fg);
+  tab-size: 2;
+}
+
+.architecture-code code {
+  font-family: inherit;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.architecture-page pre.architecture-code.hljs > code.hljs {
+  padding: 0;
+  background: transparent;
+}
+
+.architecture-panel {
+  padding: clamp(var(--space-4), 2.5vw, var(--space-5));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.architecture-panel-head {
+  margin-block-end: var(--space-4);
+}
+
+.architecture-panel-kicker {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.architecture-panel h2 {
+  margin: 0;
+  font-size: clamp(1.05rem, 0.95rem + 0.35vw, 1.2rem);
+  font-weight: 600;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.architecture-stack-dl {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 40rem) {
+  .architecture-stack-dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+.architecture-stack-row {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.architecture-stack-row dt {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent1);
+}
+
+.architecture-stack-row dd {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--fg);
+}
+
+.architecture-flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+  counter-reset: arch-flow;
+}
+
+@media (min-width: 56rem) {
+  .architecture-flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .architecture-flow-step:not(:last-child) {
+    border-inline-end: 1px dashed color-mix(in srgb, var(--accent1) 35%, var(--border));
+    padding-inline-end: var(--space-3);
+    margin-inline-end: var(--space-1);
+  }
+}
+
+.architecture-flow-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface-muted) 85%, var(--surface));
+  counter-increment: arch-flow;
+}
+
+.architecture-flow-step::before {
+  content: counter(arch-flow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.65rem;
+  block-size: 1.65rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent1) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent1) 10%, var(--surface));
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent1);
+  flex-shrink: 0;
+}
+
+@media (min-width: 56rem) {
+  .architecture-flow-step {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding: var(--space-2) var(--space-2) 0;
+  }
+}
+
+.architecture-flow-step p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.architecture-panel--flow {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent1) 5%, var(--surface)),
+    var(--surface) 45%
+  );
+}
+
+.architecture-bento {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 48rem) {
+  .architecture-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.architecture-panel--wide {
+  grid-column: 1 / -1;
+}
+
+.architecture-prose {
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--fg);
+}
+
+.architecture-prose li + li {
+  margin-block-start: var(--space-2);
+}
+
+.architecture-panel code,
+.architecture-hero-lede code {
+  font-size: 0.88em;
+  font-family: var(--font-mono);
+}
+
+.architecture-prose a {
+  color: var(--accent1);
+  font-weight: 500;
+}
+
+.architecture-credits {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border);
+}
+
+.architecture-credits p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.architecture-credits a {
+  color: var(--accent1);
+}

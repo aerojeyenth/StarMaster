@@ -1,10 +1,11 @@
 import type { Hono } from "hono";
 import type { AppVariables } from "@/lib/auth";
-import { getMinifiedStylesCss } from "@/lib/minified-styles";
+import { getMinifiedStylesCss, MINIFIED_STYLESHEETS } from "@/lib/minified-styles";
 import { type PrecompressedAssetKey, servePrecompressed } from "@/lib/precompressed";
 
 const CACHE_DAY = "public, max-age=86400, stale-while-revalidate=604800";
 const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
+const CACHE_STYLES = "public, max-age=60, must-revalidate";
 
 const PRECOMPRESSED_SCRIPTS: { path: PrecompressedAssetKey; cacheControl: string }[] = [
   { path: "datastar.js", cacheControl: CACHE_IMMUTABLE },
@@ -18,16 +19,18 @@ const PRECOMPRESSED_SCRIPTS: { path: PrecompressedAssetKey; cacheControl: string
 const publicDir = `${import.meta.dir}/../../public`;
 
 export function registerStaticAssets(app: Hono<{ Variables: AppVariables }>): void {
-  app.get("/styles.css", async (c) => {
-    const { body, etag } = await getMinifiedStylesCss();
-    const res = await servePrecompressed(c, "styles.css", {
-      contentType: "text/css; charset=utf-8",
-      cacheControl: "public, max-age=60, must-revalidate",
-      etag,
-      rawBody: body,
+  for (const stylesheet of MINIFIED_STYLESHEETS) {
+    app.get(`/${stylesheet}`, async (c) => {
+      const { body, etag } = await getMinifiedStylesCss(stylesheet);
+      const res = await servePrecompressed(c, stylesheet, {
+        contentType: "text/css; charset=utf-8",
+        cacheControl: CACHE_STYLES,
+        etag,
+        rawBody: body,
+      });
+      return res ?? c.notFound();
     });
-    return res ?? c.notFound();
-  });
+  }
 
   for (const { path, cacheControl } of PRECOMPRESSED_SCRIPTS) {
     app.get(`/${path}`, async (c) => {

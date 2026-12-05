@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { isValidWebpCacheName } from "../src/lib/image-transform";
-import { getMinifiedStylesCss } from "../src/lib/minified-styles";
+import { getMinifiedStylesCss, MINIFIED_STYLESHEETS } from "../src/lib/minified-styles";
 import { IMAGE_CACHE_DIR } from "../src/lib/paths";
 import { cdnPurgeEnabled, purgeCdnUrls, r2KeysToCdnUrls } from "./cf-purge-cache";
 
@@ -128,17 +128,19 @@ async function syncStatic(): Promise<SyncSectionResult> {
   let fail = 0;
   const putKeys: string[] = [];
 
-  try {
-    const { body } = await getMinifiedStylesCss();
-    const key = "static/styles.css";
-    const result = await putIfChanged(key, body, "text/css; charset=utf-8");
-    if (result === "put") {
-      put++;
-      putKeys.push(key);
-    } else skip++;
-  } catch (error) {
-    fail++;
-    console.error("[sync-r2] styles.css:", error);
+  for (const stylesheet of MINIFIED_STYLESHEETS) {
+    try {
+      const { body } = await getMinifiedStylesCss(stylesheet);
+      const key = `static/${stylesheet}`;
+      const result = await putIfChanged(key, body, "text/css; charset=utf-8");
+      if (result === "put") {
+        put++;
+        putKeys.push(key);
+      } else skip++;
+    } catch (error) {
+      fail++;
+      console.error(`[sync-r2] ${stylesheet}:`, error);
+    }
   }
 
   for (const name of STATIC_FILES) {

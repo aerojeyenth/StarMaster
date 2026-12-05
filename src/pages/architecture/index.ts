@@ -12,6 +12,7 @@ export const architectureModule: PageModule<Record<string, never>> = {
     withSidebar: false,
     liveSubscribe: false,
     highlightJs: true,
+    pageStyles: ["architecture"],
   }),
   Page: () => ArchitecturePage(),
 };

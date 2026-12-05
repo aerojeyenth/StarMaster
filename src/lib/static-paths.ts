@@ -1,6 +1,8 @@
 /** URL paths served as bundled JS/CSS/SVG from `src/index.ts` (not API). */
 export const STATIC_ASSET_PATHS = new Set([
   "/styles.css",
+  "/architecture.css",
+  "/analytics.css",
   "/datastar.js",
   "/datastar-persist-scroll.js",
   "/datastar-intl.js",
