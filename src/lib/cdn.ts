@@ -66,14 +66,25 @@ export function appOrigin(): string {
   return STARMASTER_APP_ORIGINS[0];
 }
 
+/** Absolute canonical URL for a request path (query string stripped). */
+export function canonicalUrl(pathname = "/"): string {
+  const origin = appOrigin();
+  if (!pathname || pathname === "/") return origin;
+  const path = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  return `${origin}${path.replace(/\/+$/, "") || ""}`;
+}
+
 /**
- * Absolute URL for a `public/` asset. Uses CDN base when set; otherwise `APP_ORIGIN`.
- * Required for Open Graph / Twitter image tags (crawlers reject relative paths).
+ * Absolute same-origin URL for a file served by the Hono app (never the static CDN).
+ * Open Graph / Twitter crawlers are unreliable with cross-origin CDN image URLs.
  */
 export function absoluteStaticSrc(file: string, version?: string): string {
-  const src = staticSrc(file, version);
-  if (/^https?:\/\//i.test(src)) return src;
-  return `${appOrigin()}${src.startsWith("/") ? src : `/${src}`}`;
+  const name = file.startsWith("/") ? file.slice(1) : file;
+  const path = `/${name}`;
+  const withVersion = version
+    ? `${path}${path.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`
+    : path;
+  return `${appOrigin()}${withVersion}`;
 }
 
 /** Latin WOFF2 on the app origin (same site as HTML for browser font cache). */

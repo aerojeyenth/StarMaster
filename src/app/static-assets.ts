@@ -74,6 +74,34 @@ export function registerStaticAssets(app: Hono<{ Variables: AppVariables }>): vo
     });
   });
 
+  /** Site-wide Open Graph / Twitter card image — always from the app origin, not CDN. */
+  app.get("/og.png", async (c) => {
+    const file = Bun.file(`${publicDir}/og.png`);
+    if (!(await file.exists())) return c.notFound();
+    return c.body(file, 200, {
+      "Content-Type": "image/png",
+      "Cache-Control": CACHE_DAY,
+    });
+  });
+
+  app.get("/apple-touch-icon.png", async (c) => {
+    const file = Bun.file(`${publicDir}/apple-touch-icon.png`);
+    if (!(await file.exists())) return c.notFound();
+    return c.body(file, 200, {
+      "Content-Type": "image/png",
+      "Cache-Control": CACHE_IMMUTABLE,
+    });
+  });
+
+  app.get("/site.webmanifest", async (c) => {
+    const file = Bun.file(`${publicDir}/site.webmanifest`);
+    if (!(await file.exists())) return c.notFound();
+    return c.body(file, 200, {
+      "Content-Type": "application/manifest+json; charset=utf-8",
+      "Cache-Control": CACHE_DAY,
+    });
+  });
+
   app.get("/fonts/:name", async (c) => {
     const name = c.req.param("name");
     if (!/^[a-z0-9.-]+\.woff2$/i.test(name)) return c.notFound();

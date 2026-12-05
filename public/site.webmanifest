@@ -1,0 +1,24 @@
+{
+  "name": "StarMaster",
+  "short_name": "StarMaster",
+  "description": "Explore a million-SKU open-source catalog—server-rendered shelves, live cart and search. Built with Hono, Bun, and Datastar.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e8e6e0",
+  "theme_color": "#1a5552",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

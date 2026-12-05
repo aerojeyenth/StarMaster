@@ -68,6 +68,7 @@ export function renderPage<TData>(
     layout({
       ...pageContext(c),
       ...meta,
+      canonicalPath: c.req.path,
       body,
     }),
     status,

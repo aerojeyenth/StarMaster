@@ -4,6 +4,7 @@ import type { AuthUser } from "../../lib/auth";
 import {
   absoluteStaticSrc,
   appOrigin,
+  canonicalUrl,
   cdnPreconnectOrigins,
   highlightJsCdnAsset,
   highlightJsThemeStylesheet,
@@ -26,6 +27,8 @@ import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 export type LayoutOpts = {
   title?: string;
   description?: string;
+  /** Request pathname for `<link rel="canonical">` / `og:url` (defaults to `/`). */
+  canonicalPath?: string;
   user: AuthUser | null;
   tabId: string;
   pageInstanceId: string;
@@ -64,6 +67,22 @@ export function layout(opts: LayoutOpts) {
     ? `${opts.title} | StarMaster`
     : "StarMaster — fast open-source catalog with 1M+ products";
   const description = opts.description ?? DEFAULT_META_DESCRIPTION;
+  const canonical = canonicalUrl(opts.canonicalPath ?? "/");
+  const origin = appOrigin();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: canonical,
+    isPartOf: {
+      "@type": "WebSite",
+      name: "StarMaster",
+      url: origin,
+      description: DEFAULT_META_DESCRIPTION,
+      inLanguage: "en-US",
+    },
+  };
   const logoOnlyHeader = opts.logoOnlyHeader === true;
   const withSidebar = opts.withSidebar !== false;
   const categoryNav = !logoOnlyHeader;
@@ -111,21 +130,34 @@ export function layout(opts: LayoutOpts) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8e6e0" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0d" />
   <meta name="description" content="${description}" />
   <title>${title}</title>
+  <link rel="canonical" href="${canonical}" />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="StarMaster" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${description}" />
-  <meta property="og:url" content="${appOrigin()}" />
+  <meta property="og:url" content="${canonical}" />
   <meta property="og:image" content="${absoluteStaticSrc("og.png")}" />
+  <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="${title}" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@aerojeyenth" />
   <meta name="twitter:title" content="${title}" />
   <meta name="twitter:description" content="${description}" />
   <meta name="twitter:image" content="${absoluteStaticSrc("og.png")}" />
+  <meta name="twitter:image:alt" content="${title}" />
   <link rel="icon" href="${staticSrc("favicon.svg")}" type="image/svg+xml" sizes="any" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <script type="application/ld+json" nonce="${nonce}">
+    ${raw(JSON.stringify(jsonLd))}
+  </script>
   <script type="importmap" nonce="${nonce}">
     ${raw(
       JSON.stringify({
