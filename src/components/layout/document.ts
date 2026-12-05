@@ -24,22 +24,6 @@ import { Footer } from "./footer";
 import { Header } from "./header";
 import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 
-/** Same-origin primary-button navigation on mousedown when `$fast_nav` is on. */
-const FAST_NAV_MOUSEDOWN = [
-  "if (!$fast_nav || evt.button !== 0 || evt.metaKey || evt.ctrlKey || evt.shiftKey || evt.altKey) return;",
-  "const from = evt.target instanceof Element ? evt.target : evt.target?.parentElement;",
-  'const a = from?.closest?.("a[href]");',
-  'if (!a || a.hasAttribute("download") || a.hasAttribute("data-no-fast-nav")) return;',
-  'if (a.target && a.target !== "_self") return;',
-  "let url;",
-  "try { url = new URL(a.href, location.href) } catch (e) { return }",
-  "if (url.origin !== location.origin) return;",
-  "if (url.pathname === location.pathname && url.search === location.search && url.hash) return;",
-  "evt.preventDefault();",
-  'a.addEventListener("click", (e) => e.preventDefault(), { capture: true, once: true });',
-  "location.assign(a.href)",
-].join(" ");
-
 export type LayoutOpts = {
   title?: string;
   description?: string;
@@ -109,14 +93,7 @@ export function layout(opts: LayoutOpts) {
   );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const fastNavRead = `try { $fast_nav = localStorage.getItem('starmaster_nav') !== 'click' } catch (e) {}`;
-  const initExpr = liveSubscribe ? `${fastNavRead}; @get('${livePath}')` : fastNavRead;
-  const fastNavSignalAttr = raw(`data-signals:fast_nav__ifmissing="true"`);
-  const initAttr = raw(`data-init="${initExpr}"`);
-  const fastNavMousedownAttr = raw(`data-on:mousedown__window='${FAST_NAV_MOUSEDOWN}'`);
-  const fastNavStorageAttr = raw(
-    `data-on:storage__window='if (evt.key === "starmaster_nav") $fast_nav = evt.newValue !== "click"'`,
-  );
+  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -339,14 +316,12 @@ export function layout(opts: LayoutOpts) {
     }
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
+  <script src="${staticSrc("mousedown-nav.js", "3")}" defer></script>
 </head>
 <body
   ${tabIdAttr}
   ${pageInstanceAttr}
-  ${fastNavSignalAttr}
-  ${initAttr}
-  ${fastNavMousedownAttr}
-  ${fastNavStorageAttr}
+  ${liveSseAttr}
 >
   <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
   ${Header(opts.user, opts.cartCount, categoryNav, logoOnlyHeader)}
