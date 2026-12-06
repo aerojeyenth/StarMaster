@@ -7,6 +7,7 @@ const PRECOMPRESSED_DIR = join(import.meta.dir, "../../public/precompressed");
 
 export type PrecompressedAssetKey =
   | "analytics-globe.js"
+  | "critical.css"
   | "styles.css"
   | "architecture.css"
   | "analytics.css"

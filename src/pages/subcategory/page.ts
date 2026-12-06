@@ -22,13 +22,7 @@ export function SubcategoryPage(
           ? html`
             <div class="product-grid">
               ${products.map((p, i) =>
-                ProductCard(
-                  p,
-                  categorySlug,
-                  subcategory.slug,
-                  i < 12 ? "eager" : "lazy",
-                  i === 0 ? "high" : undefined,
-                ),
+                ProductCard(p, categorySlug, subcategory.slug, i < 4 ? "eager" : "lazy"),
               )}
             </div>
           `

@@ -58,11 +58,7 @@ export function HomePage(
             <div class="category-grid">
               ${collection.categories.map((category) => {
                 const index = imageCount++;
-                return CategoryTile(
-                  category,
-                  index < 8 ? "eager" : "lazy",
-                  index === 0 ? "high" : undefined,
-                );
+                return CategoryTile(category, index < 4 ? "eager" : "lazy");
               })}
             </div>
           </section>

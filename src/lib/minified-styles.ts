@@ -5,6 +5,7 @@ import { writeStaticSidecars } from "./static-sidecars";
 
 /** Set `STYLES_MINIFY=0` to serve raw public CSS (e.g. debugging in Network tab). */
 export const MINIFIED_STYLESHEETS = [
+  "critical.css",
   "styles.css",
   "architecture.css",
   "analytics.css",
@@ -18,6 +19,7 @@ export const MINIFIED_STYLESHEETS = [
 export type MinifiedStylesheet = (typeof MINIFIED_STYLESHEETS)[number];
 
 const PUBLIC_DIR = join(import.meta.dir, "../../public");
+const textDecoder = new TextDecoder();
 
 type StylesCache = {
   mtimeMs: number;
@@ -26,12 +28,21 @@ type StylesCache = {
 };
 
 const caches = new Map<MinifiedStylesheet, StylesCache>();
+/** Minified critical CSS for inlining in HTML (updated when `critical.css` rebuilds). */
+let criticalCssText = "";
 
 function stylesheetPath(file: MinifiedStylesheet): string {
   return join(PUBLIC_DIR, file);
 }
 
-function finalizeCssBody(code: Uint8Array, mtimeMs: number): StylesCache {
+function finalizeCssBody(
+  file: MinifiedStylesheet,
+  code: Uint8Array,
+  mtimeMs: number,
+): StylesCache {
+  if (file === "critical.css") {
+    criticalCssText = textDecoder.decode(code);
+  }
   return { mtimeMs, body: code, etag: etagFor(code, mtimeMs) };
 }
 
@@ -54,7 +65,7 @@ async function rebuildCache(file: MinifiedStylesheet): Promise<void> {
   const { body: raw, mtimeMs } = await rawStylesBytes(file);
 
   if (process.env.STYLES_MINIFY === "0") {
-    const next = finalizeCssBody(raw, mtimeMs);
+    const next = finalizeCssBody(file, raw, mtimeMs);
     caches.set(file, next);
     await writeStaticSidecars(file, next.body);
     return;
@@ -69,12 +80,12 @@ async function rebuildCache(file: MinifiedStylesheet): Promise<void> {
     for (const warning of result.warnings) {
       console.warn(`[${file}] ${warning.message}`);
     }
-    const next = finalizeCssBody(result.code, mtimeMs);
+    const next = finalizeCssBody(file, result.code, mtimeMs);
     caches.set(file, next);
     await writeStaticSidecars(file, next.body);
   } catch (error) {
     console.error(`[${file}] minify failed, serving raw:`, error);
-    const next = finalizeCssBody(raw, mtimeMs);
+    const next = finalizeCssBody(file, raw, mtimeMs);
     caches.set(file, next);
     await writeStaticSidecars(file, next.body);
   }
@@ -100,4 +111,14 @@ export async function getMinifiedStylesCss(
   const body = new Uint8Array(hit.body.byteLength);
   body.set(hit.body);
   return { body, etag: hit.etag };
+}
+
+/** Warm minified CSS caches (especially critical CSS for HTML inlining). */
+export async function warmMinifiedStyles(): Promise<void> {
+  await Promise.all(MINIFIED_STYLESHEETS.map((file) => getMinifiedStylesCss(file)));
+}
+
+/** Sync accessor for inlined critical CSS; empty until `warmMinifiedStyles` / first rebuild. */
+export function getCriticalCssText(): string {
+  return criticalCssText;
 }

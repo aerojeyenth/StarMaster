@@ -29,6 +29,8 @@ export type LayoutMeta = {
     | "order-history"
     | "catalog-list"
   )[];
+  /** LCP candidate image URL for early `<link rel="preload" as="image">`. */
+  lcpImageUrl?: string;
 };
 
 export type PageModule<TData> = {

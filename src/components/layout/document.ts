@@ -12,6 +12,7 @@ import {
 } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
+import { getCriticalCssText } from "../../lib/minified-styles";
 import {
   categoriesNavPersistScroll,
   type PersistScrollTarget,
@@ -60,6 +61,8 @@ export type LayoutOpts = {
     | "order-history"
     | "catalog-list"
   )[];
+  /** LCP candidate image URL for early `<link rel="preload" as="image">`. */
+  lcpImageUrl?: string;
 };
 
 export function layout(opts: LayoutOpts) {
@@ -115,14 +118,25 @@ export function layout(opts: LayoutOpts) {
   const needsPersistScrollPlugin = persistScrollTargets.length > 0;
   const needsIntlPlugin = opts.datastarIntl === true;
   const pageStyles = opts.pageStyles ?? [];
-  const pageStylePreloads = pageStyles.map(
-    (name) =>
-      html`<link rel="preload" href="${staticSrc(`${name}.css`, STYLES_CACHE_VERSION)}" as="style" />`,
+  const stylesHref = staticSrc("styles.css", STYLES_CACHE_VERSION);
+  const pageStyleHrefs = pageStyles.map((name) =>
+    staticSrc(`${name}.css`, STYLES_CACHE_VERSION),
   );
-  const pageStyleLinks = pageStyles.map(
-    (name) =>
-      html`<link rel="stylesheet" href="${staticSrc(`${name}.css`, STYLES_CACHE_VERSION)}" />`,
+  const deferredStyleHrefs = [stylesHref, ...pageStyleHrefs];
+  const deferredStylePreloads = deferredStyleHrefs.map(
+    (href) =>
+      html`<link
+        rel="preload"
+        href="${href}"
+        as="style"
+        data-deferred-css
+      />`,
   );
+  const deferredStyleNoscript = deferredStyleHrefs.map(
+    (href) => html`<link rel="stylesheet" href="${href}" />`,
+  );
+  const criticalCss = getCriticalCssText();
+  const lcpImageUrl = opts.lcpImageUrl?.trim() || "";
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -213,24 +227,42 @@ export function layout(opts: LayoutOpts) {
     })();
     ${persistScrollTargets.length > 0 ? persistScrollHeadSnippet(persistScrollTargets) : raw("")}
   </script>
-  <link rel="preload" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" as="style" />
-  ${pageStylePreloads}
-  <link
-    rel="modulepreload"
-    href="${staticSrc(needsIntlPlugin ? "datastar-intl.js" : "datastar.js")}"
-    crossorigin
-  />
   ${
-    needsPersistScrollPlugin
+    criticalCss
+      ? html`<style>
+          ${raw(criticalCss)}
+        </style>`
+      : html`<link rel="stylesheet" href="${stylesHref}" />`
+  }
+  ${
+    lcpImageUrl
       ? html`<link
-          rel="modulepreload"
-          href="${staticSrc("datastar-persist-scroll.js")}"
-          crossorigin
+          rel="preload"
+          as="image"
+          href="${lcpImageUrl}"
+          fetchpriority="high"
         />`
       : raw("")
   }
-  <link rel="stylesheet" href="${staticSrc("styles.css", STYLES_CACHE_VERSION)}" />
-  ${pageStyleLinks}
+  ${
+    criticalCss
+      ? html`${deferredStylePreloads}
+          <script nonce="${nonce}">
+            (() => {
+              for (const link of document.querySelectorAll(
+                'link[rel="preload"][as="style"][data-deferred-css]',
+              )) {
+                link.rel = "stylesheet";
+              }
+            })();
+          </script>
+          <noscript>
+            ${deferredStyleNoscript}
+          </noscript>`
+      : html`${pageStyleHrefs.map(
+          (href) => html`<link rel="stylesheet" href="${href}" />`,
+        )}`
+  }
   ${
     opts.highlightJs === true
       ? html`<script nonce="${nonce}">

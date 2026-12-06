@@ -7,6 +7,7 @@ import type { AppVariables } from "@/lib/auth";
 import { type AuthUser, isRegisteredUser } from "@/lib/auth";
 import { breadcrumbsForProduct } from "@/lib/breadcrumbs";
 import { metaDescription } from "@/lib/html";
+import { imgSrc } from "@/lib/images";
 import { NotFoundPage } from "@/pages/not-found/page";
 import { ProductPage } from "./page";
 
@@ -55,6 +56,7 @@ export const productModule: PageModule<ProductData> = {
           liveProfile: "product",
           breadcrumbs: breadcrumbsForProduct(data.category, data.subcategory, data.product),
           pageStyles: ["product", "catalog-list"],
+          lcpImageUrl: imgSrc(data.product.image_url, { width: 128, quality: 80 }),
           ...collectionNavMeta(data.category),
         }
       : defaultNotFoundMeta(data.message),

@@ -1,5 +1,6 @@
 /** URL paths served as bundled JS/CSS/SVG from `src/index.ts` (not API). */
 export const STATIC_ASSET_PATHS = new Set([
+  "/critical.css",
   "/styles.css",
   "/architecture.css",
   "/analytics.css",

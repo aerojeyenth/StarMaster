@@ -36,7 +36,7 @@ export function CategoryPage(
                       alt=""
                       width="48"
                       height="48"
-                      loading="eager"
+                      loading="lazy"
                       decoding="async"
                     />
                     <span>${sc.name}</span>

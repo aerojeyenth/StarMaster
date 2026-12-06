@@ -3,6 +3,7 @@ import { startWalCheckpointWorker } from "@/db/checkpoint";
 import { startLifetimePageViewsFlush } from "@/lib/analytics";
 import { startGuestCleanup } from "@/lib/auth";
 import { imageCacheMissingCount, warmImageCacheFromDisk } from "@/lib/image-transform";
+import { warmMinifiedStyles } from "@/lib/minified-styles";
 import { ensureDataDirs } from "@/lib/paths";
 import "@/db/client";
 
@@ -33,6 +34,7 @@ export async function bootApplication(): Promise<void> {
   startGuestCleanup();
   startLifetimePageViewsFlush();
   warmCatalogCache();
+  await warmMinifiedStyles();
   await warmImageCacheIfNeeded();
   startWalCheckpointWorker();
 }
