@@ -1,6 +1,23 @@
 import { html, raw } from "hono/html";
 import { staticSrc } from "@/lib/cdn";
 
+/** One CWV cell: Datastar (best) over Remix 3, then the lead. */
+function cwvMetric(best: string, other: string, delta: string) {
+  return html`
+    <span class="architecture-cwv-metric">
+      <span class="architecture-cwv-best">
+        <span class="architecture-cwv-tag">Datastar</span>
+        <span class="architecture-cwv-val">${best}</span>
+      </span>
+      <span class="architecture-cwv-other">
+        <span class="architecture-cwv-tag">Remix&nbsp;3</span>
+        <span class="architecture-cwv-val">${other}</span>
+      </span>
+      <span class="architecture-cwv-delta">${delta}</span>
+    </span>
+  `;
+}
+
 export function architectureIntro() {
   return html`
 <header class="architecture-hero">
@@ -227,6 +244,94 @@ export function architectureIntro() {
             That&rsquo;s roughly <strong>nineteen times</strong> more JavaScript before you scroll a
             category&mdash;not counting the prefetch tabs open in the background, humming
             &ldquo;almost there&hellip;&rdquo;
+          </p>
+        </div>
+
+        <div class="architecture-cwv" aria-labelledby="architecture-cwv-heading">
+          <header class="architecture-cwv-head">
+            <h3 id="architecture-cwv-heading" class="architecture-cwv-title">
+              Same catalog, two runtimes
+            </h3>
+            <p class="architecture-cwv-lede">
+              Apples-to-apples Core Web Vitals against the
+              <a href="https://starmaster-remix.unpkg.workers.dev/" target="_blank" rel="noreferrer"
+                >Remix&nbsp;3 twin</a
+              >
+              on shared routes. Desktop cold cache, median of three interleaved Playwright runs
+              (1440&times;900).
+            </p>
+          </header>
+          <p class="architecture-cwv-legend" aria-hidden="true">
+            <span class="architecture-cwv-legend-best">Best</span>
+            <span>lower is better</span>
+            <span class="architecture-cwv-legend-sep" aria-hidden="true">·</span>
+            <span class="architecture-cwv-legend-delta">Δ</span>
+            <span>Datastar vs Remix&nbsp;3</span>
+          </p>
+          <div
+            class="architecture-cwv-wrap"
+            tabindex="0"
+            role="region"
+            aria-labelledby="architecture-cwv-caption"
+          >
+            <table class="architecture-cwv-table">
+              <caption id="architecture-cwv-caption" class="visually-hidden">
+                Desktop cold TTFB, LCP, and transferred JavaScript — Datastar highlighted when
+                faster or smaller, with delta versus Remix&nbsp;3
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Route</th>
+                  <th scope="col">TTFB</th>
+                  <th scope="col">LCP</th>
+                  <th scope="col">JS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Home</th>
+                  <td>${cwvMetric("118ms", "284ms", "−166ms")}</td>
+                  <td>${cwvMetric("256ms", "452ms", "−196ms")}</td>
+                  <td>${cwvMetric("18.5\u00a0KB", "48.8\u00a0KB", "−30.3\u00a0KB")}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Collection</th>
+                  <td>${cwvMetric("110ms", "291ms", "−181ms")}</td>
+                  <td>${cwvMetric("248ms", "440ms", "−192ms")}</td>
+                  <td>${cwvMetric("18.6\u00a0KB", "48.8\u00a0KB", "−30.2\u00a0KB")}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Category</th>
+                  <td>${cwvMetric("106ms", "215ms", "−109ms")}</td>
+                  <td>${cwvMetric("248ms", "340ms", "−92ms")}</td>
+                  <td>${cwvMetric("18.5\u00a0KB", "48.8\u00a0KB", "−30.3\u00a0KB")}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Subcategory</th>
+                  <td>${cwvMetric("118ms", "188ms", "−70ms")}</td>
+                  <td>${cwvMetric("248ms", "364ms", "−116ms")}</td>
+                  <td>${cwvMetric("18.5\u00a0KB", "48.8\u00a0KB", "−30.3\u00a0KB")}</td>
+                </tr>
+                <tr>
+                  <th scope="row">Product</th>
+                  <td>${cwvMetric("98ms", "523ms", "−425ms")}</td>
+                  <td>${cwvMetric("292ms", "688ms", "−396ms")}</td>
+                  <td>${cwvMetric("18.5\u00a0KB", "50.5\u00a0KB", "−32.0\u00a0KB")}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="architecture-cwv-footnote">
+            Snapshot from
+            <a href="https://starmaster.fly.dev/" target="_blank" rel="noreferrer"
+              >starmaster.fly.dev</a
+            >
+            vs
+            <a href="https://starmaster-remix.unpkg.workers.dev/" target="_blank" rel="noreferrer"
+              >starmaster-remix.unpkg.workers.dev</a
+            >
+            (Dec&nbsp;6,&nbsp;2026). Each cell shows Datastar (best) over Remix&nbsp;3, then the
+            lead. Regenerate with <code>bun run bench:cwv</code>.
           </p>
         </div>
 

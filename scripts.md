@@ -15,8 +15,21 @@ Bun tasks from `package.json` (not the `scripts/` source folder). Day-to-day: `d
 | `typecheck`                    | `tsc --noEmit`                                        |
 | `format` / `lint` / `lint:fix` | Biome                                                 |
 | `audit:css`                    | Unused CSS classes in `src/`                          |
+| `bench:cwv`                    | Playwright CWV: Datastar vs Remix 3 (see below)       |
 
 Load tests → [performance.md](performance.md).
+
+### Core Web Vitals bench
+
+Apples-to-apples Playwright suite (`scripts/bench-cwv.ts`) against live Datastar and Remix 3 origins.
+
+```bash
+bunx playwright install chromium   # once
+bun run bench:cwv                  # full suite (desktop + mobile + INP)
+bun run bench:cwv -- --skip-mobile --skip-inp --runs=3   # quick desktop pass
+```
+
+Overrides: `--datastar=`, `--remix=`, `--runs=`, `--inp-runs=`, `--json`, or `DATASTAR_URL` / `REMIX_URL`.
 
 ## Seed & images
 

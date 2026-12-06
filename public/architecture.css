@@ -737,6 +737,213 @@ a.architecture-meme-label:hover {
   color: var(--text-secondary);
 }
 
+.architecture-cwv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-muted) 55%, var(--surface));
+}
+
+.architecture-cwv-head {
+  text-align: center;
+  max-inline-size: 40rem;
+  margin-inline: auto;
+}
+
+.architecture-cwv-title {
+  margin: 0 0 var(--space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.architecture-cwv-lede {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.architecture-cwv-lede a {
+  color: var(--accent1);
+  font-weight: 500;
+}
+
+.architecture-cwv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.55rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.architecture-cwv-legend-best {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--accent1) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent1) 12%, var(--surface));
+  color: var(--accent1);
+  font-weight: 700;
+  font-size: 0.6875rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.architecture-cwv-legend-delta {
+  font-weight: 700;
+  color: color-mix(in srgb, var(--accent1) 70%, var(--fg));
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-cwv-legend-sep {
+  opacity: 0.5;
+}
+
+.architecture-cwv-wrap {
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.architecture-cwv-wrap:focus-visible {
+  outline: 2px solid var(--accent1);
+  outline-offset: 2px;
+}
+
+.architecture-cwv-table {
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  inline-size: 100%;
+  min-inline-size: 32rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-cwv-table thead {
+  background: var(--surface-muted);
+}
+
+.architecture-cwv-table th,
+.architecture-cwv-table td {
+  padding: 0.65rem 0.75rem;
+  text-align: end;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.architecture-cwv-table th:first-child,
+.architecture-cwv-table td:first-child,
+.architecture-cwv-table th[scope="row"] {
+  text-align: start;
+  font-weight: 600;
+  color: var(--text-strong);
+  vertical-align: middle;
+}
+
+.architecture-cwv-table thead th {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.architecture-cwv-table tbody tr:last-child th,
+.architecture-cwv-table tbody tr:last-child td {
+  border-block-end: none;
+}
+
+.architecture-cwv-table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent1) 4%, var(--surface));
+}
+
+.architecture-cwv-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  line-height: 1.25;
+}
+
+.architecture-cwv-best,
+.architecture-cwv-other {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  max-inline-size: 100%;
+}
+
+.architecture-cwv-best {
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--accent1) 32%, var(--border));
+  background: color-mix(in srgb, var(--accent1) 12%, var(--surface));
+  color: var(--accent1);
+}
+
+.architecture-cwv-best .architecture-cwv-tag {
+  color: color-mix(in srgb, var(--accent1) 80%, var(--fg));
+}
+
+.architecture-cwv-best .architecture-cwv-val {
+  font-weight: 700;
+  color: var(--accent1);
+}
+
+.architecture-cwv-other {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.architecture-cwv-other .architecture-cwv-val {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.architecture-cwv-tag {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.architecture-cwv-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.architecture-cwv-delta {
+  color: color-mix(in srgb, var(--accent1) 75%, var(--fg));
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.architecture-cwv-footnote {
+  margin: 0;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.architecture-cwv-footnote a {
+  color: var(--accent1);
+  font-weight: 500;
+}
+
+.architecture-cwv-footnote code {
+  font-size: 0.7rem;
+}
+
 .architecture-js-prefetch {
   display: flex;
   flex-direction: column;

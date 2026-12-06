@@ -17,6 +17,7 @@
     "loadtest:1k": "K6_VUS_MAX=1000 k6 run loadtest/realistic-stress.js",
     "loadtest:3k": "K6_VUS_MAX=3000 k6 run loadtest/realistic-stress.js",
     "audit:css": "bun scripts/audit-css-classes.ts",
+    "bench:cwv": "bun scripts/bench-cwv.ts",
     "precompress:static": "bun scripts/precompress-static.ts",
     "sync:cdn": "bun scripts/sync-r2.ts",
     "sync:cdn:static": "bun scripts/sync-r2.ts --static-only",
@@ -35,6 +36,7 @@
     "@biomejs/biome": "^2.6.8",
     "@types/bun": "latest",
     "@types/yauzl": "^3.4.0",
+    "playwright": "^1.65.2",
     "typescript": "^5.8.2",
     "wrangler": "^4.166.0"
   }
