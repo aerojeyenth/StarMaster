@@ -1,4 +1,4 @@
-import { db, getMeta, setMeta } from "./client";
+import { dbRead, getMeta, setMeta } from "./client";
 import { LruCache } from "./lru";
 import type { Category, Collection, Subcategory, Subcollection } from "./types";
 
@@ -42,25 +42,25 @@ const SEED_CHECK_INTERVAL_MS = 5_000;
 const categoryTreeCache = new Map<string, CategoryTreeSubcollection[]>();
 const subcategoryBySlugCache = new LruCache<string, Subcategory | null>(75_000);
 
-const qAllCollections = db.query<Collection, []>(
+const qAllCollections = dbRead.query<Collection, []>(
   `SELECT id, name, slug FROM collections ORDER BY name ASC`,
 );
 
-const qAllCategories = db.query<Category, []>(
+const qAllCategories = dbRead.query<Category, []>(
   `SELECT slug, name, collection_id, image_url, product_count
    FROM categories ORDER BY name ASC`,
 );
 
-const qSubcollectionsByCategory = db.query<Subcollection, [string]>(
+const qSubcollectionsByCategory = dbRead.query<Subcollection, [string]>(
   `SELECT id, name, category_slug FROM subcollections WHERE category_slug = ? ORDER BY name ASC`,
 );
 
-const qSubcategoriesBySubcollection = db.query<Subcategory, [number]>(
+const qSubcategoriesBySubcollection = dbRead.query<Subcategory, [number]>(
   `SELECT slug, name, subcollection_id, image_url, product_count
    FROM subcategories WHERE subcollection_id = ? ORDER BY name ASC`,
 );
 
-const qSubcategoryBySlug = db.query<Subcategory, [string]>(
+const qSubcategoryBySlug = dbRead.query<Subcategory, [string]>(
   `SELECT slug, name, subcollection_id, image_url, product_count
    FROM subcategories WHERE slug = ?`,
 );
@@ -70,7 +70,8 @@ function readProductCount(): number {
   let productCount = metaCount != null ? Number(metaCount) : NaN;
   if (!Number.isFinite(productCount)) {
     productCount =
-      db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM products`).get()?.count ?? 0;
+      dbRead.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM products`).get()?.count ??
+      0;
     setMeta("product_count", String(productCount));
   }
   return productCount;

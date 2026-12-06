@@ -1,5 +1,6 @@
 import { db } from "../client";
-import type { CartLine } from "../types";
+import type { CartLine, User } from "../types";
+import { createGuestUser, findUserByTabId, touchGuestUser } from "./users";
 
 const qCartLinesForUser = db.query<{ product_slug: string; quantity: number }, [number]>(
   `SELECT product_slug, quantity FROM cart_items WHERE user_id = ?`,
@@ -59,6 +60,28 @@ export function getCartSummary(userId: number): {
 
 export function addToCart(userId: number, productSlug: string, qty = 1) {
   qUpsertCartItem.run(userId, productSlug, qty, Date.now());
+}
+
+/** Guest cart add: create/find guest + upsert in one commit; skip touch when guest is new. */
+export function addToCartForTab(tabId: string, productSlug: string, qty = 1): User {
+  const tx = db.transaction(() => {
+    let created = false;
+    let user = findUserByTabId(tabId);
+    if (!user) {
+      try {
+        user = createGuestUser(tabId);
+        created = true;
+      } catch {
+        const raced = findUserByTabId(tabId);
+        if (!raced) throw new Error("Failed to create guest user");
+        user = raced;
+      }
+    }
+    if (!created) touchGuestUser(user.id);
+    qUpsertCartItem.run(user.id, productSlug, qty, Date.now());
+    return user;
+  });
+  return tx();
 }
 
 export function removeFromCart(userId: number, productSlug: string) {

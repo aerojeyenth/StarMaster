@@ -4,28 +4,34 @@ import {
   getSubcategoryBySlug,
   onCatalogInvalidate,
 } from "../catalog-cache";
-import { db } from "../client";
+import { dbRead } from "../client";
 import { LruCache } from "../lru";
 import type { Product } from "../types";
 
 const RELATED_PRODUCT_LIMIT = 24;
 const SEARCH_CACHE_MAX = 10_000;
 const PRODUCT_CACHE_MAX = 75_000;
+const RELATED_CACHE_MAX = 75_000;
+const SUBCATEGORY_PRODUCTS_CACHE_MAX = 20_000;
 
 const productBySlugCache = new LruCache<string, Product | null>(PRODUCT_CACHE_MAX);
 const searchCache = new LruCache<string, Product[]>(SEARCH_CACHE_MAX);
+const relatedProductsCache = new LruCache<string, Product[]>(RELATED_CACHE_MAX);
+const productsBySubcategoryCache = new LruCache<string, Product[]>(SUBCATEGORY_PRODUCTS_CACHE_MAX);
 
 onCatalogInvalidate(() => {
   productBySlugCache.clear();
   searchCache.clear();
+  relatedProductsCache.clear();
+  productsBySubcategoryCache.clear();
 });
 
-const qProductsBySubcategory = db.query<Product, [string]>(
+const qProductsBySubcategory = dbRead.query<Product, [string]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products WHERE subcategory_slug = ? ORDER BY slug ASC`,
 );
 
-const qRelatedProducts = db.query<Product, [string, string, string, number]>(
+const qRelatedProducts = dbRead.query<Product, [string, string, string, number]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products
    WHERE subcategory_slug = ?1 AND slug != ?2
@@ -33,12 +39,12 @@ const qRelatedProducts = db.query<Product, [string, string, string, number]>(
    LIMIT ?4`,
 );
 
-const qProductBySlug = db.query<Product, [string]>(
+const qProductBySlug = dbRead.query<Product, [string]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products WHERE slug = ?`,
 );
 
-const qSearchPrefix = db.query<Product, [string]>(
+const qSearchPrefix = dbRead.query<Product, [string]>(
   `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
    FROM products
    WHERE name LIKE ? COLLATE NOCASE
@@ -46,7 +52,7 @@ const qSearchPrefix = db.query<Product, [string]>(
    LIMIT 10`,
 );
 
-const qSearchFts = db.query<Product, [string]>(
+const qSearchFts = dbRead.query<Product, [string]>(
   `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug, p.image_url
    FROM products_fts f
    JOIN products p ON p.rowid = f.rowid
@@ -89,10 +95,14 @@ export function getCategoryDetails(slug: string) {
 export function getSubcategoryDetails(slug: string) {
   const subcategory = getSubcategoryBySlug(slug);
   if (!subcategory) return null;
-  return {
-    subcategory,
-    products: qProductsBySubcategory.all(slug),
-  };
+
+  const cachedProducts = productsBySubcategoryCache.get(slug);
+  if (cachedProducts) {
+    return { subcategory, products: cachedProducts };
+  }
+  const products = qProductsBySubcategory.all(slug);
+  productsBySubcategoryCache.set(slug, products);
+  return { subcategory, products };
 }
 
 export function getProductDetails(slug: string) {
@@ -105,7 +115,18 @@ export function getProductDetails(slug: string) {
 }
 
 export function getRelatedProducts(subcategorySlug: string, excludeSlug: string) {
-  return qRelatedProducts.all(subcategorySlug, excludeSlug, excludeSlug, RELATED_PRODUCT_LIMIT);
+  const cacheKey = `${subcategorySlug}\0${excludeSlug}`;
+  const cached = relatedProductsCache.get(cacheKey);
+  if (cached) return cached;
+
+  const products = qRelatedProducts.all(
+    subcategorySlug,
+    excludeSlug,
+    excludeSlug,
+    RELATED_PRODUCT_LIMIT,
+  );
+  relatedProductsCache.set(cacheKey, products);
+  return products;
 }
 
 export function searchProducts(term: string): Product[] {
@@ -144,7 +165,7 @@ export function searchProducts(term: string): Product[] {
 export function getProductsBySlugs(slugs: string[]): Product[] {
   if (slugs.length === 0) return [];
   const placeholders = slugs.map(() => "?").join(",");
-  return db
+  return dbRead
     .query<Product, string[]>(
       `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
        FROM products WHERE slug IN (${placeholders})`,

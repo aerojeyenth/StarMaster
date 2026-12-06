@@ -1,13 +1,14 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { addToCartFeedbackSsePatch } from "@/components/cart/cart-badge";
-import { addToCart, adjustCartQuantity, removeFromCart } from "@/db/queries";
+import { addToCart, addToCartForTab, adjustCartQuantity, removeFromCart } from "@/db/queries";
 import {
   type AppVariables,
   type AuthUser,
   cartOwnerForRead,
-  cartOwnerForWrite,
   cartStreamKeyFromContext,
+  isRegisteredUser,
+  isValidTabId,
   pageStreamKeyFromContext,
 } from "@/lib/auth";
 import { liveBus, sseElementPatches } from "@/lib/datastar";
@@ -23,10 +24,15 @@ cartRoutes.post("/api/cart/add", async (c) => {
 
   let cartUser: AuthUser;
   try {
-    const owner = cartOwnerForWrite(c);
-    if (!owner) throw new Error("no cart owner");
-    addToCart(owner.id, productSlug, 1);
-    cartUser = owner;
+    const user = c.get("user");
+    if (isRegisteredUser(user)) {
+      addToCart(user.id, productSlug, 1);
+      cartUser = user;
+    } else {
+      const tabId = c.get("tabId");
+      if (!isValidTabId(tabId)) throw new Error("no cart owner");
+      cartUser = addToCartForTab(tabId, productSlug, 1);
+    }
   } catch {
     return c.text("Bad Request", 400);
   }

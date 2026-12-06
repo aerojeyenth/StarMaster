@@ -6,6 +6,8 @@ import { mapUser, USER_COLS, type UserRow } from "./user-map";
 
 const TAB_USER_CACHE_MAX = 10_000;
 const tabUserCache = new LruCache<string, User>(TAB_USER_CACHE_MAX);
+/** In-memory throttle so we skip issuing guest touch UPDATEs that the SQL throttle would no-op. */
+const guestTouchMemory = new Map<number, number>();
 
 const qUserByUsername = db.query<UserRow, [string]>(
   `SELECT ${USER_COLS} FROM users WHERE username = ?`,
@@ -91,13 +93,18 @@ export function createGuestUser(tabId: string): User {
 }
 
 export function touchGuestUser(userId: number) {
-  qTouchGuest.run(Date.now(), userId, GUEST_TOUCH_INTERVAL_MS);
+  const now = Date.now();
+  const last = guestTouchMemory.get(userId);
+  if (last != null && now - last < GUEST_TOUCH_INTERVAL_MS) return;
+  guestTouchMemory.set(userId, now);
+  qTouchGuest.run(now, userId, GUEST_TOUCH_INTERVAL_MS);
 }
 
 export function deleteStaleGuests(cutoff: number): number {
   const changes = qDeleteStaleGuests.run(cutoff).changes;
   if (changes > 0) {
     tabUserCache.clear();
+    guestTouchMemory.clear();
     clearSessionUserCache();
   }
   return changes;
@@ -120,6 +127,7 @@ export function findOrCreateGuestByTabId(tabId: string): User {
 export function promoteGuestUser(userId: number, username: string, passwordHash: string): User {
   const prior = findUserById(userId);
   if (prior?.tab_id) tabUserCache.delete(prior.tab_id);
+  guestTouchMemory.delete(userId);
 
   const row = qPromoteGuest.get(username, passwordHash, userId);
   if (!row) throw new Error("Failed to promote guest user");
@@ -131,6 +139,7 @@ export function promoteGuestUser(userId: number, username: string, passwordHash:
 export function deleteUser(userId: number) {
   const prior = findUserById(userId);
   if (prior?.tab_id) tabUserCache.delete(prior.tab_id);
+  guestTouchMemory.delete(userId);
   qDeleteUser.run(userId);
   clearSessionUserCache();
 }

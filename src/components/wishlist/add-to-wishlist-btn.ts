@@ -18,7 +18,7 @@ export function AddToWishlistBtnHtml(productSlug: string, onWishlist: boolean): 
   const toggle =
     'el.classList.toggle("add-to-wishlist-btn--on-wishlist"); el.setAttribute("aria-pressed", el.classList.contains("add-to-wishlist-btn--on-wishlist") ? "true" : "false")';
   const action = `@post("/api/wishlist/${endpoint}?productSlug=${slug}").catch(() => { ${toggle} })`;
-  return `<button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn${stateClass}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}" data-indicator="_addingToWishlist" data-attr:aria-busy="$_addingToWishlist" data-on:click='${toggle}; ${action}'>${wishlistHearts()}<span class="visually-hidden">${escapeHtml(label)}</span></button>`;
+  return `<button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn${stateClass}" aria-label="${escapeHtml(label)}" aria-pressed="${pressed}" data-indicator="_addingToWishlist" data-attr:aria-busy="$_addingToWishlist" data-on:mousedown='${toggle}; ${action}'>${wishlistHearts()}<span class="visually-hidden">${escapeHtml(label)}</span></button>`;
 }
 
 export function liveWishlistBtnPatch(productSlug: string, onWishlist: boolean): LivePatch {

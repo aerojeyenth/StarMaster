@@ -196,8 +196,20 @@ export function migrate() {
   );
 }
 
+// Ensure schema exists before any prepared statements in queries.ts are compiled.
+migrate();
+
+/** Readonly handle for catalog/search so page reads do not serialize behind writers on `db`. */
+export const dbRead = new Database(databasePath, { readonly: true });
+instrumentDatabase(dbRead);
+dbRead.exec(`
+  PRAGMA busy_timeout = 5000;
+  PRAGMA temp_store = MEMORY;
+  PRAGMA mmap_size = 268435456;
+`);
+
 export function getMeta(key: string): string | null {
-  const row = db
+  const row = dbRead
     .query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?")
     .get(key);
   return row?.value ?? null;
@@ -216,9 +228,6 @@ export function isCatalogReady(): boolean {
     return Number.isFinite(n) && n > 0;
   }
   // Pre-meta DBs / mid-seed: fall back to a cheap existence probe.
-  const row = db.query<{ ok: number }, []>("SELECT 1 AS ok FROM products LIMIT 1").get();
+  const row = dbRead.query<{ ok: number }, []>("SELECT 1 AS ok FROM products LIMIT 1").get();
   return row != null;
 }
-
-// Ensure schema exists before any prepared statements in queries.ts are compiled.
-migrate();

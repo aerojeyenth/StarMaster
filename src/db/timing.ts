@@ -72,6 +72,13 @@ function contentType(c: Context): string {
 export async function requestTimingMiddleware(c: Context, next: Next) {
   const route = `${c.req.method} ${c.req.path}`;
   const skipHttpTiming = isLongLivedSsePath(c.req.path);
+
+  // Long-lived SSE must not hold AsyncLocalStorage open (Bun sticky timers / mis-attribution).
+  if (skipHttpTiming) {
+    await next();
+    return;
+  }
+
   const stats: RequestPerfStats = {
     queries: 0,
     dbMs: 0,
@@ -83,8 +90,6 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
   await requestPerf.run(stats, async () => {
     await next();
   });
-
-  if (skipHttpTiming) return;
 
   const total = performance.now() - start;
   const ct = contentType(c);

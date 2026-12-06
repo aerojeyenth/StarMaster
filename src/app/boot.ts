@@ -1,5 +1,6 @@
 import { warmCatalogCache } from "@/db/catalog-cache";
 import { startWalCheckpointWorker } from "@/db/checkpoint";
+import { startLifetimePageViewsFlush } from "@/lib/analytics";
 import { startGuestCleanup } from "@/lib/auth";
 import { imageCacheMissingCount, warmImageCacheFromDisk } from "@/lib/image-transform";
 import { ensureDataDirs } from "@/lib/paths";
@@ -30,6 +31,7 @@ async function warmImageCacheIfNeeded(): Promise<void> {
 export async function bootApplication(): Promise<void> {
   ensureDataDirs();
   startGuestCleanup();
+  startLifetimePageViewsFlush();
   warmCatalogCache();
   await warmImageCacheIfNeeded();
   startWalCheckpointWorker();

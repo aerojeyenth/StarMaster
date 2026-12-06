@@ -93,12 +93,17 @@ function ensureLifetimeFlushTimer(): void {
   flushTimer.unref();
 }
 
+/** Start flush timer at boot (outside request ALS) so Bun does not sticky-retain request context. */
+export function startLifetimePageViewsFlush(): void {
+  hydrateLifetimePageViews();
+  ensureLifetimeFlushTimer();
+}
+
 export function incrementPageViews(): void {
   hydrateLifetimePageViews();
   pageViews += 1;
   lifetimePageViews += 1;
   lifetimePageViewsDirty = true;
-  ensureLifetimeFlushTimer();
 }
 
 export function touchPresence(tabId: string): void {

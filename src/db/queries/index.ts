@@ -13,6 +13,7 @@ export type {
 } from "../types";
 export {
   addToCart,
+  addToCartForTab,
   adjustCartQuantity,
   CART_QUANTITY_MAX,
   clearCart,
