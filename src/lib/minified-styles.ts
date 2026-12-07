@@ -28,8 +28,6 @@ type StylesCache = {
 };
 
 const caches = new Map<MinifiedStylesheet, StylesCache>();
-/** Minified critical CSS for inlining in HTML (updated when `critical.css` rebuilds). */
-let criticalCssText = "";
 
 function stylesheetPath(file: MinifiedStylesheet): string {
   return join(PUBLIC_DIR, file);
@@ -40,9 +38,6 @@ function finalizeCssBody(
   code: Uint8Array,
   mtimeMs: number,
 ): StylesCache {
-  if (file === "critical.css") {
-    criticalCssText = textDecoder.decode(code);
-  }
   return { mtimeMs, body: code, etag: etagFor(code, mtimeMs) };
 }
 
@@ -118,7 +113,16 @@ export async function warmMinifiedStyles(): Promise<void> {
   await Promise.all(MINIFIED_STYLESHEETS.map((file) => getMinifiedStylesCss(file)));
 }
 
+/**
+ * Sync accessor for inlined CSS text; empty until `warmMinifiedStyles` / first rebuild.
+ * Used for critical CSS and page-specific sheets inlined into HTML.
+ */
+export function getStylesheetText(file: MinifiedStylesheet): string {
+  const hit = caches.get(file);
+  return hit ? textDecoder.decode(hit.body) : "";
+}
+
 /** Sync accessor for inlined critical CSS; empty until `warmMinifiedStyles` / first rebuild. */
 export function getCriticalCssText(): string {
-  return criticalCssText;
+  return getStylesheetText("critical.css");
 }

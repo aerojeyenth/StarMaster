@@ -12,7 +12,11 @@ import {
 } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
-import { getCriticalCssText } from "../../lib/minified-styles";
+import {
+  getCriticalCssText,
+  getStylesheetText,
+  type MinifiedStylesheet,
+} from "../../lib/minified-styles";
 import {
   categoriesNavPersistScroll,
   type PersistScrollTarget,
@@ -125,20 +129,24 @@ export function layout(opts: LayoutOpts) {
   const pageStyleHrefs = pageStyles.map((name) =>
     staticSrc(`${name}.css`, STYLES_CACHE_VERSION),
   );
-  const deferredStyleHrefs = [stylesHref, ...pageStyleHrefs];
-  const deferredStylePreloads = deferredStyleHrefs.map(
-    (href) =>
-      html`<link
-        rel="preload"
-        href="${href}"
-        as="style"
-        data-deferred-css
-      />`,
-  );
-  const deferredStyleNoscript = deferredStyleHrefs.map(
-    (href) => html`<link rel="stylesheet" href="${href}" />`,
-  );
+  /** Only the large shared sheet is deferred; page sheets are inlined (or blocking fallback). */
+  const deferredStylePreloads = [
+    html`<link
+      rel="preload"
+      href="${stylesHref}"
+      as="style"
+      data-deferred-css
+    />`,
+  ];
+  const deferredStyleNoscript = [
+    html`<link rel="stylesheet" href="${stylesHref}" />`,
+    ...pageStyleHrefs.map((href) => html`<link rel="stylesheet" href="${href}" />`),
+  ];
   const criticalCss = getCriticalCssText();
+  const pageCssText = pageStyles
+    .map((name) => getStylesheetText(`${name}.css` as MinifiedStylesheet))
+    .filter(Boolean)
+    .join("\n");
   const lcpImageUrl = opts.lcpImageUrl?.trim() || "";
 
   return html`<!doctype html>
@@ -259,6 +267,15 @@ export function layout(opts: LayoutOpts) {
               }
             })();
           </script>
+          ${
+            pageCssText
+              ? html`<style>
+                  ${raw(pageCssText)}
+                </style>`
+              : html`${pageStyleHrefs.map(
+                  (href) => html`<link rel="stylesheet" href="${href}" />`,
+                )}`
+          }
           <noscript>
             ${deferredStyleNoscript}
           </noscript>`
