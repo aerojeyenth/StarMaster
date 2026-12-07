@@ -96,7 +96,9 @@ export function layout(opts: LayoutOpts) {
   );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
+  const liveSseAttr = liveSubscribe
+    ? raw(`data-on:load__window__once="@get('${livePath}')"`)
+    : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -387,7 +389,9 @@ export function layout(opts: LayoutOpts) {
   ${
     needsIntlPlugin
       ? html`<script type="module" src="${staticSrc("datastar-intl.js")}" crossorigin></script>`
-      : html`<script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>`
+      : needsPersistScrollPlugin
+        ? raw("")
+        : html`<script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>`
   }
   ${
     needsPersistScrollPlugin

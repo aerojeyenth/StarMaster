@@ -24,7 +24,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
     <div
       id="analytics-dashboard"
       class="analytics-page"
-      data-init="@get('/analytics/stream')"
+      data-on:load__window__once="@get('/analytics/stream')"
       ${raw(signalAttrs)}
       ${raw(
         `data-on:datastar-fetch="const d=evt.detail; if (d.el?.id !== 'analytics-dashboard') return; if (d.type === 'retrying') $analytics_stream_status = 'reconnecting'; else if (d.type === 'retries-failed' || d.type === 'error') $analytics_stream_status = 'offline'; else if (d.type === 'started') $analytics_stream_status = 'connecting';"`,

@@ -44,13 +44,24 @@ function uniqueKeys(targets: PersistScrollTarget[]): string[] {
 }
 
 /**
- * Sync head boot: inject anti-flash CSS and hide `[data-persist-scroll]`
- * until inline restore runs. No stylesheet changes required per consumer.
+ * Sync head boot: if localStorage has a restorable number, inject anti-flash
+ * CSS and hide `[data-persist-scroll]` until inline restore runs. Otherwise no-op
+ * (no style tag, no class). `Number(null)` is 0, so missing keys must be skipped.
  */
 export function persistScrollHeadSnippet(targets: PersistScrollTarget[]) {
   const keysJson = JSON.stringify(uniqueKeys(targets));
   return raw(`(() => {
   try {
+    const keys = ${keysJson};
+    let found = false;
+    for (const key of keys) {
+      const y = localStorage.getItem(key);
+      if (y != null && Number.isFinite(Number(y))) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) return;
     const STYLE_ID = "persist-scroll-style";
     if (!document.getElementById(STYLE_ID)) {
       const style = document.createElement("style");
@@ -59,20 +70,15 @@ export function persistScrollHeadSnippet(targets: PersistScrollTarget[]) {
         "html.${PERSIST_SCROLL_PENDING_CLASS} [data-persist-scroll]{visibility:hidden}";
       (document.head || document.documentElement).appendChild(style);
     }
-    const keys = ${keysJson};
-    for (const key of keys) {
-      if (localStorage.getItem(key) != null) {
-        document.documentElement.classList.add("${PERSIST_SCROLL_PENDING_CLASS}");
-        break;
-      }
-    }
+    document.documentElement.classList.add("${PERSIST_SCROLL_PENDING_CLASS}");
   } catch (_) {}
 })();`);
 }
 
 /**
  * Restore scrollTop during HTML parse for one element.
- * Tries storageKey first, then legacyKeys. Always removes the pending class.
+ * Tries storageKey first, then legacyKeys. No stored number → no-op
+ * (no layout read/write, no class change). Otherwise restore, then unhide.
  */
 export function persistScrollRestoreSnippet(nonce: string, target: PersistScrollTarget) {
   const keysJson = JSON.stringify([target.storageKey, ...(target.legacyKeys ?? [])]);
@@ -81,17 +87,17 @@ export function persistScrollRestoreSnippet(nonce: string, target: PersistScroll
   const KEYS = ${keysJson};
   const PENDING = "${PERSIST_SCROLL_PENDING_CLASS}";
   try {
-    const nav = document.getElementById(${idJson});
-    if (nav) {
-      for (const key of KEYS) {
-        const y = localStorage.getItem(key);
-        const n = y == null ? NaN : Number(y);
-        if (Number.isFinite(n)) {
-          nav.scrollTop = n;
-          break;
-        }
-      }
+    let n = NaN;
+    for (const key of KEYS) {
+      const y = localStorage.getItem(key);
+      if (y == null) continue;
+      n = Number(y);
+      if (Number.isFinite(n)) break;
+      n = NaN;
     }
+    if (!Number.isFinite(n)) return;
+    const nav = document.getElementById(${idJson});
+    if (nav) nav.scrollTop = n;
   } catch (_) {}
   document.documentElement.classList.remove(PENDING);
 })();</script>`);
