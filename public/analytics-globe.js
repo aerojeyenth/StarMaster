@@ -688,7 +688,7 @@ function wireViewerSync() {
 
   document.addEventListener("datastar-signal-patch", (event) => {
     const detail = /** @type {Record<string, unknown>} */ (event.detail ?? {});
-    const raw = detail.analytics_viewers_json;
+    const raw = detail._analytics_viewers_json;
     if (typeof raw !== "string") return;
     try {
       const parsed = JSON.parse(raw);

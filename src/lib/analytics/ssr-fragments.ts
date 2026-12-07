@@ -23,7 +23,8 @@ function dashboardSignals(
     analytics_heap_mb: payload.memory.heapUsedMb,
     analytics_cart_sse: payload.live.sseConnections,
     analytics_stream_clients: payload.live.analyticsStreamClients,
-    analytics_viewers_json: JSON.stringify(payload.viewers),
+    // `_` = local signal — Datastar never puts it on `@get` query strings (avoids 431).
+    _analytics_viewers_json: JSON.stringify(payload.viewers),
     // Differs from SSR (`connecting`) so the first SSE tick patches status to live.
     analytics_stream_status: "live",
   };
@@ -124,7 +125,7 @@ export function analyticsDashboardSignalAttrs(payload: DashboardPayload): string
     `data-signals:analytics_page_views="${s.analytics_page_views}"`,
     `data-signals:analytics_registered_users="${s.analytics_registered_users}"`,
     `data-signals:analytics_active_viewers="${s.analytics_active_viewers}"`,
-    datastarStringSignalAttr("analytics_viewers_json", String(s.analytics_viewers_json)),
+    datastarStringSignalAttr("_analytics_viewers_json", String(s._analytics_viewers_json)),
     datastarStringSignalAttr("analytics_stream_status", "connecting"),
   ].join("\n      ");
 }

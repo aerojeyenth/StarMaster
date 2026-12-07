@@ -18,7 +18,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
     : `data-signals:analytics_page_views="'0'"
       data-signals:analytics_registered_users="'0'"
       data-signals:analytics_active_viewers="'0'"
-      data-signals:analytics_viewers_json="'[]'"
+      data-signals:_analytics_viewers_json="'[]'"
       data-signals:analytics_stream_status="'connecting'"`;
   return html`
     <div
@@ -248,6 +248,6 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </section>
       </div>
     </div>
-    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "9")}"></script>
+    <script type="module" nonce="${nonce}" src="${staticSrc("analytics-globe.js", "10")}"></script>
   `;
 }
