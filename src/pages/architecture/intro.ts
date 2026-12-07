@@ -1,16 +1,25 @@
 import { html, raw } from "hono/html";
 import { staticSrc } from "@/lib/cdn";
 
-/** One CWV cell: Datastar (best) over Remix 3, then the lead. */
-function cwvMetric(best: string, other: string, delta: string) {
+/** One CWV cell: winner highlighted over the other, then Datastar−Remix Δ. */
+function cwvMetric(
+  datastar: string,
+  remix: string,
+  delta: string,
+  winner: "datastar" | "remix" = "datastar",
+) {
+  const bestLabel = winner === "datastar" ? "Datastar" : "Remix&nbsp;3";
+  const otherLabel = winner === "datastar" ? "Remix&nbsp;3" : "Datastar";
+  const best = winner === "datastar" ? datastar : remix;
+  const other = winner === "datastar" ? remix : datastar;
   return html`
     <span class="architecture-cwv-metric">
       <span class="architecture-cwv-best">
-        <span class="architecture-cwv-tag">Datastar</span>
+        <span class="architecture-cwv-tag">${raw(bestLabel)}</span>
         <span class="architecture-cwv-val">${best}</span>
       </span>
       <span class="architecture-cwv-other">
-        <span class="architecture-cwv-tag">Remix&nbsp;3</span>
+        <span class="architecture-cwv-tag">${raw(otherLabel)}</span>
         <span class="architecture-cwv-val">${other}</span>
       </span>
       <span class="architecture-cwv-delta">${delta}</span>
@@ -257,7 +266,7 @@ export function architectureIntro() {
               <a href="https://starmaster-remix.unpkg.workers.dev/" target="_blank" rel="noreferrer"
                 >Remix&nbsp;3 twin</a
               >
-              on shared routes. Desktop cold cache, median of three interleaved Playwright runs
+              on shared routes. Desktop cold cache, median of five interleaved Playwright runs
               (1440&times;900).
             </p>
           </header>
@@ -266,7 +275,7 @@ export function architectureIntro() {
             <span>lower is better</span>
             <span class="architecture-cwv-legend-sep" aria-hidden="true">·</span>
             <span class="architecture-cwv-legend-delta">Δ</span>
-            <span>Datastar vs Remix&nbsp;3</span>
+            <span>Datastar − Remix&nbsp;3</span>
           </p>
           <div
             class="architecture-cwv-wrap"
@@ -276,8 +285,8 @@ export function architectureIntro() {
           >
             <table class="architecture-cwv-table">
               <caption id="architecture-cwv-caption" class="visually-hidden">
-                Desktop cold TTFB, LCP, and transferred JavaScript — Datastar highlighted when
-                faster or smaller, with delta versus Remix&nbsp;3
+                Desktop cold TTFB, LCP, and transferred JavaScript — winner highlighted when faster
+                or smaller, with Datastar minus Remix&nbsp;3 delta
               </caption>
               <thead>
                 <tr>
@@ -290,33 +299,33 @@ export function architectureIntro() {
               <tbody>
                 <tr>
                   <th scope="row">Home</th>
-                  <td>${cwvMetric("118ms", "284ms", "−166ms")}</td>
-                  <td>${cwvMetric("256ms", "452ms", "−196ms")}</td>
-                  <td>${cwvMetric("18.5\u00a0KB", "48.8\u00a0KB", "−30.3\u00a0KB")}</td>
+                  <td>${cwvMetric("115ms", "285ms", "−170ms")}</td>
+                  <td>${cwvMetric("264ms", "464ms", "−200ms")}</td>
+                  <td>${cwvMetric("17.8\u00a0KB", "48.8\u00a0KB", "−31.0\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Collection</th>
-                  <td>${cwvMetric("110ms", "291ms", "−181ms")}</td>
-                  <td>${cwvMetric("248ms", "440ms", "−192ms")}</td>
-                  <td>${cwvMetric("18.6\u00a0KB", "48.8\u00a0KB", "−30.2\u00a0KB")}</td>
+                  <td>${cwvMetric("111ms", "104ms", "+7ms", "remix")}</td>
+                  <td>${cwvMetric("232ms", "248ms", "−16ms")}</td>
+                  <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Category</th>
-                  <td>${cwvMetric("106ms", "215ms", "−109ms")}</td>
-                  <td>${cwvMetric("248ms", "340ms", "−92ms")}</td>
-                  <td>${cwvMetric("18.5\u00a0KB", "48.8\u00a0KB", "−30.3\u00a0KB")}</td>
+                  <td>${cwvMetric("107ms", "276ms", "−169ms")}</td>
+                  <td>${cwvMetric("240ms", "436ms", "−196ms")}</td>
+                  <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Subcategory</th>
-                  <td>${cwvMetric("118ms", "188ms", "−70ms")}</td>
-                  <td>${cwvMetric("248ms", "364ms", "−116ms")}</td>
-                  <td>${cwvMetric("18.5\u00a0KB", "48.8\u00a0KB", "−30.3\u00a0KB")}</td>
+                  <td>${cwvMetric("112ms", "412ms", "−300ms")}</td>
+                  <td>${cwvMetric("276ms", "552ms", "−276ms")}</td>
+                  <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Product</th>
-                  <td>${cwvMetric("98ms", "523ms", "−425ms")}</td>
-                  <td>${cwvMetric("292ms", "688ms", "−396ms")}</td>
-                  <td>${cwvMetric("18.5\u00a0KB", "50.5\u00a0KB", "−32.0\u00a0KB")}</td>
+                  <td>${cwvMetric("110ms", "545ms", "−435ms")}</td>
+                  <td>${cwvMetric("304ms", "708ms", "−404ms")}</td>
+                  <td>${cwvMetric("17.7\u00a0KB", "50.5\u00a0KB", "−32.8\u00a0KB")}</td>
                 </tr>
               </tbody>
             </table>
@@ -330,8 +339,8 @@ export function architectureIntro() {
             <a href="https://starmaster-remix.unpkg.workers.dev/" target="_blank" rel="noreferrer"
               >starmaster-remix.unpkg.workers.dev</a
             >
-            (Dec&nbsp;6,&nbsp;2026). Each cell shows Datastar (best) over Remix&nbsp;3, then the
-            lead. Regenerate with <code>bun run bench:cwv</code>.
+            (Dec&nbsp;7,&nbsp;2026). Each cell highlights the winner, then Datastar − Remix&nbsp;3.
+            Regenerate with <code>bun run bench:cwv</code>.
           </p>
         </div>
 
