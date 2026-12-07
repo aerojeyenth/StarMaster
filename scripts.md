@@ -29,7 +29,17 @@ bun run bench:cwv                  # full suite (desktop + mobile + INP)
 bun run bench:cwv -- --skip-mobile --skip-inp --runs=3   # quick desktop pass
 ```
 
-Overrides: `--datastar=`, `--remix=`, `--runs=`, `--inp-runs=`, `--json`, or `DATASTAR_URL` / `REMIX_URL`.
+Overrides: `--datastar=`, `--remix=`, `--name-a=`, `--name-b=`, `--runs=`, `--inp-runs=`, `--json`, or `DATASTAR_URL` / `REMIX_URL` / `BENCH_NAME_A` / `BENCH_NAME_B`.
+
+Desktop cold tables include **TTFB / FCP / LCP**. To compare post–aggressive critical CSS (`a95e8e80`) against its parent on Fly:
+
+```bash
+# Deployed twin: https://starmaster-before-css.fly.dev (commit 38bd3a45, same-origin CSS)
+bun run bench:cwv -- --datastar=https://starmaster.fly.dev \
+  --remix=https://starmaster-before-css.fly.dev \
+  --name-a="After CSS" --name-b="Before CSS" \
+  --skip-mobile --skip-inp --runs=3
+```
 
 ## Seed & images
 

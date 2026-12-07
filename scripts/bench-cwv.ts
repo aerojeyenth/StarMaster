@@ -118,6 +118,8 @@ const MOBILE_PAGES: ReadonlyArray<RouteSpec> = [PAGES[0]!, PAGES[2]!, PAGES[4]!]
 function parseArgs(argv: ReadonlyArray<string>): {
   datastarUrl: string;
   remixUrl: string;
+  nameA: string;
+  nameB: string;
   runs: number;
   inpRuns: number;
   json: boolean;
@@ -126,6 +128,8 @@ function parseArgs(argv: ReadonlyArray<string>): {
 } {
   let datastarUrl = process.env.DATASTAR_URL ?? DEFAULT_DATASTAR_URL;
   let remixUrl = process.env.REMIX_URL ?? DEFAULT_REMIX_URL;
+  let nameA = process.env.BENCH_NAME_A ?? "Datastar";
+  let nameB = process.env.BENCH_NAME_B ?? "Remix 3";
   let runs = 5;
   let inpRuns = 3;
   let json = false;
@@ -140,19 +144,30 @@ Usage:
   bun run bench:cwv -- [options]
 
 Options:
-  --datastar=<url>   Datastar origin (default: ${DEFAULT_DATASTAR_URL})
-  --remix=<url>      Remix 3 origin  (default: ${DEFAULT_REMIX_URL})
+  --datastar=<url>   Side A origin (default: ${DEFAULT_DATASTAR_URL})
+  --remix=<url>      Side B origin (default: ${DEFAULT_REMIX_URL})
+  --name-a=<label>   Side A label (default: Datastar)
+  --name-b=<label>   Side B label (default: Remix 3)
   --runs=<n>         Interleaved runs per route (default: 5)
   --inp-runs=<n>     Runs per INP suite (default: 3)
   --skip-mobile      Skip 4x CPU throttled mobile suite
   --skip-inp         Skip interactive INP suite
   --json             Emit raw JSON instead of Markdown tables
+
+Compare aggressive critical CSS vs its parent (example):
+  bun run bench:cwv -- --datastar=https://starmaster.fly.dev \\
+    --remix=http://127.0.0.1:3345 --name-a="After CSS" --name-b="Before CSS" \\
+    --skip-mobile --skip-inp --runs=3
 `);
       process.exit(0);
     } else if (arg.startsWith("--datastar=")) {
       datastarUrl = arg.slice("--datastar=".length).replace(/\/$/, "");
     } else if (arg.startsWith("--remix=")) {
       remixUrl = arg.slice("--remix=".length).replace(/\/$/, "");
+    } else if (arg.startsWith("--name-a=")) {
+      nameA = arg.slice("--name-a=".length) || nameA;
+    } else if (arg.startsWith("--name-b=")) {
+      nameB = arg.slice("--name-b=".length) || nameB;
     } else if (arg.startsWith("--runs=")) {
       const parsed = Number.parseInt(arg.slice("--runs=".length), 10);
       if (Number.isFinite(parsed) && parsed > 0) runs = parsed;
@@ -168,7 +183,7 @@ Options:
     }
   }
 
-  return { datastarUrl, remixUrl, runs, inpRuns, json, skipMobile, skipInp };
+  return { datastarUrl, remixUrl, nameA, nameB, runs, inpRuns, json, skipMobile, skipInp };
 }
 
 function median(values: ReadonlyArray<number>): number {
@@ -483,26 +498,27 @@ function printMarkdownTables(
   const [a, b] = targets;
   console.log(`\n## Desktop Cold Cache (1440x900, median of ${runs} interleaved runs)\n`);
   console.log(
-    `| Route | ${a.name} TTFB / LCP | ${b.name} TTFB / LCP | ${a.name} LCP−TTFB | ${b.name} LCP−TTFB | ${a.name} JS KB | ${b.name} JS KB | CLS (A/B) |`,
+    `| Route | ${a.name} TTFB / FCP / LCP | ${b.name} TTFB / FCP / LCP | ${a.name} FCP−TTFB | ${b.name} FCP−TTFB | ${a.name} LCP−TTFB | ${b.name} LCP−TTFB | ${a.name} JS KB | ${b.name} JS KB | CLS (A/B) |`,
   );
-  console.log("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |");
+  console.log("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |");
   for (const page of PAGES) {
     const sa = desktop[page.label]![a.name]!.cold;
     const sb = desktop[page.label]![b.name]!.cold;
     console.log(
-      `| ${page.label} | ${sa.ttfb}ms / ${sa.lcp}ms | ${sb.ttfb}ms / ${sb.lcp}ms | ${sa.lcpMinusTtfb}ms | ${sb.lcpMinusTtfb}ms | ${sa.jsKB} | ${sb.jsKB} | ${sa.cls} / ${sb.cls} |`,
+      `| ${page.label} | ${sa.ttfb}ms / ${sa.fcp}ms / ${sa.lcp}ms | ${sb.ttfb}ms / ${sb.fcp}ms / ${sb.lcp}ms | ${sa.fcpMinusTtfb}ms | ${sb.fcpMinusTtfb}ms | ${sa.lcpMinusTtfb}ms | ${sb.lcpMinusTtfb}ms | ${sa.jsKB} | ${sb.jsKB} | ${sa.cls} / ${sb.cls} |`,
     );
   }
 
   console.log(`\n## Desktop Warm Cache (repeat visit, median of ${runs} runs)\n`);
-  console.log(`| Route | ${a.name} LCP | ${b.name} LCP | Delta |`);
-  console.log("| :--- | ---: | ---: | ---: |");
+  console.log(`| Route | ${a.name} FCP / LCP | ${b.name} FCP / LCP | FCP Δ | LCP Δ |`);
+  console.log("| :--- | ---: | ---: | ---: | ---: |");
   for (const page of PAGES) {
     const wa = desktop[page.label]![a.name]!.warm;
     const wb = desktop[page.label]![b.name]!.warm;
-    const delta = round1(wb.lcp - wa.lcp);
+    const fcpDelta = round1(wb.fcp - wa.fcp);
+    const lcpDelta = round1(wb.lcp - wa.lcp);
     console.log(
-      `| ${page.label} | ${wa.lcp}ms | ${wb.lcp}ms | ${delta >= 0 ? `+${delta}` : delta}ms |`,
+      `| ${page.label} | ${wa.fcp}ms / ${wa.lcp}ms | ${wb.fcp}ms / ${wb.lcp}ms | ${fcpDelta >= 0 ? `+${fcpDelta}` : fcpDelta}ms | ${lcpDelta >= 0 ? `+${lcpDelta}` : lcpDelta}ms |`,
     );
   }
 
@@ -511,7 +527,7 @@ function printMarkdownTables(
       `\n## Mobile Throttled (390x844, 4x CPU, Fast 4G 10Mbps/40ms RTT, median of ${runs} runs)\n`,
     );
     console.log(
-      `| Route | ${a.name} LCP (LCP−TTFB) | ${b.name} LCP (LCP−TTFB) | TBT (A/B) | CLS (A/B) |`,
+      `| Route | ${a.name} FCP / LCP (LCP−TTFB) | ${b.name} FCP / LCP (LCP−TTFB) | TBT (A/B) | CLS (A/B) |`,
     );
     console.log("| :--- | ---: | ---: | :---: | :---: |");
     for (const page of MOBILE_PAGES) {
@@ -519,7 +535,7 @@ function printMarkdownTables(
       const mb = mobile[page.label]?.[b.name];
       if (!ma || !mb) continue;
       console.log(
-        `| ${page.label} | ${ma.lcp}ms (${ma.lcpMinusTtfb}ms) | ${mb.lcp}ms (${mb.lcpMinusTtfb}ms) | ${ma.tbt}ms / ${mb.tbt}ms | ${ma.cls} / ${mb.cls} |`,
+        `| ${page.label} | ${ma.fcp}ms / ${ma.lcp}ms (${ma.lcpMinusTtfb}ms) | ${mb.fcp}ms / ${mb.lcp}ms (${mb.lcpMinusTtfb}ms) | ${ma.tbt}ms / ${mb.tbt}ms | ${ma.cls} / ${mb.cls} |`,
       );
     }
   }
@@ -545,13 +561,13 @@ function printMarkdownTables(
 async function main(): Promise<void> {
   const config = parseArgs(process.argv.slice(2));
   const targets: readonly [Target, Target] = [
-    { name: "Datastar", base: config.datastarUrl },
-    { name: "Remix 3", base: config.remixUrl },
+    { name: config.nameA, base: config.datastarUrl },
+    { name: config.nameB, base: config.remixUrl },
   ];
 
   if (!config.json) {
     console.log(
-      `Comparing:\n  - Datastar: ${config.datastarUrl}\n  - Remix 3:  ${config.remixUrl}`,
+      `Comparing:\n  - ${config.nameA}: ${config.datastarUrl}\n  - ${config.nameB}: ${config.remixUrl}`,
     );
     console.log(`Warming up origins across ${PAGES.length} shared routes...`);
   }
