@@ -17,6 +17,7 @@ import {
   categoriesNavPersistScroll,
   type PersistScrollTarget,
   persistScrollHeadSnippet,
+  persistScrollPluginSnippet,
   persistScrollRestoreSnippet,
 } from "../../lib/persist-scroll";
 import { STYLES_CACHE_VERSION } from "../../lib/styles-cache-version";
@@ -389,19 +390,9 @@ export function layout(opts: LayoutOpts) {
   ${
     needsIntlPlugin
       ? html`<script type="module" src="${staticSrc("datastar-intl.js")}" crossorigin></script>`
-      : needsPersistScrollPlugin
-        ? raw("")
-        : html`<script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>`
+      : html`<script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>`
   }
-  ${
-    needsPersistScrollPlugin
-      ? html`<script
-          type="module"
-          src="${staticSrc("datastar-persist-scroll.js")}"
-          crossorigin
-        ></script>`
-      : raw("")
-  }
+  ${needsPersistScrollPlugin ? persistScrollPluginSnippet(nonce) : raw("")}
   ${
     opts.highlightJs === true
       ? html`<script src="${highlightJsCdnAsset("highlight.min.js")}"></script>

@@ -9,7 +9,6 @@ const CACHE_STYLES = "public, max-age=60, must-revalidate";
 
 const PRECOMPRESSED_SCRIPTS: { path: PrecompressedAssetKey; cacheControl: string }[] = [
   { path: "datastar.js", cacheControl: CACHE_IMMUTABLE },
-  { path: "datastar-persist-scroll.js", cacheControl: CACHE_IMMUTABLE },
   { path: "datastar-intl.js", cacheControl: CACHE_IMMUTABLE },
   { path: "theme.js", cacheControl: CACHE_DAY },
   { path: "mousedown-nav.js", cacheControl: CACHE_DAY },

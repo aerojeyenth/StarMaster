@@ -76,9 +76,17 @@ export function persistScrollHeadSnippet(targets: PersistScrollTarget[]) {
 }
 
 /**
- * Restore scrollTop during HTML parse for one element.
+ * Restore scrollTop for one element after the browser's own first layout.
  * Tries storageKey first, then legacyKeys. No stored number → no-op
- * (no layout read/write, no class change). Otherwise restore, then unhide.
+ * (no layout read/write, no class change).
+ *
+ * The head snippet and the deferred-stylesheet swap have already invalidated
+ * style by the time this runs. Assigning scrollTop in that same turn forces
+ * a synchronous layout. A single animation frame still runs before style and
+ * layout, so wait two frames: the first lets the browser flush the dirty
+ * tree, the second writes scrollTop while layout is clean, then unhides.
+ * The timeout covers background tabs, where animation frames never run and
+ * the nav would otherwise stay visibility:hidden.
  */
 export function persistScrollRestoreSnippet(nonce: string, target: PersistScrollTarget) {
   const keysJson = JSON.stringify([target.storageKey, ...(target.legacyKeys ?? [])]);
@@ -86,6 +94,7 @@ export function persistScrollRestoreSnippet(nonce: string, target: PersistScroll
   return raw(`<script nonce="${nonce}">(() => {
   const KEYS = ${keysJson};
   const PENDING = "${PERSIST_SCROLL_PENDING_CLASS}";
+  const unhide = () => document.documentElement.classList.remove(PENDING);
   try {
     let n = NaN;
     for (const key of KEYS) {
@@ -97,8 +106,69 @@ export function persistScrollRestoreSnippet(nonce: string, target: PersistScroll
     }
     if (!Number.isFinite(n)) return;
     const nav = document.getElementById(${idJson});
-    if (nav) nav.scrollTop = n;
-  } catch (_) {}
-  document.documentElement.classList.remove(PENDING);
+    if (!nav) {
+      unhide();
+      return;
+    }
+    let applied = false;
+    const apply = () => {
+      if (applied) return;
+      applied = true;
+      nav.scrollTop = n;
+      unhide();
+    };
+    requestAnimationFrame(() => {
+      requestAnimationFrame(apply);
+    });
+    setTimeout(apply, 1000);
+  } catch (_) {
+    unhide();
+  }
 })();</script>`);
+}
+
+/**
+ * Register `data-persist-scroll` after the Datastar runtime tag.
+ * `attribute()` batches plugins and applies this one on the same walk, or a
+ * follow-up walk if the runtime already flushed.
+ */
+export function persistScrollPluginSnippet(nonce: string) {
+  return raw(`<script type="module" nonce="${nonce}">
+import { attribute } from "datastar";
+
+const THROTTLE_MS = 100;
+
+attribute({
+  name: "persist-scroll",
+  requirement: {
+    key: "denied",
+    value: "must",
+  },
+  apply({ el, value }) {
+    const key = typeof value === "string" ? value.trim() : "";
+    if (!key) return;
+
+    const persist = () => {
+      try {
+        localStorage.setItem(key, String(el.scrollTop));
+      } catch (_) {}
+    };
+
+    let timeout;
+    const onScroll = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(persist, THROTTLE_MS);
+    };
+
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("click", persist, true);
+
+    return () => {
+      clearTimeout(timeout);
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("click", persist, true);
+    };
+  },
+});
+</script>`);
 }

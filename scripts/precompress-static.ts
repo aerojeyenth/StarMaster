@@ -8,7 +8,6 @@ const PUBLIC = join(ROOT, "public");
 
 const RAW_ASSETS = [
   "datastar.js",
-  "datastar-persist-scroll.js",
   "datastar-intl.js",
   "theme.js",
   "mousedown-nav.js",

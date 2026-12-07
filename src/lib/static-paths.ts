@@ -10,7 +10,6 @@ export const STATIC_ASSET_PATHS = new Set([
   "/order-history.css",
   "/catalog-list.css",
   "/datastar.js",
-  "/datastar-persist-scroll.js",
   "/datastar-intl.js",
   "/theme.js",
   "/mousedown-nav.js",

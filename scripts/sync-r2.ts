@@ -23,7 +23,6 @@ const CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 const STATIC_FILES = [
   "datastar.js",
-  "datastar-persist-scroll.js",
   "datastar-intl.js",
   "theme.js",
   "mousedown-nav.js",

@@ -17,7 +17,6 @@ export type PrecompressedAssetKey =
   | "order-history.css"
   | "catalog-list.css"
   | "datastar.js"
-  | "datastar-persist-scroll.js"
   | "datastar-intl.js"
   | "theme.js"
   | "mousedown-nav.js"
