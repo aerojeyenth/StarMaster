@@ -931,6 +931,37 @@ select {
   width: 100%;
 }
 
+/* Shared ATF page chrome — used by wishlist/order/order-history before deferred styles.css */
+.page-heading {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-3);
+}
+
+.page-heading h1 {
+  margin: 0;
+  color: var(--fg);
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem);
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin: 0.15rem 0 0;
+}
+
+.page-lede {
+  margin: var(--space-2) 0 0;
+  font-size: 0.9375rem;
+  text-wrap: balance;
+}
+
+.wishlist-page .page-heading {
+  margin-block-end: var(--space-6);
+}
+
 .catalog-hero {
   display: grid;
   gap: var(--space-5);
