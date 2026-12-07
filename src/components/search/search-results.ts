@@ -1,8 +1,8 @@
-import type { Product } from "../../db/queries";
+import type { SearchHit } from "../../db/queries";
 import type { LivePatch } from "../../lib/datastar";
 import { imgSrc } from "../../lib/images";
 
-export function SearchResultsHtml(results: Array<Product & { href: string }>): string {
+export function SearchResultsHtml(results: Array<SearchHit & { href: string }>): string {
   if (results.length === 0) {
     return `<div id="search-dropdown-results" role="listbox" aria-label="Search results"><div class="search-empty" role="option" aria-disabled="true">No results found</div></div>`;
   }

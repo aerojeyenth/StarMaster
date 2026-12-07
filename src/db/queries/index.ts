@@ -7,6 +7,7 @@ export type {
   OrderItemRow,
   OrderRow,
   Product,
+  SearchHit,
   Subcategory,
   Subcollection,
   User,
@@ -33,6 +34,7 @@ export {
   getRelatedProducts,
   getSubcategoryDetails,
   searchProducts,
+  warmSearchCache,
 } from "./catalog";
 export { countUserOrders, getOrderHistoryPage, placeOrder } from "./orders";
 export {

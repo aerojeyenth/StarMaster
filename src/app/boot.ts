@@ -1,5 +1,6 @@
 import { warmCatalogCache } from "@/db/catalog-cache";
 import { startWalCheckpointWorker } from "@/db/checkpoint";
+import { warmSearchCache } from "@/db/queries";
 import { startLifetimePageViewsFlush } from "@/lib/analytics";
 import { startGuestCleanup } from "@/lib/auth";
 import { imageCacheMissingCount, warmImageCacheFromDisk } from "@/lib/image-transform";
@@ -34,6 +35,7 @@ export async function bootApplication(): Promise<void> {
   startGuestCleanup();
   startLifetimePageViewsFlush();
   warmCatalogCache();
+  warmSearchCache();
   await warmMinifiedStyles();
   await warmImageCacheIfNeeded();
   startWalCheckpointWorker();

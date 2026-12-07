@@ -6,7 +6,7 @@ import {
 } from "../catalog-cache";
 import { dbRead } from "../client";
 import { LruCache } from "../lru";
-import type { Product } from "../types";
+import type { Product, SearchHit } from "../types";
 
 const RELATED_PRODUCT_LIMIT = 24;
 const SEARCH_CACHE_MAX = 10_000;
@@ -15,7 +15,7 @@ const RELATED_CACHE_MAX = 75_000;
 const SUBCATEGORY_PRODUCTS_CACHE_MAX = 20_000;
 
 const productBySlugCache = new LruCache<string, Product | null>(PRODUCT_CACHE_MAX);
-const searchCache = new LruCache<string, Product[]>(SEARCH_CACHE_MAX);
+const searchCache = new LruCache<string, SearchHit[]>(SEARCH_CACHE_MAX);
 const relatedProductsCache = new LruCache<string, Product[]>(RELATED_CACHE_MAX);
 const productsBySubcategoryCache = new LruCache<string, Product[]>(SUBCATEGORY_PRODUCTS_CACHE_MAX);
 
@@ -44,16 +44,16 @@ const qProductBySlug = dbRead.query<Product, [string]>(
    FROM products WHERE slug = ?`,
 );
 
-const qSearchPrefix = dbRead.query<Product, [string]>(
-  `SELECT slug, name, description, price, subcategory_slug, category_slug, image_url
+const qSearchPrefix = dbRead.query<SearchHit, [string]>(
+  `SELECT slug, name, subcategory_slug, category_slug, image_url
    FROM products
    WHERE name LIKE ? COLLATE NOCASE
    ORDER BY name COLLATE NOCASE ASC
    LIMIT 10`,
 );
 
-const qSearchFts = dbRead.query<Product, [string]>(
-  `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug, p.image_url
+const qSearchFts = dbRead.query<SearchHit, [string]>(
+  `SELECT p.slug, p.name, p.subcategory_slug, p.category_slug, p.image_url
    FROM products_fts f
    JOIN products p ON p.rowid = f.rowid
    WHERE products_fts MATCH ?
@@ -129,7 +129,7 @@ export function getRelatedProducts(subcategorySlug: string, excludeSlug: string)
   return products;
 }
 
-export function searchProducts(term: string): Product[] {
+export function searchProducts(term: string): SearchHit[] {
   const q = term.trim();
   if (!q) return [];
 
@@ -137,7 +137,7 @@ export function searchProducts(term: string): Product[] {
   const cached = searchCache.get(cacheKey);
   if (cached) return cached;
 
-  let results: Product[];
+  let results: SearchHit[];
   if (q.length <= 2) {
     results = qSearchPrefix.all(`${q}%`);
   } else {
@@ -160,6 +160,20 @@ export function searchProducts(term: string): Product[] {
 
   searchCache.set(cacheKey, results);
   return results;
+}
+
+/** Fault prefix + FTS index pages into the OS cache before the first user keystroke. */
+export function warmSearchCache(): void {
+  try {
+    qSearchPrefix.all("a%");
+  } catch {
+    /* ignore warm failures */
+  }
+  try {
+    qSearchFts.all('"star"*');
+  } catch {
+    /* ignore warm failures */
+  }
 }
 
 export function getProductsBySlugs(slugs: string[]): Product[] {

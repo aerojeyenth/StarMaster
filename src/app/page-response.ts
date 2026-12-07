@@ -79,30 +79,27 @@ export function renderPage<TData>(
     canonicalPath: c.req.path,
   });
 
-  // Hono's stream() returns immediately; keep request perf ALS for body work.
+  // Capture ALS for sync Page() only — never hold it across stream awaits (Bun sticky ALS).
   const perfStore = requestPerf.getStore();
 
   c.status(status);
   c.header("Content-Type", "text/html; charset=UTF-8");
 
   return stream(c, async (s) => {
-    const run = async (fn: () => void | Promise<void>) => {
-      if (perfStore) {
-        await requestPerf.run(perfStore, fn);
-      } else {
-        await fn();
-      }
-    };
+    await s.write(htmlToChunk(parts.head));
+    // Yield so Bun can flush the head before sync Page() work blocks the isolate.
+    await s.sleep(0);
+    await s.write(htmlToChunk(parts.open));
 
-    await run(async () => {
-      await s.write(htmlToChunk(parts.head));
-      // Yield so Bun can flush the head before sync Page() work blocks the isolate.
-      await s.sleep(0);
-      await s.write(htmlToChunk(parts.open));
-      const body = module.Page(data);
-      await s.write(htmlToChunk(body));
-      await s.write(htmlToChunk(parts.close));
-    });
+    let bodyHtml: string;
+    if (perfStore) {
+      bodyHtml = requestPerf.run(perfStore, () => htmlToChunk(module.Page(data)));
+    } else {
+      bodyHtml = htmlToChunk(module.Page(data));
+    }
+
+    await s.write(bodyHtml);
+    await s.write(htmlToChunk(parts.close));
   });
 }
 

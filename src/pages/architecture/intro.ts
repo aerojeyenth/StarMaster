@@ -299,33 +299,33 @@ export function architectureIntro() {
               <tbody>
                 <tr>
                   <th scope="row">Home</th>
-                  <td>${cwvMetric("115ms", "285ms", "−170ms")}</td>
-                  <td>${cwvMetric("264ms", "464ms", "−200ms")}</td>
-                  <td>${cwvMetric("17.8\u00a0KB", "48.8\u00a0KB", "−31.0\u00a0KB")}</td>
+                  <td>${cwvMetric("114ms", "85ms", "+29ms", "remix")}</td>
+                  <td>${cwvMetric("256ms", "228ms", "+28ms", "remix")}</td>
+                  <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Collection</th>
-                  <td>${cwvMetric("111ms", "104ms", "+7ms", "remix")}</td>
-                  <td>${cwvMetric("232ms", "248ms", "−16ms")}</td>
+                  <td>${cwvMetric("105ms", "42ms", "+63ms", "remix")}</td>
+                  <td>${cwvMetric("248ms", "176ms", "+72ms", "remix")}</td>
                   <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Category</th>
-                  <td>${cwvMetric("107ms", "276ms", "−169ms")}</td>
-                  <td>${cwvMetric("240ms", "436ms", "−196ms")}</td>
+                  <td>${cwvMetric("107ms", "47ms", "+60ms", "remix")}</td>
+                  <td>${cwvMetric("232ms", "188ms", "+44ms", "remix")}</td>
                   <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Subcategory</th>
-                  <td>${cwvMetric("112ms", "412ms", "−300ms")}</td>
-                  <td>${cwvMetric("276ms", "552ms", "−276ms")}</td>
+                  <td>${cwvMetric("115ms", "471ms", "−356ms")}</td>
+                  <td>${cwvMetric("248ms", "648ms", "−400ms")}</td>
                   <td>${cwvMetric("17.7\u00a0KB", "48.8\u00a0KB", "−31.1\u00a0KB")}</td>
                 </tr>
                 <tr>
                   <th scope="row">Product</th>
-                  <td>${cwvMetric("110ms", "545ms", "−435ms")}</td>
-                  <td>${cwvMetric("304ms", "708ms", "−404ms")}</td>
-                  <td>${cwvMetric("17.7\u00a0KB", "50.5\u00a0KB", "−32.8\u00a0KB")}</td>
+                  <td>${cwvMetric("119ms", "1634ms", "−1515ms")}</td>
+                  <td>${cwvMetric("300ms", "1816ms", "−1516ms")}</td>
+                  <td>${cwvMetric("17.7\u00a0KB", "50.6\u00a0KB", "−32.9\u00a0KB")}</td>
                 </tr>
               </tbody>
             </table>

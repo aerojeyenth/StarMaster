@@ -36,6 +36,15 @@ export type Product = {
   image_url: string | null;
 };
 
+/** Columns needed for the header search dropdown (no description/price). */
+export type SearchHit = {
+  slug: string;
+  name: string;
+  subcategory_slug: string;
+  category_slug: string | null;
+  image_url: string | null;
+};
+
 export type User = {
   id: number;
   username: string;
