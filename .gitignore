@@ -13,3 +13,6 @@ data/img-cache/
 *.log
 dist/
 data/_extracted_data.sql
+
+# Lighthouse reports
+reports/

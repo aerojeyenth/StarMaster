@@ -1,0 +1,13 @@
+---
+description: Bump STYLES_CACHE_VERSION whenever linked CSS changes
+globs: public/**/*.css,src/lib/styles-cache-version.ts
+alwaysApply: false
+---
+
+# Bump CSS cache version
+
+Whenever you change any file under `public/**/*.css` (including `styles.css`, `critical.css`, or page sheets), also bump `STYLES_CACHE_VERSION` in `src/lib/styles-cache-version.ts` by 1.
+
+HTML links use `styles.css?v=…` for CDN cache-busting. Skipping the bump leaves browsers/CDN on stale CSS after deploy.
+
+Do this in the same change set as the CSS edit—do not wait to be asked.
