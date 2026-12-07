@@ -1,10 +1,11 @@
 import type { Context } from "hono";
-import { layout } from "@/components/layout/document";
-import type { SidebarActiveCollection } from "@/components/layout/sidebar";
+import { stream } from "hono/streaming";
+import { layoutStreamParts } from "@/components/layout/document";
 import { findUserByTabId, getCartCount, getCollections } from "@/db/queries";
 import { type AppVariables, isRegisteredUser, mintPageInstanceId } from "@/lib/auth";
 import { collectionSlugForCategorySlug } from "@/lib/breadcrumbs";
 import { metaDescription } from "@/lib/html";
+import { requestPerf } from "@/lib/perf";
 import type { LayoutMeta, PageModule } from "./page-module";
 
 export type PageContext = {
@@ -55,24 +56,54 @@ export function collectionNavMeta(
   };
 }
 
+function htmlToChunk(value: ReturnType<typeof import("hono/html").html> | string): string {
+  return typeof value === "string" ? value : String(value);
+}
+
+/**
+ * Stream the document: flush `<head>` (critical CSS + LCP preload) before
+ * rendering the route body so the browser can fetch subresources while SSR continues.
+ */
 export function renderPage<TData>(
   c: Context<{ Variables: AppVariables }>,
   module: PageModule<TData>,
   statusOrFn: 200 | 404 | ((data: TData) => 200 | 404) = 200,
 ) {
+  const ctx = pageContext(c);
   const data = module.loader(c);
   const status = typeof statusOrFn === "function" ? statusOrFn(data) : statusOrFn;
   const meta = module.meta(data);
-  const body = module.Page(data);
-  return c.html(
-    layout({
-      ...pageContext(c),
-      ...meta,
-      canonicalPath: c.req.path,
-      body,
-    }),
-    status,
-  );
+  const parts = layoutStreamParts({
+    ...ctx,
+    ...meta,
+    canonicalPath: c.req.path,
+  });
+
+  // Hono's stream() returns immediately; keep request perf ALS for body work.
+  const perfStore = requestPerf.getStore();
+
+  c.status(status);
+  c.header("Content-Type", "text/html; charset=UTF-8");
+
+  return stream(c, async (s) => {
+    const run = async (fn: () => void | Promise<void>) => {
+      if (perfStore) {
+        await requestPerf.run(perfStore, fn);
+      } else {
+        await fn();
+      }
+    };
+
+    await run(async () => {
+      await s.write(htmlToChunk(parts.head));
+      // Yield so Bun can flush the head before sync Page() work blocks the isolate.
+      await s.sleep(0);
+      await s.write(htmlToChunk(parts.open));
+      const body = module.Page(data);
+      await s.write(htmlToChunk(body));
+      await s.write(htmlToChunk(parts.close));
+    });
+  });
 }
 
 export function renderNotFound(

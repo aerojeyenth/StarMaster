@@ -30,7 +30,7 @@ import { Footer } from "./footer";
 import { Header } from "./header";
 import { Sidebar, type SidebarActiveCollection } from "./sidebar";
 
-export type LayoutOpts = {
+export type LayoutChromeOpts = {
   title?: string;
   description?: string;
   /** Request pathname for `<link rel="canonical">` / `og:url` (defaults to `/`). */
@@ -41,7 +41,6 @@ export type LayoutOpts = {
   nonce: string;
   cartCount: number;
   collections: Collection[];
-  body: ReturnType<typeof html> | string;
   withSidebar?: boolean;
   liveProfile?: LiveProfile;
   breadcrumbs?: BreadcrumbItem[];
@@ -70,7 +69,11 @@ export type LayoutOpts = {
   lcpImageUrl?: string;
 };
 
-export function layout(opts: LayoutOpts) {
+export type LayoutOpts = LayoutChromeOpts & {
+  body: ReturnType<typeof html> | string;
+};
+
+function resolveLayout(opts: LayoutChromeOpts) {
   const title = opts.title
     ? `${opts.title} | StarMaster`
     : "StarMaster — fast open-source catalog with 1M+ products";
@@ -126,9 +129,7 @@ export function layout(opts: LayoutOpts) {
   const needsIntlPlugin = opts.datastarIntl === true;
   const pageStyles = opts.pageStyles ?? [];
   const stylesHref = staticSrc("styles.css", STYLES_CACHE_VERSION);
-  const pageStyleHrefs = pageStyles.map((name) =>
-    staticSrc(`${name}.css`, STYLES_CACHE_VERSION),
-  );
+  const pageStyleHrefs = pageStyles.map((name) => staticSrc(`${name}.css`, STYLES_CACHE_VERSION));
   /** Only the large shared sheet is deferred; page sheets are inlined (or blocking fallback). */
   const deferredStylePreloads = [
     html`<link
@@ -148,6 +149,61 @@ export function layout(opts: LayoutOpts) {
     .filter(Boolean)
     .join("\n");
   const lcpImageUrl = opts.lcpImageUrl?.trim() || "";
+
+  return {
+    opts,
+    title,
+    description,
+    canonical,
+    jsonLd,
+    logoOnlyHeader,
+    withSidebar,
+    categoryNav,
+    nonce,
+    tabIdAttr,
+    pageInstanceAttr,
+    liveSseAttr,
+    activeCollection,
+    sidebarPersist,
+    pageClass,
+    persistScrollTargets,
+    needsPersistScrollPlugin,
+    needsIntlPlugin,
+    pageStyles,
+    stylesHref,
+    pageStyleHrefs,
+    deferredStylePreloads,
+    deferredStyleNoscript,
+    criticalCss,
+    pageCssText,
+    lcpImageUrl,
+  };
+}
+
+type ResolvedLayout = ReturnType<typeof resolveLayout>;
+
+/** `<!doctype>` through `</head>` — safe to flush before rendering page body. */
+export function layoutHead(opts: LayoutChromeOpts) {
+  return layoutHeadFrom(resolveLayout(opts));
+}
+
+function layoutHeadFrom(p: ResolvedLayout) {
+  const {
+    opts,
+    title,
+    description,
+    canonical,
+    jsonLd,
+    nonce,
+    persistScrollTargets,
+    stylesHref,
+    pageStyleHrefs,
+    deferredStylePreloads,
+    deferredStyleNoscript,
+    criticalCss,
+    pageCssText,
+    lcpImageUrl,
+  } = p;
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -279,9 +335,7 @@ export function layout(opts: LayoutOpts) {
           <noscript>
             ${deferredStyleNoscript}
           </noscript>`
-      : html`${pageStyleHrefs.map(
-          (href) => html`<link rel="stylesheet" href="${href}" />`,
-        )}`
+      : html`${pageStyleHrefs.map((href) => html`<link rel="stylesheet" href="${href}" />`)}`
   }
   ${
     opts.highlightJs === true
@@ -369,8 +423,29 @@ export function layout(opts: LayoutOpts) {
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
   <script src="${staticSrc("mousedown-nav.js", "3")}" defer></script>
-</head>
-<body
+</head>`;
+}
+
+/** Open `<body>` through breadcrumbs / `<main>` start (before page body). */
+export function layoutOpen(opts: LayoutChromeOpts) {
+  return layoutOpenFrom(resolveLayout(opts));
+}
+
+function layoutOpenFrom(p: ResolvedLayout) {
+  const {
+    opts,
+    logoOnlyHeader,
+    categoryNav,
+    tabIdAttr,
+    pageInstanceAttr,
+    liveSseAttr,
+    activeCollection,
+    sidebarPersist,
+    pageClass,
+    nonce,
+  } = p;
+
+  return html`<body
   ${tabIdAttr}
   ${pageInstanceAttr}
   ${liveSseAttr}
@@ -398,9 +473,18 @@ export function layout(opts: LayoutOpts) {
         : raw("")
     }
     <main id="main-content" class="main-content">
-      ${opts.breadcrumbs?.length ? Breadcrumbs(opts.breadcrumbs) : raw("")}
-      ${typeof opts.body === "string" ? raw(opts.body) : opts.body}
-    </main>
+      ${opts.breadcrumbs?.length ? Breadcrumbs(opts.breadcrumbs) : raw("")}`;
+}
+
+/** Close `</main>` through `</html>`. */
+export function layoutClose(opts: LayoutChromeOpts) {
+  return layoutCloseFrom(resolveLayout(opts));
+}
+
+function layoutCloseFrom(p: ResolvedLayout) {
+  const { opts, nonce, needsIntlPlugin, needsPersistScrollPlugin } = p;
+
+  return html`</main>
   </div>
 
   ${Footer()}
@@ -460,4 +544,21 @@ export function layout(opts: LayoutOpts) {
   <div id="toast-container"></div>
 </body>
 </html>`;
+}
+
+/** Full document (sync). Prefer streaming parts via `renderPage`. */
+export function layout(opts: LayoutOpts) {
+  const resolved = resolveLayout(opts);
+  const body = typeof opts.body === "string" ? raw(opts.body) : opts.body;
+  return html`${layoutHeadFrom(resolved)}${layoutOpenFrom(resolved)}${body}${layoutCloseFrom(resolved)}`;
+}
+
+/** Build streamable document chunks once (shared resolve). */
+export function layoutStreamParts(opts: LayoutChromeOpts) {
+  const resolved = resolveLayout(opts);
+  return {
+    head: layoutHeadFrom(resolved),
+    open: layoutOpenFrom(resolved),
+    close: layoutCloseFrom(resolved),
+  };
 }
