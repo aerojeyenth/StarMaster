@@ -67,7 +67,9 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         <article class="analytics-metric analytics-metric--lead">
           <span class="analytics-metric-kicker">Audience</span>
           <h2 class="analytics-metric-title">Active viewers</h2>
-          <p class="analytics-metric-hint">HTML pageviews in the last 45s</p>
+          <p class="analytics-metric-hint">
+            Distinct <code>tab_id</code> cookies active in the last 45s (page loads + live SSE)
+          </p>
           <p id="analytics-kpi-viewers" class="analytics-metric-value">
             ${kpis ? raw(kpis.viewers) : "—"}
           </p>
@@ -91,7 +93,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Compute</span>
           <h2 class="analytics-metric-title">Process CPU</h2>
-          <p class="analytics-metric-hint">Since last tick</p>
+          <p class="analytics-metric-hint">Average across cores since last stream tick</p>
           <p id="analytics-kpi-cpu" class="analytics-metric-value">
             ${kpis ? raw(kpis.cpu) : "—"}
           </p>

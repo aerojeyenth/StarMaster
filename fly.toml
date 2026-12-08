@@ -43,6 +43,6 @@ primary_region = 'iad'
     path = '/healthz'
 
 [[vm]]
-  memory = '2gb'
+  memory = '1536mb'
   cpu_kind = 'shared'
-  cpus = 2
+  cpus = 1

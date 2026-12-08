@@ -1,4 +1,4 @@
-import { db } from "../client";
+import { db, dbRead } from "../client";
 import type { Product } from "../types";
 
 export type WishlistColumnRow = {
@@ -87,7 +87,7 @@ const qMaxColumnPosition = db.query<{ max_pos: number | null }, [number]>(
   `SELECT MAX(position) AS max_pos FROM wishlist_columns WHERE user_id = ?`,
 );
 
-const qProductOnWishlist = db.query<{ one: number }, [number, string]>(
+const qProductOnWishlist = dbRead.query<{ one: number }, [number, string]>(
   `SELECT 1 AS one FROM wishlist_items WHERE user_id = ? AND product_slug = ? LIMIT 1`,
 );
 

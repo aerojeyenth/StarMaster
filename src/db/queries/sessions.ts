@@ -1,4 +1,4 @@
-import { db } from "../client";
+import { db, dbRead } from "../client";
 import { LruCache } from "../lru";
 import type { User } from "../types";
 import { mapUser, USER_COLS, type UserRow } from "./user-map";
@@ -14,11 +14,11 @@ const qCreateSession = db.query(
 
 const qDeleteSession = db.query(`DELETE FROM sessions WHERE token_hash = ?`);
 
-const qSessionUser = db.query<{ user_id: number }, [string, number]>(
+const qSessionUser = dbRead.query<{ user_id: number }, [string, number]>(
   `SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?`,
 );
 
-const qSessionWithUser = db.query<UserRow & { expires_at: number }, [string, number]>(
+const qSessionWithUser = dbRead.query<UserRow & { expires_at: number }, [string, number]>(
   `SELECT u.id, u.username, u.password_hash, u.created_at, u.is_guest, u.tab_id,
           s.expires_at
    FROM sessions s

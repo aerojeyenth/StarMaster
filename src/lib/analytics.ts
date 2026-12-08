@@ -1,11 +1,20 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import os from "node:os";
+import { isValidTabId } from "@/lib/auth/cart-principal";
 import type { PercentileSummary, PerfMetric } from "./perf";
 import { snapshot } from "./perf";
 
+/** Ignore CPU samples shorter than this (avoids SSR + SSE double-samples and spikes). */
+const MIN_CPU_SAMPLE_MS = 500;
+
 const PAGE_VIEWS_META_KEY = "page_views_total";
-const LIFETIME_FLUSH_MS = 5_000;
+/** Persist page_views_total at most this often; counter stays correct in memory between flushes. */
+const LIFETIME_FLUSH_MS = 60_000;
 
 const PRESENCE_MAX_AGE_MS = 45_000;
+/** Refresh presence while `/live` or `/analytics/stream` is connected (must stay below max age). */
+export const PRESENCE_HEARTBEAT_MS = 30_000;
 const SERIES_LEN = 60;
 
 export type MockViewer = {
@@ -107,12 +116,24 @@ export function incrementPageViews(): void {
 }
 
 export function touchPresence(tabId: string): void {
+  if (!isValidTabId(tabId)) return;
   const geo = mockGeo(tabId);
   presence.set(tabId, {
     tabId,
     ...geo,
     lastSeen: Date.now(),
   });
+}
+
+type AbortableStream = { onAbort: (handler: () => void) => void };
+
+/** Count the tab as active while its long-lived SSE connection stays open. */
+export function wirePresenceWhileConnected(tabId: string, stream: AbortableStream): void {
+  if (!isValidTabId(tabId)) return;
+  touchPresence(tabId);
+  const timer = setInterval(() => touchPresence(tabId), PRESENCE_HEARTBEAT_MS);
+  timer.unref?.();
+  stream.onAbort(() => clearInterval(timer));
 }
 
 export function prunePresence(maxAgeMs = PRESENCE_MAX_AGE_MS): void {
@@ -157,11 +178,14 @@ export type AnalyticsSeries = {
 
 let lastCpu = process.cpuUsage();
 let lastCpuAt = performance.now();
+let lastCpuPercent = 0;
 
-function sampleProcessCpuPercent(): number {
+function sampleProcessCpuPercent(shouldSample: boolean): number {
+  if (!shouldSample) return lastCpuPercent;
+
   const now = performance.now();
   const elapsedMs = now - lastCpuAt;
-  if (elapsedMs < 1) return 0;
+  if (elapsedMs < MIN_CPU_SAMPLE_MS) return lastCpuPercent;
 
   const current = process.cpuUsage(lastCpu);
   lastCpu = process.cpuUsage();
@@ -169,15 +193,72 @@ function sampleProcessCpuPercent(): number {
 
   const micros = current.user + current.system;
   const pct = (micros / 1000 / elapsedMs) * 100;
-  return Math.round(pct * 10) / 10;
+  const cores = Math.max(1, os.cpus().length);
+  lastCpuPercent = Math.min(100, Math.round((pct / cores) * 10) / 10);
+  return lastCpuPercent;
+}
+
+let darwinHostUsedCache: { used: number; at: number } | null = null;
+const DARWIN_MEM_TTL_MS = 10_000;
+
+/** macOS `os.freemem()` is mostly “available,” not Activity Monitor–style used RAM. */
+function darwinHostUsedBytes(): number | null {
+  const now = Date.now();
+  if (darwinHostUsedCache && now - darwinHostUsedCache.at < DARWIN_MEM_TTL_MS) {
+    return darwinHostUsedCache.used;
+  }
+  try {
+    const out = execSync("vm_stat", { encoding: "utf8" });
+    const pageSizeMatch = out.match(/page size of (\d+) bytes/);
+    const pageSize = pageSizeMatch ? Number(pageSizeMatch[1]) : 4096;
+    const pages = (label: string) => {
+      const m = out.match(new RegExp(`${label}:\\s+([\\d.]+)`));
+      return m ? Number(m[1]!.replace(/\./g, "")) : 0;
+    };
+    const usedPages =
+      pages("Pages wired down") +
+      pages("Pages active") +
+      pages("Pages occupied by compressor");
+    const used = usedPages * pageSize;
+    darwinHostUsedCache = { used, at: now };
+    return used;
+  } catch {
+    return null;
+  }
+}
+
+function readCgroupMemoryBytes(): { used: number; total: number } | null {
+  try {
+    const current = Number(readFileSync("/sys/fs/cgroup/memory.current", "utf8").trim());
+    const maxRaw = readFileSync("/sys/fs/cgroup/memory.max", "utf8").trim();
+    const total = maxRaw === "max" ? os.totalmem() : Number(maxRaw);
+    if (!Number.isFinite(current) || !Number.isFinite(total) || total <= 0) return null;
+    return { used: current, total };
+  } catch {
+    return null;
+  }
+}
+
+function hostMemoryBytes(): { used: number; total: number } {
+  const cgroup = readCgroupMemoryBytes();
+  if (cgroup) return cgroup;
+
+  const total = os.totalmem();
+  if (process.platform === "darwin") {
+    const used = darwinHostUsedBytes() ?? total - os.freemem();
+    return { used: Math.min(Math.max(0, used), total), total };
+  }
+  const used = total - os.freemem();
+  return { used: Math.max(0, used), total };
 }
 
 function memorySnapshot(): MemorySnapshot {
   const mem = process.memoryUsage();
   const toMb = (n: number) => Math.round((n / 1024 / 1024) * 10) / 10;
-  const machineTotalMb = toMb(os.totalmem());
-  const machineFreeMb = toMb(os.freemem());
-  const machineUsedMb = Math.max(0, Math.round((machineTotalMb - machineFreeMb) * 10) / 10);
+  const host = hostMemoryBytes();
+  const machineTotalMb = toMb(host.total);
+  const machineUsedMb = toMb(host.used);
+  const machineFreeMb = Math.max(0, Math.round((machineTotalMb - machineUsedMb) * 10) / 10);
   const machineUsedPercent =
     machineTotalMb > 0 ? Math.round((machineUsedMb / machineTotalMb) * 1000) / 10 : 0;
   return {
@@ -229,7 +310,7 @@ export function buildDashboardPayload(
   const viewers = activeViewers();
   const perf = snapshot();
   const memory = memorySnapshot();
-  const cpu = sampleProcessCpuPercent();
+  const cpu = sampleProcessCpuPercent(recordSample);
   const sseTotal = live.sseConnections + live.analyticsStreamClients;
 
   if (recordSample) {

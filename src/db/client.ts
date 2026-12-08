@@ -73,6 +73,9 @@ export function migrate() {
     CREATE INDEX IF NOT EXISTS products_subcategory_slug_idx
       ON products(subcategory_slug);
 
+    CREATE INDEX IF NOT EXISTS products_subcategory_slug_slug_idx
+      ON products(subcategory_slug, slug);
+
     CREATE INDEX IF NOT EXISTS products_category_slug_idx
       ON products(category_slug);
 
@@ -208,11 +211,10 @@ dbRead.exec(`
   PRAGMA mmap_size = 268435456;
 `);
 
+const qMeta = dbRead.query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?");
+
 export function getMeta(key: string): string | null {
-  const row = dbRead
-    .query<{ value: string }, [string]>("SELECT value FROM meta WHERE key = ?")
-    .get(key);
-  return row?.value ?? null;
+  return qMeta.get(key)?.value ?? null;
 }
 
 export function setMeta(key: string, value: string) {

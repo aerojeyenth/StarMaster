@@ -1,6 +1,10 @@
 import type { Context } from "hono";
 import { type SSEStreamingApi, streamSSE } from "hono/streaming";
-import { buildDashboardPayload, type LiveBusStats } from "@/lib/analytics";
+import {
+  buildDashboardPayload,
+  type LiveBusStats,
+  wirePresenceWhileConnected,
+} from "@/lib/analytics";
 import { liveBus, writePatch, writeSignals } from "@/lib/datastar";
 import { analyticsSseUpdates } from "./ssr-fragments";
 
@@ -96,8 +100,11 @@ export function openAnalyticsStream(c: Context) {
   const server = (c.env as { server?: BunServer } | undefined)?.server;
   server?.timeout?.(c.req.raw, 0);
 
+  const tabId = c.get("tabId");
+
   return streamSSE(c, async (stream) => {
     const detach = analyticsStreamHub.attach(stream);
+    wirePresenceWhileConnected(tabId, stream);
     await analyticsStreamHub.sendInitial(stream);
 
     await new Promise<void>((resolve) => {

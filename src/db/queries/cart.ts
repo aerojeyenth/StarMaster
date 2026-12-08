@@ -1,4 +1,4 @@
-import { db } from "../client";
+import { db, dbRead } from "../client";
 import type { CartLine, User } from "../types";
 import { createGuestUser, findUserByTabId, touchGuestUser } from "./users";
 
@@ -6,11 +6,11 @@ const qCartLinesForUser = db.query<{ product_slug: string; quantity: number }, [
   `SELECT product_slug, quantity FROM cart_items WHERE user_id = ?`,
 );
 
-const qCartCount = db.query<{ total: number }, [number]>(
+const qCartCount = dbRead.query<{ total: number }, [number]>(
   `SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE user_id = ?`,
 );
 
-const qCartDetailed = db.query<CartLine, [number]>(
+const qCartDetailed = dbRead.query<CartLine, [number]>(
   `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug,
           p.image_url, c.quantity
    FROM cart_items c

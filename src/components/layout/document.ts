@@ -9,6 +9,8 @@ import {
   highlightJsCdnAsset,
   highlightJsThemeStylesheet,
   staticSrc,
+  UMAMI_ORIGIN,
+  UMAMI_WEBSITE_ID,
 } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
@@ -423,6 +425,11 @@ function layoutHeadFrom(p: ResolvedLayout) {
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
   <script src="${staticSrc("mousedown-nav.js", "3")}" defer></script>
+  <script
+    defer
+    src="${UMAMI_ORIGIN}/script.js"
+    data-website-id="${UMAMI_WEBSITE_ID}"
+  ></script>
 </head>`;
 }
 

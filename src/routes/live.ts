@@ -12,6 +12,7 @@ import {
   isRegisteredUser,
   pageStreamKeyFromContext,
 } from "../lib/auth";
+import { wirePresenceWhileConnected } from "@/lib/analytics";
 import { type LiveSseExtraTrack, openLiveSse, writePatch } from "../lib/datastar";
 import { type PrincipalLiveTopic, parseLiveTopicsQuery } from "../lib/live-profile";
 import { loadOrderHistoryLiveView } from "../lib/order-history-paging";
@@ -41,11 +42,15 @@ live.get("/live", async (c) => {
   const extraTracks: LiveSseExtraTrack[] =
     pageKey && pageLocalRequested.length > 0 ? [{ key: pageKey, topics: pageLocalRequested }] : [];
 
+  const tabId = c.get("tabId");
+
   return openLiveSse(
     c,
     streamKey,
     busTopics,
     async (stream) => {
+      wirePresenceWhileConnected(tabId, stream);
+
       if (topics.includes("cart.badge")) {
         await writePatch(stream, allCartBadgesHtml(user ? getCartCount(user.id) : 0));
       }

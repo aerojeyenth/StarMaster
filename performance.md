@@ -31,6 +31,12 @@ No auth when `PERF_TOKEN` is unset. If set, use `Authorization: Bearer …` (pre
 
 **Production:** set `PERF_TOKEN` in secrets; curl `/healthz` → `ok`; tail `[slow:` in logs. Histograms are per replica.
 
+### Reading slow logs
+
+- **`[slow:db]` on `method=get rows=1` with product `WHERE slug = ?` in the multi-second range** is almost always SQLite **lock wait** (queueing behind cart/wishlist writes or WAL checkpoint), not a missing index — slug lookups use the primary key.
+- **Healthy product HTML** is typically **~4–8** DB queries (`getProductDetails`, related products, layout cart/session, optional wishlist). **`queries` in the 40s** under load often reflects **AsyncLocalStorage mis-attribution** between concurrent Bun requests (see `requestTimingMiddleware`); treat very high counts skeptically unless reproduced on a quiet instance.
+- **Mitigation:** catalog reads use a readonly `dbRead` connection; session/guest/cart-count reads should too so page renders do not serialize on the writer. Under stress, tail latency is dominated by **write contention** — see [loadtest/README.md](loadtest/README.md).
+
 **UI:** [`/analytics`](http://localhost:3344/analytics) — views, users, active viewers, histograms, CPU/RAM (SSE `GET /analytics/stream`). [`/architecture`](http://localhost:3344/architecture) — stack notes.
 
 Origin static: Docker build runs `precompress:static` (`public/precompressed/*`). Put a CDN or cache in front of immutable assets so stress runs stress HTML/API, not repeated full JS/CSS downloads.

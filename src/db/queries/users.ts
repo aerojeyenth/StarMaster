@@ -1,4 +1,4 @@
-import { db } from "../client";
+import { db, dbRead } from "../client";
 import { LruCache } from "../lru";
 import type { User } from "../types";
 import { clearSessionUserCache } from "./sessions";
@@ -9,15 +9,17 @@ const tabUserCache = new LruCache<string, User>(TAB_USER_CACHE_MAX);
 /** In-memory throttle so we skip issuing guest touch UPDATEs that the SQL throttle would no-op. */
 const guestTouchMemory = new Map<number, number>();
 
-const qUserByUsername = db.query<UserRow, [string]>(
+const qUserByUsername = dbRead.query<UserRow, [string]>(
   `SELECT ${USER_COLS} FROM users WHERE username = ?`,
 );
 
-const qUserById = db.query<UserRow, [number]>(`SELECT ${USER_COLS} FROM users WHERE id = ?`);
+const qUserById = dbRead.query<UserRow, [number]>(`SELECT ${USER_COLS} FROM users WHERE id = ?`);
 
-const qUserByTabId = db.query<UserRow, [string]>(`SELECT ${USER_COLS} FROM users WHERE tab_id = ?`);
+const qUserByTabId = dbRead.query<UserRow, [string]>(
+  `SELECT ${USER_COLS} FROM users WHERE tab_id = ?`,
+);
 
-const qCountRegisteredUsers = db.query<{ n: number }, []>(
+const qCountRegisteredUsers = dbRead.query<{ n: number }, []>(
   `SELECT COUNT(*) AS n FROM users WHERE is_guest = 0`,
 );
 
@@ -51,7 +53,8 @@ const qPromoteGuest = db.query<UserRow, [string, string, number]>(
 
 const qDeleteUser = db.query(`DELETE FROM users WHERE id = ?`);
 
-const GUEST_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
+/** Keep last_seen fresh enough for 7d stale cleanup without writing on every cart action. */
+const GUEST_TOUCH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export function findUserByUsername(username: string) {
   const row = qUserByUsername.get(username);

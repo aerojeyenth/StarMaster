@@ -3,6 +3,10 @@ export const STARMASTER_CDN_ORIGIN = "https://cdn.starmaster.online";
 
 /** cdnjs — highlight.js on `/architecture` only. */
 export const HIGHLIGHTJS_CDN_ORIGIN = "https://cdnjs.cloudflare.com";
+
+/** Umami Cloud analytics (`script.js` + beacon API). */
+export const UMAMI_ORIGIN = "https://cloud.umami.is";
+export const UMAMI_WEBSITE_ID = "7f373266-fd6c-43c5-a41e-9913e7a3d81c";
 const HIGHLIGHTJS_VERSION = "11.12.0";
 
 export function highlightJsCdnAsset(path: string): string {
