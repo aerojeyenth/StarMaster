@@ -1,12 +1,9 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import os from "node:os";
-import { isValidTabId } from "@/lib/auth/cart-principal";
+import { isValidTabId } from "@/lib/auth/tab-id";
 import type { PercentileSummary, PerfMetric } from "./perf";
 import { snapshot } from "./perf";
-
-/** Ignore CPU samples shorter than this (avoids SSR + SSE double-samples and spikes). */
-const MIN_CPU_SAMPLE_MS = 500;
 
 const PAGE_VIEWS_META_KEY = "page_views_total";
 /** Persist page_views_total at most this often; counter stays correct in memory between flushes. */
@@ -176,26 +173,11 @@ export type AnalyticsSeries = {
   sseConnections: number[];
 };
 
-let lastCpu = process.cpuUsage();
-let lastCpuAt = performance.now();
-let lastCpuPercent = 0;
-
-function sampleProcessCpuPercent(shouldSample: boolean): number {
-  if (!shouldSample) return lastCpuPercent;
-
-  const now = performance.now();
-  const elapsedMs = now - lastCpuAt;
-  if (elapsedMs < MIN_CPU_SAMPLE_MS) return lastCpuPercent;
-
-  const current = process.cpuUsage(lastCpu);
-  lastCpu = process.cpuUsage();
-  lastCpuAt = now;
-
-  const micros = current.user + current.system;
-  const pct = (micros / 1000 / elapsedMs) * 100;
+/** 1-minute load average normalized per core (0–100%+), from `os.loadavg()`. */
+function hostCpuLoadPercent(): number {
+  const load1m = os.loadavg()[0] ?? 0;
   const cores = Math.max(1, os.cpus().length);
-  lastCpuPercent = Math.min(100, Math.round((pct / cores) * 10) / 10);
-  return lastCpuPercent;
+  return Math.round((load1m / cores) * 1000) / 10;
 }
 
 let darwinHostUsedCache: { used: number; at: number } | null = null;
@@ -295,7 +277,7 @@ export type DashboardPayload = {
   viewers: MockViewer[];
   perf: Record<PerfMetric, PercentileSummary>;
   memory: MemorySnapshot;
-  processCpuPercent: number;
+  hostCpuLoadPercent: number;
   live: LiveBusStats;
   series: AnalyticsSeries;
 };
@@ -310,7 +292,7 @@ export function buildDashboardPayload(
   const viewers = activeViewers();
   const perf = snapshot();
   const memory = memorySnapshot();
-  const cpu = sampleProcessCpuPercent(recordSample);
+  const cpuLoad = hostCpuLoadPercent();
   const sseTotal = live.sseConnections + live.analyticsStreamClients;
 
   if (recordSample) {
@@ -327,7 +309,7 @@ export function buildDashboardPayload(
     viewers,
     perf,
     memory,
-    processCpuPercent: cpu,
+    hostCpuLoadPercent: cpuLoad,
     live,
     series: {
       httpPageP50: [...series.httpPageP50],

@@ -33,7 +33,8 @@ No auth when `PERF_TOKEN` is unset. If set, use `Authorization: Bearer …` (pre
 
 ### Reading slow logs
 
-- **`[slow:db]` on `method=get rows=1` with product `WHERE slug = ?` in the multi-second range** is almost always SQLite **lock wait** (queueing behind cart/wishlist writes or WAL checkpoint), not a missing index — slug lookups use the primary key.
+- Correlate a browser response with machine logs via **`X-Request-Id`** (same value as `req_id=` on every `[slow:*]` line for that request).
+- **`[slow:db]` on `method=get row_count=1` with product `WHERE slug = ?` in the multi-second range** is almost always SQLite **lock wait** (queueing behind cart/wishlist writes or WAL checkpoint), not a missing index — slug lookups use the primary key.
 - **Healthy product HTML** is typically **~4–8** DB queries (`getProductDetails`, related products, layout cart/session, optional wishlist). **`queries` in the 40s** under load often reflects **AsyncLocalStorage mis-attribution** between concurrent Bun requests (see `requestTimingMiddleware`); treat very high counts skeptically unless reproduced on a quiet instance.
 - **Mitigation:** catalog reads use a readonly `dbRead` connection; session/guest/cart-count reads should too so page renders do not serialize on the writer. Under stress, tail latency is dominated by **write contention** — see [loadtest/README.md](loadtest/README.md).
 

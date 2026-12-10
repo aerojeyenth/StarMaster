@@ -16,7 +16,7 @@ function dashboardSignals(
     analytics_page_views: payload.lifetimePageViews,
     analytics_registered_users: payload.registeredUserCount,
     analytics_active_viewers: payload.activeViewerCount,
-    analytics_process_cpu: payload.processCpuPercent,
+    analytics_cpu_load: payload.hostCpuLoadPercent,
     analytics_machine_used_pct: payload.memory.machineUsedPercent,
     analytics_machine_used_mb: payload.memory.machineUsedMb,
     analytics_machine_total_mb: payload.memory.machineTotalMb,
@@ -92,7 +92,7 @@ export function kpiMetricHtml(payload: DashboardPayload) {
     viewers: String(payload.activeViewerCount),
     pageviews: payload.lifetimePageViews.toLocaleString(),
     registered: payload.registeredUserCount.toLocaleString(),
-    cpu: `${payload.processCpuPercent}<span class="analytics-metric-unit">%</span>`,
+    cpu: `${payload.hostCpuLoadPercent}<span class="analytics-metric-unit">%</span>`,
     memory: `${formatHostRamMb(mem.machineUsedMb)}<span class="analytics-metric-unit"> / ${formatHostRamMb(mem.machineTotalMb)}</span>`,
     sse: String(payload.live.sseConnections + payload.live.analyticsStreamClients),
   };

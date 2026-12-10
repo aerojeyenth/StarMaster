@@ -1,6 +1,3 @@
-import { statSync } from "node:fs";
-import { rename } from "node:fs/promises";
-import { join } from "node:path";
 import { imageCdnBase, placeholderSrc } from "./cdn";
 import { hydrateOriginalIfNeeded } from "./fetch-original";
 import {
@@ -11,7 +8,7 @@ import {
   snapWidth,
   transformOriginal,
 } from "./image-transform";
-import { ensureDataDirs, IMAGE_CACHE_DIR } from "./paths";
+import { ensureDataDirs } from "./paths";
 
 const BLOB_HOST_RE = /^(?:[a-z0-9-]+\.)*public\.blob\.vercel-storage\.com$/i;
 
@@ -54,6 +51,7 @@ export function imgSrc(
   return `/img/${imageKey}?w=${width}&q=${quality}`;
 }
 
+/** On-demand WebP from originals — in-memory dedupe only, no disk cache. */
 export async function serveOptimizedImage(
   key: string,
   widthRaw?: string,
@@ -67,24 +65,8 @@ export async function serveOptimizedImage(
 
   const width = snapWidth(widthRaw ? Number(widthRaw) : undefined);
   const quality = clampQuality(qualityRaw ? Number(qualityRaw) : undefined);
-  const cacheName = `${key}-w${width}-q${quality}.webp`;
-  const cachePath = join(IMAGE_CACHE_DIR, cacheName);
+  const flightKey = `${key}-w${width}-q${quality}`;
 
-  try {
-    const st = statSync(cachePath);
-    if (st.isFile() && st.size > 0) {
-      return new Response(Bun.file(cachePath), {
-        headers: {
-          "Content-Type": "image/webp",
-          "Cache-Control": "public, max-age=31536000, immutable",
-        },
-      });
-    }
-  } catch {
-    // Cache miss — generate below.
-  }
-
-  const flightKey = cacheName;
   let promise = inFlight.get(flightKey);
   if (!promise) {
     promise = (async () => {
@@ -92,11 +74,7 @@ export async function serveOptimizedImage(
       if (!hydrated) {
         throw new Error(`missing original: ${key}`);
       }
-      const bytes = await transformOriginal(key, width, quality);
-      const tmp = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
-      await Bun.write(tmp, bytes);
-      await rename(tmp, cachePath);
-      return bytes;
+      return transformOriginal(key, width, quality);
     })().finally(() => {
       inFlight.delete(flightKey);
     });

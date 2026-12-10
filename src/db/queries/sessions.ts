@@ -1,12 +1,11 @@
+import { LRU_MAX_ENTRIES } from "../cache-limits";
 import { db, dbRead } from "../client";
 import { LruCache } from "../lru";
 import type { User } from "../types";
 import { mapUser, USER_COLS, type UserRow } from "./user-map";
 
-const SESSION_CACHE_MAX = 10_000;
-
 type SessionCacheEntry = { user: User; expiresAt: number };
-const sessionUserCache = new LruCache<string, SessionCacheEntry>(SESSION_CACHE_MAX);
+const sessionUserCache = new LruCache<string, SessionCacheEntry>(LRU_MAX_ENTRIES.session);
 
 const qCreateSession = db.query(
   `INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES(?, ?, ?, ?)`,

@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import {
@@ -9,25 +8,19 @@ import {
 } from "@/db/queries";
 import { pageStreamKey, type StreamKey, tabStreamKey, userStreamKey } from "@/lib/datastar";
 import { isRegisteredUser } from "./credentials";
+import { isValidPageInstanceId, isValidTabId, mintPageInstanceId } from "./tab-id";
 import type { AppVariables, AuthUser } from "./types";
+
+export {
+  isValidPageInstanceId,
+  isValidTabId,
+  mintPageInstanceId,
+} from "./tab-id";
 
 const TAB_COOKIE = "tab_id";
 const SESSION_DAYS = 7;
-const TAB_ID_RE = /^[a-f0-9]{32}$/;
 const STALE_GUEST_SWEEP_MS = 60 * 60 * 1000;
 const SESSION_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
-
-export function isValidTabId(value: string | null | undefined): value is string {
-  return typeof value === "string" && TAB_ID_RE.test(value);
-}
-
-export function isValidPageInstanceId(value: string | null | undefined): value is string {
-  return isValidTabId(value);
-}
-
-export function mintPageInstanceId(): string {
-  return randomBytes(16).toString("hex");
-}
 
 export function setTabCookie(c: Context, tabId: string) {
   setCookie(c, TAB_COOKIE, tabId, {
@@ -89,7 +82,7 @@ export function ensureTabId(c: Context): string {
     return existing;
   }
 
-  const tabId = randomBytes(16).toString("hex");
+  const tabId = mintPageInstanceId();
   setTabCookie(c, tabId);
   c.set("tabId", tabId);
   return tabId;

@@ -498,27 +498,26 @@ function printMarkdownTables(
   const [a, b] = targets;
   console.log(`\n## Desktop Cold Cache (1440x900, median of ${runs} interleaved runs)\n`);
   console.log(
-    `| Route | ${a.name} TTFB / FCP / LCP | ${b.name} TTFB / FCP / LCP | ${a.name} FCP−TTFB | ${b.name} FCP−TTFB | ${a.name} LCP−TTFB | ${b.name} LCP−TTFB | ${a.name} JS KB | ${b.name} JS KB | CLS (A/B) |`,
+    `| Route | ${a.name} TTFB / LCP | ${b.name} TTFB / LCP | ${a.name} LCP−TTFB | ${b.name} LCP−TTFB | ${a.name} JS KB | ${b.name} JS KB | CLS (A/B) |`,
   );
-  console.log("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |");
+  console.log("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |");
   for (const page of PAGES) {
     const sa = desktop[page.label]![a.name]!.cold;
     const sb = desktop[page.label]![b.name]!.cold;
     console.log(
-      `| ${page.label} | ${sa.ttfb}ms / ${sa.fcp}ms / ${sa.lcp}ms | ${sb.ttfb}ms / ${sb.fcp}ms / ${sb.lcp}ms | ${sa.fcpMinusTtfb}ms | ${sb.fcpMinusTtfb}ms | ${sa.lcpMinusTtfb}ms | ${sb.lcpMinusTtfb}ms | ${sa.jsKB} | ${sb.jsKB} | ${sa.cls} / ${sb.cls} |`,
+      `| ${page.label} | ${sa.ttfb}ms / ${sa.lcp}ms | ${sb.ttfb}ms / ${sb.lcp}ms | ${sa.lcpMinusTtfb}ms | ${sb.lcpMinusTtfb}ms | ${sa.jsKB} | ${sb.jsKB} | ${sa.cls} / ${sb.cls} |`,
     );
   }
 
   console.log(`\n## Desktop Warm Cache (repeat visit, median of ${runs} runs)\n`);
-  console.log(`| Route | ${a.name} FCP / LCP | ${b.name} FCP / LCP | FCP Δ | LCP Δ |`);
-  console.log("| :--- | ---: | ---: | ---: | ---: |");
+  console.log(`| Route | ${a.name} TTFB / LCP | ${b.name} TTFB / LCP | LCP Δ |`);
+  console.log("| :--- | ---: | ---: | ---: |");
   for (const page of PAGES) {
     const wa = desktop[page.label]![a.name]!.warm;
     const wb = desktop[page.label]![b.name]!.warm;
-    const fcpDelta = round1(wb.fcp - wa.fcp);
     const lcpDelta = round1(wb.lcp - wa.lcp);
     console.log(
-      `| ${page.label} | ${wa.fcp}ms / ${wa.lcp}ms | ${wb.fcp}ms / ${wb.lcp}ms | ${fcpDelta >= 0 ? `+${fcpDelta}` : fcpDelta}ms | ${lcpDelta >= 0 ? `+${lcpDelta}` : lcpDelta}ms |`,
+      `| ${page.label} | ${wa.ttfb}ms / ${wa.lcp}ms | ${wb.ttfb}ms / ${wb.lcp}ms | ${lcpDelta >= 0 ? `+${lcpDelta}` : lcpDelta}ms |`,
     );
   }
 
@@ -527,7 +526,7 @@ function printMarkdownTables(
       `\n## Mobile Throttled (390x844, 4x CPU, Fast 4G 10Mbps/40ms RTT, median of ${runs} runs)\n`,
     );
     console.log(
-      `| Route | ${a.name} FCP / LCP (LCP−TTFB) | ${b.name} FCP / LCP (LCP−TTFB) | TBT (A/B) | CLS (A/B) |`,
+      `| Route | ${a.name} TTFB / LCP (LCP−TTFB) | ${b.name} TTFB / LCP (LCP−TTFB) | TBT (A/B) | CLS (A/B) |`,
     );
     console.log("| :--- | ---: | ---: | :---: | :---: |");
     for (const page of MOBILE_PAGES) {
@@ -535,7 +534,7 @@ function printMarkdownTables(
       const mb = mobile[page.label]?.[b.name];
       if (!ma || !mb) continue;
       console.log(
-        `| ${page.label} | ${ma.fcp}ms / ${ma.lcp}ms (${ma.lcpMinusTtfb}ms) | ${mb.fcp}ms / ${mb.lcp}ms (${mb.lcpMinusTtfb}ms) | ${ma.tbt}ms / ${mb.tbt}ms | ${ma.cls} / ${mb.cls} |`,
+        `| ${page.label} | ${ma.ttfb}ms / ${ma.lcp}ms (${ma.lcpMinusTtfb}ms) | ${mb.ttfb}ms / ${mb.lcp}ms (${mb.lcpMinusTtfb}ms) | ${ma.tbt}ms / ${mb.tbt}ms | ${ma.cls} / ${mb.cls} |`,
       );
     }
   }

@@ -9,7 +9,7 @@ primary_region = 'iad'
 [build]
 
 # SQLite + seed artifacts (starmaster.db, data.zip). Create the volume before deploy:
-#   fly volumes create data -a starmaster --region iad --size 5
+#   fly volumes create data -a starmaster --region iad --size 2
 # One machine only — a Fly volume attaches to a single VM.
 [mounts]
   source = 'data'
@@ -23,9 +23,9 @@ primary_region = 'iad'
   DATABASE_PATH = '/data/starmaster.db'
   SEED_ZIP_PATH = '/data/data.zip'
   WARM_IMAGE_CACHE = 'false'
-  WARM_IMAGE_CACHE_ON_BOOT = 'false'
   STATIC_CDN_BASE_URL = 'https://cdn.starmaster.online/static'
   IMAGE_CDN_BASE_URL = 'https://cdn.starmaster.online/img'
+  LRU_CACHE_MAX_MB = '256'
 
 [http_service]
   internal_port = 3000
@@ -43,6 +43,6 @@ primary_region = 'iad'
     path = '/healthz'
 
 [[vm]]
-  memory = '1536mb'
+  memory = '1024mb'
   cpu_kind = 'shared'
   cpus = 1

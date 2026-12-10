@@ -1,11 +1,11 @@
+import { LRU_MAX_ENTRIES } from "../cache-limits";
 import { db, dbRead } from "../client";
 import { LruCache } from "../lru";
 import type { User } from "../types";
 import { clearSessionUserCache } from "./sessions";
 import { mapUser, USER_COLS, type UserRow } from "./user-map";
 
-const TAB_USER_CACHE_MAX = 10_000;
-const tabUserCache = new LruCache<string, User>(TAB_USER_CACHE_MAX);
+const tabUserCache = new LruCache<string, User>(LRU_MAX_ENTRIES.tabUser);
 /** In-memory throttle so we skip issuing guest touch UPDATEs that the SQL throttle would no-op. */
 const guestTouchMemory = new Map<number, number>();
 

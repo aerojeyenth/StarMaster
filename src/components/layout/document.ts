@@ -11,6 +11,7 @@ import {
   staticSrc,
   UMAMI_ORIGIN,
   UMAMI_WEBSITE_ID,
+  umamiAnalyticsEnabled,
 } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
@@ -107,7 +108,7 @@ function resolveLayout(opts: LayoutChromeOpts) {
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
   const liveSseAttr = liveSubscribe
-    ? raw(`data-on:load__window__once="@get('${livePath}')"`)
+    ? raw(`data-init="@get('${livePath}')"`)
     : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
@@ -189,6 +190,10 @@ export function layoutHead(opts: LayoutChromeOpts) {
   return layoutHeadFrom(resolveLayout(opts));
 }
 
+function datastarRuntimeSrc(needsIntlPlugin: boolean): string {
+  return needsIntlPlugin ? staticSrc("datastar-intl.js") : staticSrc("datastar.js");
+}
+
 function layoutHeadFrom(p: ResolvedLayout) {
   const {
     opts,
@@ -205,7 +210,10 @@ function layoutHeadFrom(p: ResolvedLayout) {
     criticalCss,
     pageCssText,
     lcpImageUrl,
+    needsIntlPlugin,
   } = p;
+
+  const datastarSrc = datastarRuntimeSrc(needsIntlPlugin);
 
   return html`<!doctype html>
 <html lang="en" data-nonce="${nonce}">
@@ -248,6 +256,13 @@ function layoutHeadFrom(p: ResolvedLayout) {
       }),
     )}
   </script>
+  <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
+  ${
+    needsIntlPlugin
+      ? html`<link rel="modulepreload" href="${staticSrc("datastar-intl.js")}" crossorigin />`
+      : raw("")
+  }
+  <script type="module" src="${datastarSrc}" crossorigin></script>
   ${cdnPreconnectOrigins().flatMap((origin) => [
     html`<link rel="preconnect" href="${origin}" />`,
     html`<link rel="preconnect" href="${origin}" crossorigin />`,
@@ -425,11 +440,15 @@ function layoutHeadFrom(p: ResolvedLayout) {
   </script>
   <script src="${staticSrc("theme.js")}" defer></script>
   <script src="${staticSrc("mousedown-nav.js", "3")}" defer></script>
-  <script
-    defer
-    src="${UMAMI_ORIGIN}/script.js"
-    data-website-id="${UMAMI_WEBSITE_ID}"
-  ></script>
+  ${
+    umamiAnalyticsEnabled()
+      ? html`<script
+          defer
+          src="${UMAMI_ORIGIN}/script.js"
+          data-website-id="${UMAMI_WEBSITE_ID}"
+        ></script>`
+      : raw("")
+  }
 </head>`;
 }
 
@@ -489,17 +508,12 @@ export function layoutClose(opts: LayoutChromeOpts) {
 }
 
 function layoutCloseFrom(p: ResolvedLayout) {
-  const { opts, nonce, needsIntlPlugin, needsPersistScrollPlugin } = p;
+  const { opts, nonce, needsPersistScrollPlugin } = p;
 
   return html`</main>
   </div>
 
   ${Footer()}
-  ${
-    needsIntlPlugin
-      ? html`<script type="module" src="${staticSrc("datastar-intl.js")}" crossorigin></script>`
-      : html`<script type="module" src="${staticSrc("datastar.js")}" crossorigin></script>`
-  }
   ${needsPersistScrollPlugin ? persistScrollPluginSnippet(nonce) : raw("")}
   ${
     opts.highlightJs === true

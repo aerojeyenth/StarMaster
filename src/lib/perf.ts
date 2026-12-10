@@ -20,12 +20,19 @@ export type PercentileSummary = {
   p999: number;
 };
 
+export const REQUEST_ID_HEADER = "X-Request-Id";
+
 export type RequestPerfStats = {
+  requestId: string;
   queries: number;
   dbMs: number;
   route: string;
   skipHttpTiming: boolean;
 };
+
+export function mintRequestId(): string {
+  return crypto.randomUUID();
+}
 
 export const PERF_SLOW_MS = Number(process.env.PERF_SLOW_MS ?? 100);
 export const PERF_SAMPLE_MAX = Math.max(1, Number(process.env.PERF_SAMPLE_MAX ?? 500_000));
@@ -113,6 +120,14 @@ export type SlowLogKind =
   | "sse:initial"
   | "sse:oneshot";
 
+function slowLogLabels(
+  labels: Record<string, string | number | undefined> | undefined,
+): Record<string, string | number | undefined> | undefined {
+  const reqId = requestPerf.getStore()?.requestId;
+  if (!reqId) return labels;
+  return { req_id: reqId, ...labels };
+}
+
 export function record(
   metric: PerfMetric,
   durationMs: number,
@@ -121,7 +136,7 @@ export function record(
 ) {
   pushSample(metric, durationMs);
   if (durationMs < PERF_SLOW_MS || !slowKind) return;
-  console.log(`[slow:${slowKind}] ${durationMs.toFixed(2)}ms${formatLabels(labels)}`);
+  console.log(`[slow:${slowKind}] ${durationMs.toFixed(2)}ms${formatLabels(slowLogLabels(labels))}`);
 }
 
 function logPerfSummary() {

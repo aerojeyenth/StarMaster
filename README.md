@@ -16,7 +16,7 @@ bun run dev             # default http://localhost:3344 (PORT unset)
 ```
 
 - `.env.example` uses `PORT=3000` (Docker); leave `PORT` unset for **3344** locally.
-- Local `AUTO_SEED=false` — seed manually. Images live under `data/originals/` and `data/img-cache/` (gitignored).
+- Local `AUTO_SEED=false` — seed manually. Originals under `data/originals/` (gitignored); product images served from CDN or on-demand `/img`.
 - Small catalog: `SEED_PRODUCT_LIMIT=5000 bun run seed`
 
 ## Docs

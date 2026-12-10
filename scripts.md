@@ -31,7 +31,7 @@ bun run bench:cwv -- --skip-mobile --skip-inp --runs=3   # quick desktop pass
 
 Overrides: `--datastar=`, `--remix=`, `--name-a=`, `--name-b=`, `--runs=`, `--inp-runs=`, `--json`, or `DATASTAR_URL` / `REMIX_URL` / `BENCH_NAME_A` / `BENCH_NAME_B`.
 
-Desktop cold tables include **TTFB / FCP / LCP**. To compare post–aggressive critical CSS (`a95e8e80`) against its parent on Fly:
+Desktop cold tables include **TTFB / LCP** and **LCP−TTFB**; warm and mobile tables include **TTFB**. To compare post–aggressive critical CSS (`a95e8e80`) against its parent on Fly:
 
 ```bash
 # Deployed twin: https://starmaster-before-css.fly.dev (commit 38bd3a45, same-origin CSS)
@@ -52,7 +52,6 @@ bun run bench:cwv -- --datastar=https://starmaster.fly.dev \
 | -------------------------- | ---------------------------------------------------------------- |
 | `SEED_MIRROR_IMAGES`       | No local JPG mirror                                              |
 | `WARM_IMAGE_CACHE`         | No WebP during seed (Docker default)                             |
-| `WARM_IMAGE_CACHE_ON_BOOT` | No blocking warm at start (Docker default); use on-demand `/img` |
 
 `warm:images` is optional on same-origin (on-demand `/img` works). **Required before CDN upload:** warm then `sync:cdn` — R2 has no on-demand resize.
 
@@ -66,7 +65,7 @@ Unset `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` for local/same-origin asset
 docker compose run --rm --service-ports -p 3000:3000 starmaster
 ```
 
-Expose **3000**; volumes: `starmaster_data` (`/data` — SQLite + `data.zip`), `starmaster_originals`, `starmaster_img_cache`. Set `APP_ORIGIN`. `DATA_DIR=/data` and `DATABASE_PATH=/data/starmaster.db` are set in compose (see `src/lib/paths.ts` for local defaults). Defaults: `AUTO_SEED=true`, background seed on empty volume (`tail -f /data/seed.log`). `FORCE_RESEED=1` for one-off `bun scripts/seed.ts`.
+Expose **3000**; volumes: `starmaster_data` (`/data` — SQLite + `data.zip`), `starmaster_originals`. Set `APP_ORIGIN`. `DATA_DIR=/data` and `DATABASE_PATH=/data/starmaster.db` are set in compose (see `src/lib/paths.ts` for local defaults). Defaults: `AUTO_SEED=true`, background seed on empty volume (`tail -f /data/seed.log`). `FORCE_RESEED=1` for one-off `bun scripts/seed.ts`.
 
 ## Fly.io
 

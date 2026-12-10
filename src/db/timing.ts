@@ -3,8 +3,10 @@ import type { Context, Next } from "hono";
 import { incrementPageViews } from "../lib/analytics";
 import {
   isLongLivedSsePath,
+  mintRequestId,
   PERF_SLOW_MS,
   type PerfMetric,
+  REQUEST_ID_HEADER,
   type RequestPerfStats,
   record,
   requestPerf,
@@ -16,12 +18,12 @@ function shortSql(sql: string): string {
   return flat.length > 90 ? `${flat.slice(0, 90)}…` : flat;
 }
 
-function rowCount(result: unknown): string {
-  if (Array.isArray(result)) return `rows=${result.length}`;
+function rowCount(result: unknown): number {
+  if (Array.isArray(result)) return result.length;
   if (result && typeof result === "object" && "changes" in result) {
-    return `changes=${(result as { changes: number }).changes}`;
+    return (result as { changes: number }).changes;
   }
-  return result == null ? "rows=0" : "rows=1";
+  return result == null ? 0 : 1;
 }
 
 function recordQuery(sql: string, method: string, ms: number, result: unknown) {
@@ -35,7 +37,7 @@ function recordQuery(sql: string, method: string, ms: number, result: unknown) {
     ms,
     {
       method,
-      rows: rowCount(result),
+      row_count: rowCount(result),
       route: stats?.route,
       sql: shortSql(sql),
     },
@@ -79,7 +81,11 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
     return;
   }
 
+  const requestId = mintRequestId();
+  c.header(REQUEST_ID_HEADER, requestId);
+
   const stats: RequestPerfStats = {
+    requestId,
     queries: 0,
     dbMs: 0,
     route,

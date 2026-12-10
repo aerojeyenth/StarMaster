@@ -1,3 +1,5 @@
+import { LRU_MAX_BYTES, LRU_MAX_ENTRIES } from "../cache-limits";
+import { estimateProduct, estimateProductList, estimateSearchHits } from "../cache-size";
 import {
   getCatalogSnapshot,
   getCategoryTree,
@@ -9,15 +11,30 @@ import { LruCache } from "../lru";
 import type { Product, SearchHit } from "../types";
 
 const RELATED_PRODUCT_LIMIT = 24;
-const SEARCH_CACHE_MAX = 10_000;
-const PRODUCT_CACHE_MAX = 75_000;
-const RELATED_CACHE_MAX = 75_000;
-const SUBCATEGORY_PRODUCTS_CACHE_MAX = 20_000;
 
-const productBySlugCache = new LruCache<string, Product | null>(PRODUCT_CACHE_MAX);
-const searchCache = new LruCache<string, SearchHit[]>(SEARCH_CACHE_MAX);
-const relatedProductsCache = new LruCache<string, Product[]>(RELATED_CACHE_MAX);
-const productsBySubcategoryCache = new LruCache<string, Product[]>(SUBCATEGORY_PRODUCTS_CACHE_MAX);
+const productBySlugCache = new LruCache<string, Product | null>({
+  maxEntries: LRU_MAX_ENTRIES.productBySlug,
+  maxBytes: LRU_MAX_BYTES.productBySlug,
+  sizeOf: estimateProduct,
+});
+
+const searchCache = new LruCache<string, SearchHit[]>({
+  maxEntries: LRU_MAX_ENTRIES.search,
+  maxBytes: LRU_MAX_BYTES.search,
+  sizeOf: estimateSearchHits,
+});
+
+const relatedProductsCache = new LruCache<string, Product[]>({
+  maxEntries: LRU_MAX_ENTRIES.relatedProducts,
+  maxBytes: LRU_MAX_BYTES.relatedProducts,
+  sizeOf: estimateProductList,
+});
+
+const productsBySubcategoryCache = new LruCache<string, Product[]>({
+  maxEntries: LRU_MAX_ENTRIES.productsBySubcategory,
+  maxBytes: LRU_MAX_BYTES.productsBySubcategory,
+  sizeOf: estimateProductList,
+});
 
 onCatalogInvalidate(() => {
   productBySlugCache.clear();

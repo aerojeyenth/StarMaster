@@ -24,7 +24,7 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
     <div
       id="analytics-dashboard"
       class="analytics-page"
-      data-on:load__window__once="@get('/analytics/stream')"
+      data-init="@get('/analytics/stream')"
       ${raw(signalAttrs)}
       ${raw(
         `data-on:datastar-fetch="const d=evt.detail; if (d.el?.id !== 'analytics-dashboard') return; if (d.type === 'retrying') $analytics_stream_status = 'reconnecting'; else if (d.type === 'retries-failed' || d.type === 'error') $analytics_stream_status = 'offline'; else if (d.type === 'started') $analytics_stream_status = 'connecting';"`,
@@ -92,8 +92,8 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         </article>
         <article class="analytics-metric">
           <span class="analytics-metric-kicker">Compute</span>
-          <h2 class="analytics-metric-title">Process CPU</h2>
-          <p class="analytics-metric-hint">Average across cores since last stream tick</p>
+          <h2 class="analytics-metric-title">CPU load</h2>
+          <p class="analytics-metric-hint">1-minute system load, normalized per core</p>
           <p id="analytics-kpi-cpu" class="analytics-metric-value">
             ${kpis ? raw(kpis.cpu) : "—"}
           </p>

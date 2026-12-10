@@ -48,7 +48,7 @@ Topic bundles are defined in `src/lib/live-profile.ts` (`liveProfile` on layout)
 
 - **DB** — `DATABASE_PATH` (default under `DATA_DIR` or `./data`).
 - **Catalog seed** — `bun run seed` (`scripts/seed.ts`); Docker can `AUTO_SEED` in the background (`docker-entrypoint.sh`).
-- **Images** — originals under `ORIGINALS_DIR`; WebP cache `IMAGE_CACHE_DIR`; on-demand `GET /img/...` or flat CDN filenames when `IMAGE_CDN_BASE_URL` is set.
+- **Images** — originals under `ORIGINALS_DIR`; HTML uses `IMAGE_CDN_BASE_URL` when set, else on-demand `GET /img/...` (no server disk cache). `IMAGE_CACHE_DIR` is only for `warm:images` → R2 upload.
 
 ## Deploy surfaces
 

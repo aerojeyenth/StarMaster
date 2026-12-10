@@ -4,10 +4,21 @@ export const STARMASTER_CDN_ORIGIN = "https://cdn.starmaster.online";
 /** cdnjs — highlight.js on `/architecture` only. */
 export const HIGHLIGHTJS_CDN_ORIGIN = "https://cdnjs.cloudflare.com";
 
-/** Umami Cloud analytics (`script.js` + beacon API). */
+/** Umami Cloud analytics script host. */
 export const UMAMI_ORIGIN = "https://cloud.umami.is";
+/** Umami event collection API (`script.js` POSTs here). */
+export const UMAMI_GATEWAY_ORIGIN = "https://gateway.umami.is";
 export const UMAMI_WEBSITE_ID = "7f373266-fd6c-43c5-a41e-9913e7a3d81c";
 const HIGHLIGHTJS_VERSION = "11.12.0";
+
+/** Load Umami script + CSP entries (off under `bun dev` / `NODE_ENV=development`). */
+export function umamiAnalyticsEnabled(): boolean {
+  const disabled = process.env.UMAMI_DISABLED?.trim().toLowerCase();
+  if (disabled === "1" || disabled === "true" || disabled === "yes") return false;
+  const enabled = process.env.UMAMI_ENABLED?.trim().toLowerCase();
+  if (enabled === "1" || enabled === "true" || enabled === "yes") return true;
+  return process.env.NODE_ENV === "production";
+}
 
 export function highlightJsCdnAsset(path: string): string {
   return `${HIGHLIGHTJS_CDN_ORIGIN}/ajax/libs/highlight.js/${HIGHLIGHTJS_VERSION}/${path}`;

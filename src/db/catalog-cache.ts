@@ -1,3 +1,5 @@
+import { LRU_MAX_BYTES, LRU_MAX_ENTRIES } from "./cache-limits";
+import { estimateCategoryTree, estimateSubcategory } from "./cache-size";
 import { dbRead, getMeta, setMeta } from "./client";
 import { LruCache } from "./lru";
 import type { Category, Collection, Subcategory, Subcollection } from "./types";
@@ -39,8 +41,17 @@ let loadedSeededAt: string | null | undefined;
 let lastSeedCheckMs = 0;
 const SEED_CHECK_INTERVAL_MS = 5_000;
 
-const categoryTreeCache = new Map<string, CategoryTreeSubcollection[]>();
-const subcategoryBySlugCache = new LruCache<string, Subcategory | null>(75_000);
+const categoryTreeCache = new LruCache<string, CategoryTreeSubcollection[]>({
+  maxEntries: LRU_MAX_ENTRIES.categoryTree,
+  maxBytes: LRU_MAX_BYTES.categoryTree,
+  sizeOf: estimateCategoryTree,
+});
+
+const subcategoryBySlugCache = new LruCache<string, Subcategory | null>({
+  maxEntries: LRU_MAX_ENTRIES.subcategoryBySlug,
+  maxBytes: LRU_MAX_BYTES.subcategoryBySlug,
+  sizeOf: estimateSubcategory,
+});
 
 const qAllCollections = dbRead.query<Collection, []>(
   `SELECT id, name, slug FROM collections ORDER BY name ASC`,

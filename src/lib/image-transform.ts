@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
-import { ensureDataDirs, IMAGE_CACHE_DIR, ORIGINALS_DIR } from "./paths";
+import { ensureDataDirs, ensureImageCacheDir, IMAGE_CACHE_DIR, ORIGINALS_DIR } from "./paths";
 
 const KEY_RE = /^[a-f0-9]{16}\.jpg$/;
 
@@ -96,6 +96,7 @@ export type WarmImageCacheResult = {
 /** How many expected WebP variants are missing under IMAGE_CACHE_DIR. */
 export function imageCacheMissingCount(): { keys: number; missing: number } {
   ensureDataDirs();
+  ensureImageCacheDir();
   const keys = listLocalImageKeys();
   let missing = 0;
   for (const key of keys) {
@@ -119,6 +120,7 @@ export async function warmImageCacheFromDisk(
   onProgress?: (msg: string) => void,
 ): Promise<WarmImageCacheResult> {
   ensureDataDirs();
+  ensureImageCacheDir();
   const keys = listLocalImageKeys();
   const log = onProgress ?? (() => {});
 

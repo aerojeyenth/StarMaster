@@ -4,13 +4,20 @@ import { csrf } from "hono/csrf";
 import { NONCE, secureHeaders } from "hono/secure-headers";
 import { requestTimingMiddleware } from "@/db/timing";
 import { type AppVariables, authMiddleware } from "@/lib/auth";
-import { cdnAllowedOrigins, HIGHLIGHTJS_CDN_ORIGIN, UMAMI_ORIGIN } from "@/lib/cdn";
+import {
+  cdnAllowedOrigins,
+  HIGHLIGHTJS_CDN_ORIGIN,
+  UMAMI_GATEWAY_ORIGIN,
+  UMAMI_ORIGIN,
+  umamiAnalyticsEnabled,
+} from "@/lib/cdn";
 import { bunCompress } from "@/lib/compress";
 import { isOptimizedImagePath, isStaticAssetPath } from "@/lib/static-paths";
 
 function documentCsp(allowHighlightJs: boolean) {
   const cdnOrigins = cdnAllowedOrigins();
-  const scriptSrc = ["'self'", "'inline-speculation-rules'", NONCE, UMAMI_ORIGIN, ...cdnOrigins];
+  const umamiOrigins = umamiAnalyticsEnabled() ? [UMAMI_ORIGIN, UMAMI_GATEWAY_ORIGIN] : [];
+  const scriptSrc = ["'self'", "'inline-speculation-rules'", NONCE, ...umamiOrigins, ...cdnOrigins];
   const styleSrc = ["'self'", "'unsafe-inline'", ...cdnOrigins];
   const trustedTypes = ["datastar"];
   if (allowHighlightJs) {
@@ -21,7 +28,7 @@ function documentCsp(allowHighlightJs: boolean) {
   return {
     defaultSrc: ["'self'"],
     baseUri: ["'self'"],
-    connectSrc: ["'self'", UMAMI_ORIGIN, ...cdnOrigins],
+    connectSrc: ["'self'", ...umamiOrigins, ...cdnOrigins],
     fontSrc: ["'self'", ...cdnOrigins],
     formAction: ["'self'"],
     frameAncestors: ["'self'"],

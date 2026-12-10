@@ -14,7 +14,6 @@ services:
       DATA_DIR: /data
       DATABASE_PATH: /data/starmaster.db
       ORIGINALS_DIR: /app/data/originals
-      IMAGE_CACHE_DIR: /app/data/img-cache
       STATIC_CDN_BASE_URL: "${STATIC_CDN_BASE_URL:-https://cdn.starmaster.online/static}"
       IMAGE_CDN_BASE_URL: "${IMAGE_CDN_BASE_URL:-https://cdn.starmaster.online/img}"
       AUTO_SEED: "true"
@@ -24,7 +23,6 @@ services:
       SEED_PRODUCT_LIMIT: "${SEED_PRODUCT_LIMIT:-}"
       SEED_MIRROR_IMAGES: "true"
       WARM_IMAGE_CACHE: "false"
-      WARM_IMAGE_CACHE_ON_BOOT: "${WARM_IMAGE_CACHE_ON_BOOT:-false}"
       FORCE_RESEED: "${FORCE_RESEED:-}"
       FORCE_SEED_INDEX: "${FORCE_SEED_INDEX:-}"
       FORCE_IMAGE_WARM: "${FORCE_IMAGE_WARM:-}"
@@ -38,7 +36,6 @@ services:
     volumes:
       - starmaster_data:/data
       - starmaster_originals:/app/data/originals
-      - starmaster_img_cache:/app/data/img-cache
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
       interval: 15s
@@ -50,4 +47,3 @@ services:
 volumes:
   starmaster_data:
   starmaster_originals:
-  starmaster_img_cache:
