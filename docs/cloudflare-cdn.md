@@ -72,7 +72,7 @@ Object keys uploaded by `bun run sync:cdn`:
 | R2 key | Source |
 |--------|--------|
 | `static/styles.css` | Minified CSS (same as origin) |
-| `static/datastar.js`, `datastar-intl.js`, `theme.js`, `popover.min.js`, `analytics-globe.js`, `wishlist-board.js` | [`public/`](../public/) (see `STATIC_FILES` in [`scripts/sync-r2.ts`](../scripts/sync-r2.ts)) |
+| `static/datastar.js`, `datastar-intl.js`, `theme.js`, `mousedown-nav.js`, `live-connect.js`, `popover.min.js`, `analytics-globe.js`, `wishlist-board.js` | [`public/`](../public/) (see `STATIC_FILES` in [`scripts/sync-r2.ts`](../scripts/sync-r2.ts)) |
 | `static/placeholder.svg`, `favicon.svg`, `datastar-rocket-48.png` | [`public/`](../public/) |
 | `static/vendor/cobe.mjs`, `vendor/cobe.mjs` | [`public/vendor/cobe.mjs`](../public/vendor/cobe.mjs) (`static/…` for current globe import; root copy for cached `analytics-globe.js` using `/vendor/cobe.mjs`) |
 | `static/vendor/sortable.min.js`, `vendor/sortable.min.js` | [`public/vendor/sortable.min.js`](../public/vendor/sortable.min.js) (wishlist board) |

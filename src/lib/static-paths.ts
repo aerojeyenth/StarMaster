@@ -13,6 +13,7 @@ export const STATIC_ASSET_PATHS = new Set([
   "/datastar-intl.js",
   "/theme.js",
   "/mousedown-nav.js",
+  "/live-connect.js",
   "/popover.min.js",
   "/placeholder.svg",
   "/datastar-rocket-48.png",

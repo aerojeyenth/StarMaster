@@ -20,6 +20,7 @@ export type PrecompressedAssetKey =
   | "datastar-intl.js"
   | "theme.js"
   | "mousedown-nav.js"
+  | "live-connect.js"
   | "popover.min.js"
   | "placeholder.svg"
   | "favicon.svg";
