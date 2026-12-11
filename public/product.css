@@ -25,18 +25,7 @@
   margin-block-start: 0.75rem;
 }
 
-.product-hero {
-  grid-area: hero;
-  display: block;
-  inline-size: 8rem;
-  block-size: 8rem;
-  max-inline-size: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-}
+/* .product-hero layout: inlined via critical.css on first paint */
 
 .product-detail-info {
   grid-area: info;

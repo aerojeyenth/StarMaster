@@ -28,7 +28,7 @@ export function ProductPage(
           height="128"
           loading="eager"
           fetchpriority="high"
-          decoding="async"
+          decoding="sync"
         />
         <div class="product-detail-info">
           <p class="product-description">${product.description}</p>

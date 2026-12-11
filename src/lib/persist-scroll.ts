@@ -97,9 +97,20 @@ export function persistScrollRestoreSnippet(nonce: string, target: PersistScroll
     }
     if (!Number.isFinite(n)) return;
     const nav = document.getElementById(${idJson});
-    if (nav) nav.scrollTop = n;
+    const apply = () => {
+      if (nav) nav.scrollTop = n;
+      document.documentElement.classList.remove(PENDING);
+    };
+    if (n === 0) {
+      apply();
+      return;
+    }
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(apply);
+    } else {
+      apply();
+    }
   } catch (_) {}
-  document.documentElement.classList.remove(PENDING);
 })();</script>`);
 }
 

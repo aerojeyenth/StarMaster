@@ -14,6 +14,7 @@ import {
   umamiAnalyticsEnabled,
 } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
+import { liveSseBodyAttrs } from "../../lib/live-sse-attrs";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
   getCriticalCssText,
@@ -107,9 +108,7 @@ function resolveLayout(opts: LayoutChromeOpts) {
   );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = liveSubscribe
-    ? raw(`data-init="@get('${livePath}')"`)
-    : raw("");
+  const liveSseAttr = liveSubscribe ? liveSseBodyAttrs(livePath) : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -194,6 +193,59 @@ function datastarRuntimeSrc(needsIntlPlugin: boolean): string {
   return needsIntlPlugin ? staticSrc("datastar-intl.js") : staticSrc("datastar.js");
 }
 
+function interestPopoverPolyfillScript(nonce: string) {
+  return html`<script type="module" nonce="${nonce}">
+    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+      await import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
+    }
+    if (!("interestForElement" in HTMLButtonElement.prototype)) {
+      const probe = document.createElement("div");
+      probe.popover = "hint";
+      const hintNative = probe.popover === "hint";
+      for (const trigger of document.querySelectorAll("[interestfor]")) {
+        const hintId = trigger.getAttribute("interestfor");
+        const hint = hintId ? document.getElementById(hintId) : null;
+        if (!(hint instanceof HTMLElement) || hint.getAttribute("popover") !== "hint") continue;
+        let hideTimer = 0;
+        let pressTimer = 0;
+        const open = () => {
+          window.clearTimeout(hideTimer);
+          if (hint.matches(":popover-open")) return;
+          try {
+            hint.showPopover({ source: trigger });
+          } catch {
+            hint.showPopover();
+          }
+        };
+        const queueClose = () => {
+          window.clearTimeout(hideTimer);
+          hideTimer = window.setTimeout(() => {
+            if (hint.matches(":popover-open")) hint.hidePopover();
+          }, 120);
+        };
+        trigger.addEventListener("pointerenter", open);
+        trigger.addEventListener("focus", open);
+        trigger.addEventListener("pointerleave", queueClose);
+        trigger.addEventListener("blur", queueClose);
+        hint.addEventListener("pointerenter", () => window.clearTimeout(hideTimer));
+        hint.addEventListener("pointerleave", queueClose);
+        trigger.addEventListener("pointerdown", (event) => {
+          if (event.pointerType === "mouse") return;
+          pressTimer = window.setTimeout(open, 500);
+        });
+        const clearPress = () => window.clearTimeout(pressTimer);
+        trigger.addEventListener("pointerup", clearPress);
+        trigger.addEventListener("pointercancel", clearPress);
+        if (!hintNative) {
+          document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && hint.matches(":popover-open")) hint.hidePopover();
+          });
+        }
+      }
+    }
+  </script>`;
+}
+
 function layoutHeadFrom(p: ResolvedLayout) {
   const {
     opts,
@@ -246,6 +298,21 @@ function layoutHeadFrom(p: ResolvedLayout) {
   <link rel="icon" href="${staticSrc("favicon.svg")}" type="image/svg+xml" sizes="any" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
+  ${cdnPreconnectOrigins().flatMap((origin) => [
+    html`<link rel="preconnect" href="${origin}" />`,
+    html`<link rel="preconnect" href="${origin}" crossorigin />`,
+  ])}
+  ${
+    lcpImageUrl
+      ? html`<link
+          rel="preload"
+          as="image"
+          type="image/webp"
+          href="${lcpImageUrl}"
+          fetchpriority="high"
+        />`
+      : raw("")
+  }
   <script type="application/ld+json" nonce="${nonce}">
     ${raw(JSON.stringify(jsonLd))}
   </script>
@@ -256,17 +323,6 @@ function layoutHeadFrom(p: ResolvedLayout) {
       }),
     )}
   </script>
-  <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin />
-  ${
-    needsIntlPlugin
-      ? html`<link rel="modulepreload" href="${staticSrc("datastar-intl.js")}" crossorigin />`
-      : raw("")
-  }
-  <script type="module" src="${datastarSrc}" crossorigin></script>
-  ${cdnPreconnectOrigins().flatMap((origin) => [
-    html`<link rel="preconnect" href="${origin}" />`,
-    html`<link rel="preconnect" href="${origin}" crossorigin />`,
-  ])}
   <script type="speculationrules" nonce="${nonce}">
   {
     "tag": "starmaster-prefetch",
@@ -319,16 +375,6 @@ function layoutHeadFrom(p: ResolvedLayout) {
       : html`<link rel="stylesheet" href="${stylesHref}" />`
   }
   ${
-    lcpImageUrl
-      ? html`<link
-          rel="preload"
-          as="image"
-          href="${lcpImageUrl}"
-          fetchpriority="high"
-        />`
-      : raw("")
-  }
-  ${
     criticalCss
       ? html`${deferredStylePreloads}
           <script nonce="${nonce}">
@@ -354,6 +400,13 @@ function layoutHeadFrom(p: ResolvedLayout) {
           </noscript>`
       : html`${pageStyleHrefs.map((href) => html`<link rel="stylesheet" href="${href}" />`)}`
   }
+  <link rel="modulepreload" href="${staticSrc("datastar.js")}" crossorigin fetchpriority="low" />
+  ${
+    needsIntlPlugin
+      ? html`<link rel="modulepreload" href="${staticSrc("datastar-intl.js")}" crossorigin fetchpriority="low" />`
+      : raw("")
+  }
+  <script type="module" src="${datastarSrc}" crossorigin></script>
   ${
     opts.highlightJs === true
       ? html`<script nonce="${nonce}">
@@ -388,56 +441,6 @@ function layoutHeadFrom(p: ResolvedLayout) {
         </script>`
       : raw("")
   }
-  <script type="module" nonce="${nonce}">
-    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      await import(${raw(JSON.stringify(staticSrc("popover.min.js")))});
-    }
-    if (!("interestForElement" in HTMLButtonElement.prototype)) {
-      const probe = document.createElement("div");
-      probe.popover = "hint";
-      const hintNative = probe.popover === "hint";
-      for (const trigger of document.querySelectorAll("[interestfor]")) {
-        const hintId = trigger.getAttribute("interestfor");
-        const hint = hintId ? document.getElementById(hintId) : null;
-        if (!(hint instanceof HTMLElement) || hint.getAttribute("popover") !== "hint") continue;
-        let hideTimer = 0;
-        let pressTimer = 0;
-        const open = () => {
-          window.clearTimeout(hideTimer);
-          if (hint.matches(":popover-open")) return;
-          try {
-            hint.showPopover({ source: trigger });
-          } catch {
-            hint.showPopover();
-          }
-        };
-        const queueClose = () => {
-          window.clearTimeout(hideTimer);
-          hideTimer = window.setTimeout(() => {
-            if (hint.matches(":popover-open")) hint.hidePopover();
-          }, 120);
-        };
-        trigger.addEventListener("pointerenter", open);
-        trigger.addEventListener("focus", open);
-        trigger.addEventListener("pointerleave", queueClose);
-        trigger.addEventListener("blur", queueClose);
-        hint.addEventListener("pointerenter", () => window.clearTimeout(hideTimer));
-        hint.addEventListener("pointerleave", queueClose);
-        trigger.addEventListener("pointerdown", (event) => {
-          if (event.pointerType === "mouse") return;
-          pressTimer = window.setTimeout(open, 500);
-        });
-        const clearPress = () => window.clearTimeout(pressTimer);
-        trigger.addEventListener("pointerup", clearPress);
-        trigger.addEventListener("pointercancel", clearPress);
-        if (!hintNative) {
-          document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape" && hint.matches(":popover-open")) hint.hidePopover();
-          });
-        }
-      }
-    }
-  </script>
   <script src="${staticSrc("theme.js")}" defer></script>
   <script src="${staticSrc("mousedown-nav.js", "3")}" defer></script>
   ${
@@ -510,10 +513,18 @@ export function layoutClose(opts: LayoutChromeOpts) {
 function layoutCloseFrom(p: ResolvedLayout) {
   const { opts, nonce, needsPersistScrollPlugin } = p;
 
+  const liveSubscribe = opts.liveSubscribe !== false;
+
   return html`</main>
   </div>
 
   ${Footer()}
+  ${interestPopoverPolyfillScript(nonce)}
+  ${
+    liveSubscribe
+      ? html`<script src="${staticSrc("live-connect.js", "1")}" defer></script>`
+      : raw("")
+  }
   ${needsPersistScrollPlugin ? persistScrollPluginSnippet(nonce) : raw("")}
   ${
     opts.highlightJs === true

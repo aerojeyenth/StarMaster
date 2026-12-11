@@ -6,6 +6,7 @@ import { getSubcategoryDetails } from "@/db/queries";
 import type { AppVariables } from "@/lib/auth";
 import { breadcrumbsForSubcategory } from "@/lib/breadcrumbs";
 import { metaDescription } from "@/lib/html";
+import { imgSrc } from "@/lib/images";
 import { NotFoundPage } from "@/pages/not-found/page";
 import { SubcategoryPage } from "./page";
 
@@ -41,6 +42,9 @@ export const subcategoryModule: PageModule<SubcategoryData> = {
           ),
           breadcrumbs: breadcrumbsForSubcategory(data.category, data.subcategory),
           pageStyles: ["catalog-list"],
+          lcpImageUrl: data.products[0]
+            ? imgSrc(data.products[0].image_url, { width: 48, quality: 65 })
+            : undefined,
           ...collectionNavMeta(data.category),
         }
       : defaultNotFoundMeta(data.message),

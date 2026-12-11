@@ -1,5 +1,5 @@
 /**
- * Apples-to-apples Core Web Vitals: Datastar StarMaster vs Remix 3 twin.
+ * Apples-to-apples Core Web Vitals: Datastar vs Remix 3 vs Next Faster.
  *
  * Run: bun run bench:cwv
  * Browsers: bunx playwright install chromium
@@ -99,8 +99,18 @@ interface CwvWindowState {
   inpEvents: Array<{ name: string; duration: number }>;
 }
 
+interface BenchConfig {
+  targets: Target[];
+  runs: number;
+  inpRuns: number;
+  json: boolean;
+  skipMobile: boolean;
+  skipInp: boolean;
+}
+
 const DEFAULT_DATASTAR_URL = "https://starmaster.fly.dev";
 const DEFAULT_REMIX_URL = "https://starmaster-remix.unpkg.workers.dev";
+const DEFAULT_NEXT_FASTER_URL = "https://next-faster.vercel.app";
 
 const PAGES: ReadonlyArray<RouteSpec> = [
   { label: "Home", path: "/" },
@@ -115,26 +125,19 @@ const PAGES: ReadonlyArray<RouteSpec> = [
 
 const MOBILE_PAGES: ReadonlyArray<RouteSpec> = [PAGES[0]!, PAGES[2]!, PAGES[4]!];
 
-function parseArgs(argv: ReadonlyArray<string>): {
-  datastarUrl: string;
-  remixUrl: string;
-  nameA: string;
-  nameB: string;
-  runs: number;
-  inpRuns: number;
-  json: boolean;
-  skipMobile: boolean;
-  skipInp: boolean;
-} {
+function parseArgs(argv: ReadonlyArray<string>): BenchConfig {
   let datastarUrl = process.env.DATASTAR_URL ?? DEFAULT_DATASTAR_URL;
   let remixUrl = process.env.REMIX_URL ?? DEFAULT_REMIX_URL;
+  let nextFasterUrl = process.env.NEXT_FASTER_URL ?? DEFAULT_NEXT_FASTER_URL;
   let nameA = process.env.BENCH_NAME_A ?? "Datastar";
   let nameB = process.env.BENCH_NAME_B ?? "Remix 3";
+  let nameC = process.env.BENCH_NAME_C ?? "Next Faster";
   let runs = 5;
   let inpRuns = 3;
   let json = false;
   let skipMobile = false;
   let skipInp = false;
+  let skipNextFaster = false;
 
   for (const arg of argv) {
     if (arg === "--help" || arg === "-h") {
@@ -144,30 +147,35 @@ Usage:
   bun run bench:cwv -- [options]
 
 Options:
-  --datastar=<url>   Side A origin (default: ${DEFAULT_DATASTAR_URL})
-  --remix=<url>      Side B origin (default: ${DEFAULT_REMIX_URL})
-  --name-a=<label>   Side A label (default: Datastar)
-  --name-b=<label>   Side B label (default: Remix 3)
-  --runs=<n>         Interleaved runs per route (default: 5)
-  --inp-runs=<n>     Runs per INP suite (default: 3)
-  --skip-mobile      Skip 4x CPU throttled mobile suite
-  --skip-inp         Skip interactive INP suite
-  --json             Emit raw JSON instead of Markdown tables
+  --datastar=<url>      Origin A (default: ${DEFAULT_DATASTAR_URL})
+  --remix=<url>         Origin B (default: ${DEFAULT_REMIX_URL})
+  --next-faster=<url>   Origin C (default: ${DEFAULT_NEXT_FASTER_URL})
+  --name-a=<label>      Label A (default: Datastar)
+  --name-b=<label>      Label B (default: Remix 3)
+  --name-c=<label>      Label C (default: Next Faster)
+  --skip-next-faster    Compare A and B only (2-way)
+  --runs=<n>            Interleaved runs per route (default: 5)
+  --inp-runs=<n>        Runs per INP suite (default: 3)
+  --skip-mobile         Skip 4x CPU throttled mobile suite
+  --skip-inp            Skip interactive INP suite
+  --json                Emit raw JSON instead of Markdown tables
 
-Compare aggressive critical CSS vs its parent (example):
-  bun run bench:cwv -- --datastar=https://starmaster.fly.dev \\
-    --remix=http://127.0.0.1:3345 --name-a="After CSS" --name-b="Before CSS" \\
-    --skip-mobile --skip-inp --runs=3
+Example:
+  bun run bench:cwv -- --skip-mobile --skip-inp --runs=3
 `);
       process.exit(0);
     } else if (arg.startsWith("--datastar=")) {
       datastarUrl = arg.slice("--datastar=".length).replace(/\/$/, "");
     } else if (arg.startsWith("--remix=")) {
       remixUrl = arg.slice("--remix=".length).replace(/\/$/, "");
+    } else if (arg.startsWith("--next-faster=")) {
+      nextFasterUrl = arg.slice("--next-faster=".length).replace(/\/$/, "");
     } else if (arg.startsWith("--name-a=")) {
       nameA = arg.slice("--name-a=".length) || nameA;
     } else if (arg.startsWith("--name-b=")) {
       nameB = arg.slice("--name-b=".length) || nameB;
+    } else if (arg.startsWith("--name-c=")) {
+      nameC = arg.slice("--name-c=".length) || nameC;
     } else if (arg.startsWith("--runs=")) {
       const parsed = Number.parseInt(arg.slice("--runs=".length), 10);
       if (Number.isFinite(parsed) && parsed > 0) runs = parsed;
@@ -180,10 +188,35 @@ Compare aggressive critical CSS vs its parent (example):
       skipMobile = true;
     } else if (arg === "--skip-inp") {
       skipInp = true;
+    } else if (arg === "--skip-next-faster") {
+      skipNextFaster = true;
     }
   }
 
-  return { datastarUrl, remixUrl, nameA, nameB, runs, inpRuns, json, skipMobile, skipInp };
+  const targets: Target[] = [
+    { name: nameA, base: datastarUrl },
+    { name: nameB, base: remixUrl },
+  ];
+  if (!skipNextFaster) {
+    targets.push({ name: nameC, base: nextFasterUrl });
+  }
+
+  return { targets, runs, inpRuns, json, skipMobile, skipInp };
+}
+
+function rotatedTargets(targets: readonly Target[], runIndex: number): Target[] {
+  const n = targets.length;
+  const offset = runIndex % n;
+  return [...targets.slice(offset), ...targets.slice(0, offset)];
+}
+
+function emptySampleMap(targets: readonly Target[]): Record<string, LoadSample[]> {
+  return Object.fromEntries(targets.map((t) => [t.name, []]));
+}
+
+function formatDeltaMs(baseline: number, value: number): string {
+  const delta = round1(value - baseline);
+  return `${delta >= 0 ? `+${delta}` : delta}ms`;
 }
 
 function median(values: ReadonlyArray<number>): number {
@@ -489,36 +522,69 @@ function summarizeWarm(samples: ReadonlyArray<LoadSample>): WarmSummary {
 }
 
 function printMarkdownTables(
-  targets: readonly [Target, Target],
+  targets: readonly Target[],
   runs: number,
   desktop: Record<string, Record<string, { cold: ColdSummary; warm: WarmSummary }>>,
   mobile: Record<string, Record<string, ColdSummary>>,
   inp: Record<string, Record<string, InpSummary>>,
 ): void {
-  const [a, b] = targets;
+  if (targets.length === 0) return;
+
+  const baseline = targets[0]!;
+  const competitors = targets.slice(1);
+
   console.log(`\n## Desktop Cold Cache (1440x900, median of ${runs} interleaved runs)\n`);
-  console.log(
-    `| Route | ${a.name} TTFB / LCP | ${b.name} TTFB / LCP | ${a.name} LCP−TTFB | ${b.name} LCP−TTFB | ${a.name} JS KB | ${b.name} JS KB | CLS (A/B) |`,
-  );
-  console.log("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |");
+
+  const coldHeaders = [
+    "Route",
+    ...targets.map((t) => `${t.name} TTFB / LCP`),
+    ...targets.map((t) => `${t.name} LCP−TTFB`),
+    ...targets.map((t) => `${t.name} JS KB`),
+    `CLS (${targets.map((t) => t.name.charAt(0)).join("/")})`,
+  ];
+  console.log(`| ${coldHeaders.join(" | ")} |`);
+  console.log(`| ${coldHeaders.map((h, i) => (i === 0 ? ":---" : "---:")).join(" | ")} |`);
+
   for (const page of PAGES) {
-    const sa = desktop[page.label]![a.name]!.cold;
-    const sb = desktop[page.label]![b.name]!.cold;
-    console.log(
-      `| ${page.label} | ${sa.ttfb}ms / ${sa.lcp}ms | ${sb.ttfb}ms / ${sb.lcp}ms | ${sa.lcpMinusTtfb}ms | ${sb.lcpMinusTtfb}ms | ${sa.jsKB} | ${sb.jsKB} | ${sa.cls} / ${sb.cls} |`,
-    );
+    const cells = [page.label];
+    for (const t of targets) {
+      const s = desktop[page.label]![t.name]!.cold;
+      cells.push(`${s.ttfb}ms / ${s.lcp}ms`);
+    }
+    for (const t of targets) {
+      const s = desktop[page.label]![t.name]!.cold;
+      cells.push(`${s.lcpMinusTtfb}ms`);
+    }
+    for (const t of targets) {
+      const s = desktop[page.label]![t.name]!.cold;
+      cells.push(String(s.jsKB));
+    }
+    cells.push(targets.map((t) => desktop[page.label]![t.name]!.cold.cls).join(" / "));
+    console.log(`| ${cells.join(" | ")} |`);
   }
 
   console.log(`\n## Desktop Warm Cache (repeat visit, median of ${runs} runs)\n`);
-  console.log(`| Route | ${a.name} TTFB / LCP | ${b.name} TTFB / LCP | LCP Δ |`);
-  console.log("| :--- | ---: | ---: | ---: |");
+  const warmDeltaHeaders = competitors.map((t) => `${t.name} LCP Δ`);
+  console.log(
+    `| Route | ${targets.map((t) => `${t.name} TTFB / LCP`).join(" | ")} | ${warmDeltaHeaders.join(" | ")} |`,
+  );
+  console.log(
+    `| :--- | ${targets.map(() => "---:").join(" | ")} | ${competitors.map(() => "---:").join(" | ")} |`,
+  );
   for (const page of PAGES) {
-    const wa = desktop[page.label]![a.name]!.warm;
-    const wb = desktop[page.label]![b.name]!.warm;
-    const lcpDelta = round1(wb.lcp - wa.lcp);
-    console.log(
-      `| ${page.label} | ${wa.ttfb}ms / ${wa.lcp}ms | ${wb.ttfb}ms / ${wb.lcp}ms | ${lcpDelta >= 0 ? `+${lcpDelta}` : lcpDelta}ms |`,
-    );
+    const baseWarm = desktop[page.label]![baseline.name]!.warm;
+    const cells = [
+      page.label,
+      ...targets.map((t) => {
+        const w = desktop[page.label]![t.name]!.warm;
+        return `${w.ttfb}ms / ${w.lcp}ms`;
+      }),
+      ...competitors.map((t) => {
+        const w = desktop[page.label]![t.name]!.warm;
+        return formatDeltaMs(baseWarm.lcp, w.lcp);
+      }),
+    ];
+    console.log(`| ${cells.join(" | ")} |`);
   }
 
   if (Object.keys(mobile).length > 0) {
@@ -526,50 +592,73 @@ function printMarkdownTables(
       `\n## Mobile Throttled (390x844, 4x CPU, Fast 4G 10Mbps/40ms RTT, median of ${runs} runs)\n`,
     );
     console.log(
-      `| Route | ${a.name} TTFB / LCP (LCP−TTFB) | ${b.name} TTFB / LCP (LCP−TTFB) | TBT (A/B) | CLS (A/B) |`,
+      `| Route | ${targets.map((t) => `${t.name} TTFB / LCP (LCP−TTFB)`).join(" | ")} | TBT (${targets.map((t) => t.name.charAt(0)).join("/")}) | CLS (${targets.map((t) => t.name.charAt(0)).join("/")}) |`,
     );
-    console.log("| :--- | ---: | ---: | :---: | :---: |");
+    console.log(
+      `| :--- | ${targets.map(() => "---:").join(" | ")} | :---: | :---: |`,
+    );
     for (const page of MOBILE_PAGES) {
-      const ma = mobile[page.label]?.[a.name];
-      const mb = mobile[page.label]?.[b.name];
-      if (!ma || !mb) continue;
-      console.log(
-        `| ${page.label} | ${ma.ttfb}ms / ${ma.lcp}ms (${ma.lcpMinusTtfb}ms) | ${mb.ttfb}ms / ${mb.lcp}ms (${mb.lcpMinusTtfb}ms) | ${ma.tbt}ms / ${mb.tbt}ms | ${ma.cls} / ${mb.cls} |`,
-      );
+      const row = targets.map((t) => {
+        const m = mobile[page.label]?.[t.name];
+        if (!m) return "—";
+        return `${m.ttfb}ms / ${m.lcp}ms (${m.lcpMinusTtfb}ms)`;
+      });
+      const tbt = targets.map((t) => mobile[page.label]?.[t.name]?.tbt ?? 0).join("ms / ");
+      const cls = targets.map((t) => mobile[page.label]?.[t.name]?.cls ?? 0).join(" / ");
+      console.log(`| ${page.label} | ${row.join(" | ")} | ${tbt}ms | ${cls} |`);
     }
   }
 
   if (Object.keys(inp).length > 0) {
     console.log("\n## Interactive INP (Search + Theme Toggle + Add to Cart)\n");
-    console.log(`| Device | ${a.name} max / median | ${b.name} max / median |`);
-    console.log("| :--- | ---: | ---: |");
+    console.log(`| Device | ${targets.map((t) => `${t.name} max / median`).join(" | ")} |`);
+    console.log(`| :--- | ${targets.map(() => "---:").join(" | ")} |`);
     for (const [mode, label] of [
       ["desktop", "Desktop"],
       ["mobile4x", "Mobile (4x CPU)"],
     ] as const) {
-      const ia = inp[mode]?.[a.name];
-      const ib = inp[mode]?.[b.name];
-      if (!ia || !ib) continue;
-      console.log(
-        `| ${label} | ${ia.medianMaxInpMs}ms / ${ia.medianInteractionMs}ms | ${ib.medianMaxInpMs}ms / ${ib.medianInteractionMs}ms |`,
-      );
+      const cells = targets.map((t) => {
+        const ia = inp[mode]?.[t.name];
+        return ia ? `${ia.medianMaxInpMs}ms / ${ia.medianInteractionMs}ms` : "—";
+      });
+      console.log(`| ${label} | ${cells.join(" | ")} |`);
     }
+  }
+}
+
+async function probeRoutes(targets: readonly Target[]): Promise<void> {
+  const failures: string[] = [];
+  for (const target of targets) {
+    for (const page of PAGES) {
+      const url = `${target.base}${page.path}`;
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "follow" });
+        if (!res.ok) {
+          failures.push(`${target.name} ${page.label}: HTTP ${res.status} ${url}`);
+        }
+      } catch (err) {
+        failures.push(`${target.name} ${page.label}: ${String(err)} (${url})`);
+      }
+    }
+  }
+  if (failures.length > 0) {
+    console.warn("Route probe warnings:\n" + failures.map((f) => `  - ${f}`).join("\n"));
   }
 }
 
 async function main(): Promise<void> {
   const config = parseArgs(process.argv.slice(2));
-  const targets: readonly [Target, Target] = [
-    { name: config.nameA, base: config.datastarUrl },
-    { name: config.nameB, base: config.remixUrl },
-  ];
+  const { targets } = config;
 
   if (!config.json) {
-    console.log(
-      `Comparing:\n  - ${config.nameA}: ${config.datastarUrl}\n  - ${config.nameB}: ${config.remixUrl}`,
-    );
+    console.log("Comparing:");
+    for (const t of targets) {
+      console.log(`  - ${t.name}: ${t.base}`);
+    }
     console.log(`Warming up origins across ${PAGES.length} shared routes...`);
   }
+
+  await probeRoutes(targets);
 
   for (const target of targets) {
     for (const page of PAGES) {
@@ -584,13 +673,9 @@ async function main(): Promise<void> {
     const desktop: Record<string, Record<string, { cold: ColdSummary; warm: WarmSummary }>> = {};
     for (const page of PAGES) {
       desktop[page.label] = {};
-      const samples: Record<string, LoadSample[]> = {
-        [targets[0].name]: [],
-        [targets[1].name]: [],
-      };
+      const samples = emptySampleMap(targets);
       for (let run = 0; run < config.runs; run++) {
-        const order = run % 2 === 0 ? targets : ([targets[1], targets[0]] as const);
-        for (const target of order) {
+        for (const target of rotatedTargets(targets, run)) {
           samples[target.name]!.push(
             await measureLoad(browser, `${target.base}${page.path}`, {
               viewport: { width: 1440, height: 900 },
@@ -613,13 +698,9 @@ async function main(): Promise<void> {
     if (!config.skipMobile) {
       for (const page of MOBILE_PAGES) {
         mobile[page.label] = {};
-        const samples: Record<string, LoadSample[]> = {
-          [targets[0].name]: [],
-          [targets[1].name]: [],
-        };
+        const samples = emptySampleMap(targets);
         for (let run = 0; run < config.runs; run++) {
-          const order = run % 2 === 0 ? targets : ([targets[1], targets[0]] as const);
-          for (const target of order) {
+          for (const target of rotatedTargets(targets, run)) {
             samples[target.name]!.push(
               await measureLoad(browser, `${target.base}${page.path}`, {
                 viewport: { width: 390, height: 844 },

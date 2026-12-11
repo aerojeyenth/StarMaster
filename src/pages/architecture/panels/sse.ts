@@ -48,9 +48,9 @@ export function architectureSsePanelBody() {
             <h3 class="architecture-subhead">Plain web APIs</h3>
             <p class="architecture-lead architecture-lead--tight">
               No socket library on the client. Datastar opens the stream with
-              <code>data-init</code> and <code>@get</code> once the runtime has
-              scanned the DOM (see <code>rel=modulepreload</code> on
-              <code>datastar.js</code>); the
+              <code>@get</code> after <code>window</code> <code>load</code> (and
+              fallbacks for mobile / bfcache races), plus a small
+              <code>live-connect.js</code> retry if the socket never opens; the
               server uses standard <code>text/event-stream</code> (Hono <code>streamSSE</code>). Each
               event is a <code>datastar-patch-elements</code> line of HTML—Datastar morphs it like a
               normal patch response. The app holds an in-memory map of open streams keyed by
@@ -91,8 +91,8 @@ export function architectureSsePanelBody() {
 
             <p class="architecture-footnote">
               SSR still renders the first paint (badge count, cart lines). The
-              <code>/live</code> socket opens from <code>data-init</code> on
-              <code>&lt;body&gt;</code>. One-shot POST SSE covers mutations until that connect.
+              <code>/live</code> socket is requested from <code>&lt;body&gt;</code> after
+              <code>load</code> (not on first paint). One-shot POST SSE covers mutations until that connect.
               Live SSE only bridges the gap between navigations and tabs.
             </p>
           

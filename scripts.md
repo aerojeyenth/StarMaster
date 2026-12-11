@@ -21,15 +21,16 @@ Load tests → [performance.md](performance.md).
 
 ### Core Web Vitals bench
 
-Apples-to-apples Playwright suite (`scripts/bench-cwv.ts`) against live Datastar and Remix 3 origins.
+Apples-to-apples Playwright suite (`scripts/bench-cwv.ts`) against **Datastar**, **Remix 3**, and **Next Faster** (`https://next-faster.vercel.app`).
 
 ```bash
 bunx playwright install chromium   # once
-bun run bench:cwv                  # full suite (desktop + mobile + INP)
+bun run bench:cwv                  # full 3-way suite (desktop + mobile + INP)
+bun run bench:cwv -- --skip-next-faster   # 2-way (Datastar vs Remix only)
 bun run bench:cwv -- --skip-mobile --skip-inp --runs=3   # quick desktop pass
 ```
 
-Overrides: `--datastar=`, `--remix=`, `--name-a=`, `--name-b=`, `--runs=`, `--inp-runs=`, `--json`, or `DATASTAR_URL` / `REMIX_URL` / `BENCH_NAME_A` / `BENCH_NAME_B`.
+Overrides: `--datastar=`, `--remix=`, `--next-faster=`, `--name-a=`, `--name-b=`, `--name-c=`, `--skip-next-faster`, `--runs=`, `--inp-runs=`, `--json`, or `DATASTAR_URL` / `REMIX_URL` / `NEXT_FASTER_URL` / `BENCH_NAME_*`.
 
 Desktop cold tables include **TTFB / LCP** and **LCP−TTFB**; warm and mobile tables include **TTFB**. To compare post–aggressive critical CSS (`a95e8e80`) against its parent on Fly:
 
