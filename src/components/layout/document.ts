@@ -522,7 +522,7 @@ function layoutCloseFrom(p: ResolvedLayout) {
   ${interestPopoverPolyfillScript(nonce)}
   ${
     liveSubscribe
-      ? html`<script src="${staticSrc("live-connect.js", "1")}" defer></script>`
+      ? html`<script src="${staticSrc("live-connect.js", "1.2")}" defer></script>`
       : raw("")
   }
   ${needsPersistScrollPlugin ? persistScrollPluginSnippet(nonce) : raw("")}
