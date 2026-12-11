@@ -1266,8 +1266,15 @@ select {
 
 .product-description {
   margin: 0;
+  line-height: 1.5;
+  min-block-size: calc(2 * 1lh);
   overflow-wrap: break-word;
   text-wrap: pretty;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .product-price {

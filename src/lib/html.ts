@@ -3,6 +3,15 @@ export const DEFAULT_META_DESCRIPTION =
 
 const META_DESCRIPTION_MAX = 160;
 
+/** Keep at most `max` sentences; append an ellipsis when text is shortened. */
+export function truncateSentences(text: string, max = 3): string {
+  const trimmed = text.trim();
+  if (!trimmed || max < 1) return trimmed;
+  const sentences = trimmed.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g);
+  if (!sentences || sentences.length <= max) return trimmed;
+  return `${sentences.slice(0, max).join("").trimEnd()}…`;
+}
+
 /** Normalize and truncate text for `<meta name="description">` (≈160 chars for SERPs). */
 export function metaDescription(text: string, max = META_DESCRIPTION_MAX): string {
   const normalized = text.replace(/\s+/g, " ").trim();

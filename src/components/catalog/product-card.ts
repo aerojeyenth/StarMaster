@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import type { Product } from "../../db/queries";
+import { truncateSentences } from "../../lib/html";
 import { imgSrc } from "../../lib/images";
 
 export function ProductCard(
@@ -25,7 +26,7 @@ export function ProductCard(
       />
       <div class="product-card-body">
         <div class="product-card-name">${product.name}</div>
-        <p class="product-card-desc">${product.description}</p>
+        <p class="product-card-desc">${truncateSentences(product.description)}</p>
       </div>
     </a>
   `;
