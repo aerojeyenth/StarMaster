@@ -441,7 +441,7 @@ function layoutHeadFrom(p: ResolvedLayout) {
         </script>`
       : raw("")
   }
-  <script src="${staticSrc("theme.js")}" defer></script>
+  <script src="${staticSrc("theme.js", "2")}" defer></script>
   <script src="${staticSrc("mousedown-nav.js", "3")}" defer></script>
   ${
     umamiAnalyticsEnabled()

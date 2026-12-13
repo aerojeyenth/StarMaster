@@ -6,16 +6,16 @@ function escapeLivePath(livePath: string): string {
 }
 
 /**
- * Deferred `GET /live` on `<body>`: after `load` (better CWV), with mobile race fallbacks
- * and a custom event for connect retries from `live-connect.js`.
+ * `GET /live` on `<body>` as soon as Datastar binds (`data-init`).
+ * `pageshow` reconnects after iOS bfcache. `live-connect.js` retries via
+ * `star-live-connect` if the first attempt never starts.
+ * A second `@get` to the same URL aborts the previous one.
  */
 export function liveSseBodyAttrs(livePath: string) {
   const path = escapeLivePath(livePath);
-  return raw(`data-signals:star-live-scheduled="false"
-  data-signals:star-live-open="false"
-  data-on:load__window__once="@get('${path}'); starLiveScheduled = true"
-  data-on:datastar-ready__window__once="!starLiveScheduled && document.readyState === 'complete' && (@get('${path}'), starLiveScheduled = true)"
-  data-on:pageshow__window="event.persisted && !starLiveScheduled && (@get('${path}'), starLiveScheduled = true)"
+  return raw(`data-signals:star-live-open="false"
+  data-init="@get('${path}')"
+  data-on:pageshow__window="event.persisted && @get('${path}')"
   data-on:star-live-connect="!starLiveOpen && @get('${path}')"
   data-on:star-live-opened="starLiveOpen = true"`);
 }

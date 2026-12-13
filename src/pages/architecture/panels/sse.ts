@@ -48,8 +48,8 @@ export function architectureSsePanelBody() {
             <h3 class="architecture-subhead">Plain web APIs</h3>
             <p class="architecture-lead architecture-lead--tight">
               No socket library on the client. Datastar opens the stream with
-              <code>@get</code> after <code>window</code> <code>load</code> (and
-              fallbacks for mobile / bfcache races), plus a small
+              <code>data-init</code> <code>@get</code> (and
+              <code>pageshow</code> after bfcache), plus a small
               <code>live-connect.js</code> retry if the socket never opens; the
               server uses standard <code>text/event-stream</code> (Hono <code>streamSSE</code>). Each
               event is a <code>datastar-patch-elements</code> line of HTML—Datastar morphs it like a

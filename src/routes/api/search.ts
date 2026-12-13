@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { EmptySearchResultsHtml, SearchResultsHtml } from "@/components/search/search-results";
 import { searchProducts } from "@/db/queries";
 import { type AppVariables, pageStreamKeyFromContext } from "@/lib/auth";
+import { liveBus, sseElementPatches } from "@/lib/datastar";
 import { publishSearchDropdownUpdate } from "@/lib/live-publish";
 import { isDatastarRequest } from "./_shared";
 
@@ -36,10 +37,12 @@ searchRoutes.get("/api/search", async (c) => {
         })),
       );
 
-  if (pageKey) {
+  if (pageKey && liveBus.hasSubscribers(pageKey, "search.dropdown")) {
     await publishSearchDropdownUpdate(pageKey, html);
-  } else if (isDatastarRequest(c)) {
-    return c.text("Bad Request", 400);
+    return c.body(null, 204);
+  }
+  if (isDatastarRequest(c)) {
+    return sseElementPatches(c, [{ html, mode: "replace" }]);
   }
 
   return c.body(null, 204);
