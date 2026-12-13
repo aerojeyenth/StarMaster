@@ -12,7 +12,6 @@ const PRECOMPRESSED_SCRIPTS: { path: PrecompressedAssetKey; cacheControl: string
   { path: "datastar-intl.js", cacheControl: CACHE_IMMUTABLE },
   { path: "theme.js", cacheControl: CACHE_DAY },
   { path: "mousedown-nav.js", cacheControl: CACHE_DAY },
-  { path: "live-connect.js", cacheControl: CACHE_DAY },
   { path: "popover.min.js", cacheControl: CACHE_IMMUTABLE },
   { path: "analytics-globe.js", cacheControl: CACHE_DAY },
 ];

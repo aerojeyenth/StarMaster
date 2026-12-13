@@ -26,7 +26,6 @@ const STATIC_FILES = [
   "datastar-intl.js",
   "theme.js",
   "mousedown-nav.js",
-  "live-connect.js",
   "popover.min.js",
   "analytics-globe.js",
   "wishlist-board.js",

@@ -14,7 +14,6 @@ import {
   umamiAnalyticsEnabled,
 } from "../../lib/cdn";
 import { DEFAULT_META_DESCRIPTION } from "../../lib/html";
-import { liveSseBodyAttrs } from "../../lib/live-sse-attrs";
 import { type LiveProfile, liveSubscribePath } from "../../lib/live-profile";
 import {
   getCriticalCssText,
@@ -108,7 +107,7 @@ function resolveLayout(opts: LayoutChromeOpts) {
   );
   const liveSubscribe = opts.liveSubscribe !== false;
   const livePath = liveSubscribePath(opts.liveProfile ?? "default");
-  const liveSseAttr = liveSubscribe ? liveSseBodyAttrs(livePath) : raw("");
+  const liveSseAttr = liveSubscribe ? raw(`data-init="@get('${livePath}')"`) : raw("");
 
   const activeCollection: SidebarActiveCollection | undefined =
     opts.activeCollectionSlug && opts.activeCollectionAriaCurrent
@@ -513,18 +512,11 @@ export function layoutClose(opts: LayoutChromeOpts) {
 function layoutCloseFrom(p: ResolvedLayout) {
   const { opts, nonce, needsPersistScrollPlugin } = p;
 
-  const liveSubscribe = opts.liveSubscribe !== false;
-
   return html`</main>
   </div>
 
   ${Footer()}
   ${interestPopoverPolyfillScript(nonce)}
-  ${
-    liveSubscribe
-      ? html`<script src="${staticSrc("live-connect.js", "1.2")}" defer></script>`
-      : raw("")
-  }
   ${needsPersistScrollPlugin ? persistScrollPluginSnippet(nonce) : raw("")}
   ${
     opts.highlightJs === true
