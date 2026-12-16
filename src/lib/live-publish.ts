@@ -1,6 +1,6 @@
 import { htmlString } from "@/lib/html/render-string";
 import { liveCartBadgePatch, liveCartFeedbackPatch } from "../components/cart/cart-badge";
-import { OrderCartRegionString } from "../components/cart/order-cart-region";
+import { OrderCartRegionHtml, OrderCartRegionString } from "../components/cart/order-cart-region";
 import { liveOrderPlacedToastPatch } from "../components/layout/toast";
 import { liveOrderHistoryPatch } from "../components/orders/order-history-region";
 import { liveSearchDropdownPatch } from "../components/search/search-results";
@@ -32,19 +32,26 @@ export async function publishCartPrincipalUpdate(
   await liveBus.publish(streamKey, patches);
 }
 
-/** Principal fan-out after checkout (badge always; cart lines / history only if subscribed). */
+/**
+ * Principal fan-out after checkout. Badge, toast, and the cart region all ride
+ * `cart.badge` so every open tab gets them. `replace` swaps `#order-cart-region`
+ * outright; a morph of the inner list was leaving the old lines on screen.
+ * Order history still goes only to tabs subscribed to that topic.
+ */
 export async function publishOrderPlacedUpdate(
   streamKey: StreamKey,
   userId: number,
   user: AuthUser,
 ): Promise<void> {
-  const patches: LivePatch[] = [liveCartBadgePatch(0)];
+  const emptyCart: LivePatch = {
+    topic: "cart.badge",
+    html: OrderCartRegionHtml([], user),
+    mode: "replace",
+  };
+  const patches: LivePatch[] = [liveCartBadgePatch(0), liveOrderPlacedToastPatch(), emptyCart];
 
   if (liveBus.hasSubscribers(streamKey, "cart.lines")) {
-    patches.push({
-      topic: "cart.lines",
-      html: htmlString(OrderCartRegionString([], user)),
-    });
+    patches.push({ ...emptyCart, topic: "cart.lines" });
   }
 
   if (liveBus.hasSubscribers(streamKey, "orders.history")) {
@@ -68,11 +75,6 @@ export async function publishAddToCartFeedback(
   message: string,
 ): Promise<void> {
   await liveBus.publish(streamKey, [liveCartFeedbackPatch(message)]);
-}
-
-/** Page-local order-placed toast on the cart page (not user-wide fan-out). */
-export async function publishOrderPlacedFeedback(streamKey: StreamKey): Promise<void> {
-  await liveBus.publish(streamKey, [liveOrderPlacedToastPatch()]);
 }
 
 /** User-wide wishlist board after any wishlist mutation (only if a tab subscribes). */

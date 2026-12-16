@@ -17,7 +17,7 @@ import { isOptimizedImagePath, isStaticAssetPath } from "@/lib/static-paths";
 function documentCsp(allowHighlightJs: boolean) {
   const cdnOrigins = cdnAllowedOrigins();
   const umamiOrigins = umamiAnalyticsEnabled() ? [UMAMI_ORIGIN, UMAMI_GATEWAY_ORIGIN] : [];
-  const scriptSrc = ["'self'", "'inline-speculation-rules'", NONCE, ...umamiOrigins, ...cdnOrigins];
+  const scriptSrc = ["'self'", NONCE, ...umamiOrigins, ...cdnOrigins];
   const styleSrc = ["'self'", "'unsafe-inline'", ...cdnOrigins];
   const trustedTypes = ["datastar"];
   if (allowHighlightJs) {

@@ -10,14 +10,17 @@ const qCartCount = dbRead.query<{ total: number }, [number]>(
   `SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE user_id = ?`,
 );
 
-const qCartDetailed = dbRead.query<CartLine, [number]>(
-  `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug,
+const CART_DETAILED_SQL = `SELECT p.slug, p.name, p.description, p.price, p.subcategory_slug, p.category_slug,
           p.image_url, c.quantity
    FROM cart_items c
    JOIN products p ON p.slug = c.product_slug
    WHERE c.user_id = ?
-   ORDER BY c.updated_at DESC`,
-);
+   ORDER BY c.updated_at DESC`;
+
+const qCartDetailed = dbRead.query<CartLine, [number]>(CART_DETAILED_SQL);
+
+/** Writer connection so checkout sees items committed on `db`, not a readonly snapshot. */
+const qCartDetailedForCheckout = db.query<CartLine, [number]>(CART_DETAILED_SQL);
 
 const qUpsertCartItem = db.query(
   `INSERT INTO cart_items(user_id, product_slug, quantity, updated_at)
@@ -47,6 +50,10 @@ export function getCartCount(userId: number): number {
 
 export function getDetailedCart(userId: number): CartLine[] {
   return qCartDetailed.all(userId);
+}
+
+export function getDetailedCartForCheckout(userId: number): CartLine[] {
+  return qCartDetailedForCheckout.all(userId);
 }
 
 export function getCartSummary(userId: number): {

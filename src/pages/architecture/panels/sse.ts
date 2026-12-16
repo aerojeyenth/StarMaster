@@ -74,8 +74,14 @@ export function architectureSsePanelBody() {
 
             <ul class="architecture-prose">
               <li>
-                <strong>Mutations</strong> — Cart/checkout often return <code>204</code>; updates
-                ride the already-open <code>/live</code> socket on every subscribed tab.
+                <strong>Mutations</strong> — Cart quantity changes return <code>204</code> and ride
+                <code>/live</code>. Checkout publishes the cleared badge, the “Order placed” toast,
+                and a <code>replace</code> of <code>#order-cart-region</code> on
+                <code>cart.badge</code>, so every open tab for that account updates together. Order
+                pages also receive that region replace on <code>cart.lines</code>. The POST still
+                returns <code>200</code> SSE for the tab that submitted, because Datastar ignores any
+                other status and iOS often does not paint patches that arrive only on the long-lived
+                stream.
               </li>
               <li>
                 <strong>Page-local patches</strong> — Product add-to-cart success rides

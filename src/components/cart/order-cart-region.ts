@@ -86,6 +86,11 @@ export function OrderCartRegion(items: CartLine[], user: AuthUser | null) {
   `;
 }
 
+/** Full `#order-cart-region` so a live `replace` can swap the list, not morph it in place. */
+export function OrderCartRegionHtml(items: CartLine[], user: AuthUser | null): string {
+  return stringify(OrderCartRegion(items, user));
+}
+
 function stringify(node: unknown): string {
   if (typeof node === "string") return node;
   if (Array.isArray(node)) return node.map(stringify).join("");

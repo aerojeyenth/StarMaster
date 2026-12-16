@@ -1709,19 +1709,6 @@ select {
 }
 
 
-/* Entry motion runs on each replace (datastar-mode: replace + @keyframes). */
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translate(0.5rem, -0.5rem);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-}
-
 @keyframes toast-timer-shrink {
   from {
     transform: scaleX(1);
@@ -1758,7 +1745,19 @@ select {
   border: 1px solid color-mix(in srgb, var(--accent1) 35%, transparent);
   border-radius: var(--radius, 0.5rem);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--text) 12%, transparent);
-  animation: toast-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+  translate: 0;
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Visible base state. @starting-style only supplies the entry frame, so a missed animation cannot leave the toast at opacity 0. */
+@starting-style {
+  #toast-container .toast {
+    opacity: 0;
+    translate: 0.5rem -0.5rem;
+  }
 }
 
 #toast-container .toast::after {
@@ -1785,7 +1784,13 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   #toast-container .toast {
-    animation-duration: 1ms;
+    transition-duration: 1ms;
+  }
+
+  @starting-style {
+    #toast-container .toast {
+      translate: none;
+    }
   }
 
   #toast-container .toast::after {

@@ -21,6 +21,7 @@ export {
   getCartCount,
   getCartSummary,
   getDetailedCart,
+  getDetailedCartForCheckout,
   mergeUserCart,
   removeFromCart,
 } from "./cart";
@@ -36,7 +37,12 @@ export {
   searchProducts,
   warmSearchCache,
 } from "./catalog";
-export { countUserOrders, getOrderHistoryPage, placeOrder } from "./orders";
+export {
+  countUserOrders,
+  getOrderHistoryPage,
+  placeOrder,
+  wasOrderPlacedRecently,
+} from "./orders";
 export {
   createSession,
   deleteSession,

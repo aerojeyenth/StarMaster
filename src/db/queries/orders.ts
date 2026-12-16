@@ -1,6 +1,14 @@
+import { sqliteCreatedAtToIso } from "../../lib/datetime";
 import { db } from "../client";
 import type { OrderHistoryRow } from "../types";
-import { clearCart, getDetailedCart } from "./cart";
+import { clearCart, getDetailedCartForCheckout } from "./cart";
+
+/** Second tap / Datastar retry after a checkout that already cleared the cart. */
+export const CHECKOUT_RETRY_MS = 15_000;
+
+const qLatestOrderCreatedAt = db.query<{ created_at: string }, [number]>(
+  `SELECT created_at FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
+);
 
 const qInsertOrder = db.query<{ id: number }, [string, number, number]>(
   `INSERT INTO orders(po_number, user_id, total_cents) VALUES(?, ?, ?)
@@ -24,26 +32,33 @@ const qOrderIdsPage = db.query<{ id: number }, [number, number, number]>(
    LIMIT ? OFFSET ?`,
 );
 
+export function wasOrderPlacedRecently(userId: number, withinMs = CHECKOUT_RETRY_MS): boolean {
+  const row = qLatestOrderCreatedAt.get(userId);
+  if (!row?.created_at) return false;
+  const at = Date.parse(sqliteCreatedAtToIso(row.created_at));
+  return Number.isFinite(at) && Date.now() - at <= withinMs;
+}
+
 export function placeOrder(userId: number): {
   poNumber: string;
   orderId: number;
 } {
-  const cart = getDetailedCart(userId);
-  if (cart.length === 0) {
-    throw new Error("Cart is empty");
-  }
-
-  const totalCents = cart.reduce(
-    (sum, item) => sum + Math.round(item.price * 100) * item.quantity,
-    0,
-  );
-
   const date = new Date();
   const ymd = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
   const poNumber = `PO-${ymd}-${suffix}`;
 
   const tx = db.transaction(() => {
+    const cart = getDetailedCartForCheckout(userId);
+    if (cart.length === 0) {
+      throw new Error("Cart is empty");
+    }
+
+    const totalCents = cart.reduce(
+      (sum, item) => sum + Math.round(item.price * 100) * item.quantity,
+      0,
+    );
+
     const order = qInsertOrder.get(poNumber, userId, totalCents);
     if (!order) throw new Error("Failed to create order");
 
