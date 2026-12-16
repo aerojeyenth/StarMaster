@@ -25,7 +25,7 @@ primary_region = 'iad'
   WARM_IMAGE_CACHE = 'false'
   STATIC_CDN_BASE_URL = 'https://cdn.starmaster.online/static'
   IMAGE_CDN_BASE_URL = 'https://cdn.starmaster.online/img'
-  LRU_CACHE_MAX_MB = '256'
+  LRU_CACHE_MAX_MB = '64'
 
 [http_service]
   internal_port = 3000
@@ -43,6 +43,6 @@ primary_region = 'iad'
     path = '/healthz'
 
 [[vm]]
-  memory = '1024mb'
+  memory = '512mb'
   cpu_kind = 'shared'
   cpus = 1
