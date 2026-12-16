@@ -6,6 +6,7 @@ import { type AppVariables, isRegisteredUser, mintPageInstanceId } from "@/lib/a
 import { collectionSlugForCategorySlug } from "@/lib/breadcrumbs";
 import { metaDescription } from "@/lib/html";
 import { requestPerf } from "@/lib/perf";
+import { isSpeculativeRequest } from "@/lib/speculative-request";
 import type { LayoutMeta, PageModule } from "./page-module";
 
 export type PageContext = {
@@ -77,6 +78,8 @@ export function renderPage<TData>(
     ...ctx,
     ...meta,
     canonicalPath: c.req.path,
+    // Speculative HTML is not a view. The document records one when it is shown.
+    recordViewOnShow: status === 200 && c.req.path !== "/analytics" && isSpeculativeRequest(c),
   });
 
   // Capture ALS for sync Page() only — never hold it across stream awaits (Bun sticky ALS).

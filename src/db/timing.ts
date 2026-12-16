@@ -11,6 +11,7 @@ import {
   record,
   requestPerf,
 } from "../lib/perf";
+import { isSpeculativeRequest } from "../lib/speculative-request";
 import { isOptimizedImagePath, isStaticAssetPath } from "../lib/static-paths";
 
 function shortSql(sql: string): string {
@@ -132,7 +133,14 @@ export async function requestTimingMiddleware(c: Context, next: Next) {
     const existing = c.res.headers.get("Server-Timing");
     const timing = `total;dur=${total.toFixed(1)}, db;dur=${stats.dbMs.toFixed(1)}, queries;desc="${stats.queries}"`;
     c.header("Server-Timing", existing ? `${existing}, ${timing}` : timing);
-    if (c.res.status >= 200 && c.res.status < 300 && c.req.path !== "/analytics") {
+    // Prefetch downloads HTML without showing it. Those loads are counted later,
+    // when the prefetched document runs (see recordViewOnShow).
+    if (
+      c.res.status >= 200 &&
+      c.res.status < 300 &&
+      c.req.path !== "/analytics" &&
+      !isSpeculativeRequest(c)
+    ) {
       incrementPageViews();
     }
   }

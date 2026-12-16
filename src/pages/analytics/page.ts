@@ -77,7 +77,9 @@ export function AnalyticsPage(nonce: string, initial?: DashboardPayload) {
         <article class="analytics-metric analytics-metric--lead">
           <span class="analytics-metric-kicker">Traffic</span>
           <h2 class="analytics-metric-title">Total views</h2>
-          <p class="analytics-metric-hint">All-time HTML responses (excludes /analytics)</p>
+          <p class="analytics-metric-hint">
+            All-time page loads (excludes /analytics and unused prefetches)
+          </p>
           <p id="analytics-kpi-pageviews" class="analytics-metric-value">
             ${kpis ? raw(kpis.pageviews) : "—"}
           </p>

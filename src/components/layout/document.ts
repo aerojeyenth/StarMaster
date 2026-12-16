@@ -70,6 +70,11 @@ export type LayoutChromeOpts = {
   )[];
   /** LCP candidate image URL for early `<link rel="preload" as="image">`. */
   lcpImageUrl?: string;
+  /**
+   * Set on speculative prefetch/prerender responses. The script runs only when
+   * that document is shown, which is when the view should count.
+   */
+  recordViewOnShow?: boolean;
 };
 
 export type LayoutOpts = LayoutChromeOpts & {
@@ -449,6 +454,24 @@ function layoutHeadFrom(p: ResolvedLayout) {
           src="${UMAMI_ORIGIN}/script.js"
           data-website-id="${UMAMI_WEBSITE_ID}"
         ></script>`
+      : raw("")
+  }
+  ${
+    opts.recordViewOnShow
+      ? html`<script type="module" nonce="${nonce}">
+          const send = () => {
+            fetch("/api/pageview", {
+              method: "POST",
+              credentials: "same-origin",
+              keepalive: true,
+            });
+          };
+          if (document.prerendering) {
+            document.addEventListener("prerenderingchange", send, { once: true });
+          } else {
+            send();
+          }
+        </script>`
       : raw("")
   }
 </head>`;

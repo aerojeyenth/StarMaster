@@ -198,9 +198,7 @@ function darwinHostUsedBytes(): number | null {
       return m ? Number(m[1]!.replace(/\./g, "")) : 0;
     };
     const usedPages =
-      pages("Pages wired down") +
-      pages("Pages active") +
-      pages("Pages occupied by compressor");
+      pages("Pages wired down") + pages("Pages active") + pages("Pages occupied by compressor");
     const used = usedPages * pageSize;
     darwinHostUsedCache = { used, at: now };
     return used;
@@ -270,7 +268,7 @@ function pushSeries(metric: keyof AnalyticsSeries, value: number) {
 export type DashboardPayload = {
   /** Successful HTML responses since this process started (ops/debug). */
   pageViews: number;
-  /** All-time successful HTML views (persisted in meta). */
+  /** All-time pages actually shown (persisted in meta). Unused prefetches are omitted. */
   lifetimePageViews: number;
   registeredUserCount: number;
   activeViewerCount: number;
