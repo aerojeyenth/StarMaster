@@ -53,11 +53,17 @@ priv fn image_name(key: str, width: u64, quality: u64) -> str {
     "$key-w$width-q$quality.webp"
 }
 
-fn img(key: str, width: u64, quality: u64) -> str needs { Native } {
+fn img(stored: str, width: u64, quality: u64) -> str needs { Native } {
+    let key = stored.clone()
     if !valid_image_key(key) {
-        let remote = blob_url(key)
-        if !remote.is_empty() { return remote }
-        return "${image_base("STATIC_CDN_BASE_URL")}/placeholder.svg"
+        let remote = blob_url(stored)
+        if remote.is_empty() {
+            return "${image_base("STATIC_CDN_BASE_URL")}/placeholder.svg"
+        }
+        // Catalog rows still hold dump blob URLs until a mirror rewrite.
+        // When the Cloudflare image CDN is configured, serve the warmed WebP.
+        if image_base("IMAGE_CDN_BASE_URL").is_empty() { return remote }
+        key = image_key(remote)
     }
     let w = image_width(width.to_f64())
     let q = image_quality(quality.to_f64())

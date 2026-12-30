@@ -612,7 +612,13 @@ pub fn main() -> u8 {
         }
         let port = std.num.parse_u64(env("PORT")) ?? 3344
         std.sys.Stdio.eprintln("StarMaster listening on http://localhost:$port")
-        http.serve_exchange(port.to_u16(), http.ServeOptions { addr: http.ANY_ADDR, tick_ms: .Some(1000) }) catch {
+        // Blood defaults to 32 request headers / 8 KiB. Chrome form POSTs plus
+        // Fly proxy headers exceed that and return 431 on logout.
+        http.serve_exchange(port.to_u16(), http.ServeOptions {
+            addr: http.ANY_ADDR,
+            tick_ms: .Some(1000),
+            config: http.Config { max_headers: 100, max_head: 16_384 }
+        }) catch {
             _ => {
                 std.sys.Stdio.eprintln("server stopped")
                 return 1

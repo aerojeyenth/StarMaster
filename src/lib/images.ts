@@ -1,5 +1,6 @@
 import { imageCdnBase, placeholderSrc } from "./cdn";
 import { hydrateOriginalIfNeeded } from "./fetch-original";
+import { imageKeyFromUrl } from "./image-key";
 import {
   clampQuality,
   imageCacheName,
@@ -34,21 +35,26 @@ export function imgSrc(
   imageKey: string | null | undefined,
   opts: { width: number; quality?: number } = { width: 48 },
 ): string {
-  if (!isValidImageKey(imageKey)) {
+  const cdn = imageCdnBase();
+  let key = imageKey;
+  if (!isValidImageKey(key)) {
     // The dump stores https blob URLs. Render those until a local key exists.
-    return remoteBlobUrl(imageKey) ?? placeholderSrc();
+    const remote = remoteBlobUrl(key);
+    if (!remote) return placeholderSrc();
+    // When the Cloudflare image CDN is configured, serve the warmed WebP.
+    if (!cdn) return remote;
+    key = imageKeyFromUrl(remote);
   }
 
   const width = snapWidth(opts.width);
-  const cdn = imageCdnBase();
   // CDN serves only warmed variants; origin can generate any quality on demand.
   const quality = cdn ? snapQuality(opts.quality) : clampQuality(opts.quality);
 
   if (cdn) {
-    return `${cdn}/${imageCacheName(imageKey, width, quality)}`;
+    return `${cdn}/${imageCacheName(key, width, quality)}`;
   }
 
-  return `/img/${imageKey}?w=${width}&q=${quality}`;
+  return `/img/${key}?w=${width}&q=${quality}`;
 }
 
 /** On-demand WebP from originals — in-memory dedupe only, no disk cache. */
