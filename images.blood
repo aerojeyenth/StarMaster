@@ -1,0 +1,266 @@
+namespace starmaster
+
+priv const MAX_ORIGINAL_BYTES: u64 = 16_777_216
+
+fn valid_image_key(key: str) -> bool {
+    if key.len() != 20 || !key.ends_with(".jpg") { return false }
+    for i in 0..16 {
+        let b = key.byte(i)
+        if !std.text.is_ascii_hexdigit(b) || std.text.is_ascii_upper(b) { return false }
+    }
+    true
+}
+
+// Only hand the canonical, validated URL to curl. Never follow a redirect off the blob host.
+priv fn blob_url(raw: str) -> str {
+    if raw.len() > 8192 { return "" }
+    let .Ok(url) = try std.url.parse(raw) else { return "" }
+    if url.scheme != "https" || !url.userinfo.is_empty() || url.port.is_some() { return "" }
+    let host = url.host
+    if host != "public.blob.vercel-storage.com" && !host.ends_with(".public.blob.vercel-storage.com") { return "" }
+    for label in host.split(".") {
+        if label.is_empty() { return "" }
+        for i in 0..label.len() {
+            let b = label.byte(i)
+            if !std.text.is_ascii_digit(b) && !std.text.is_ascii_lower(b) && b != 45 { return "" }
+        }
+    }
+    url.text
+}
+
+priv fn image_base(name: str) -> str needs { Native } {
+    let base = env(name).trim()
+    base[0..std.path.trim_slashes(base)].clone()
+}
+
+priv fn image_width(raw: f64) -> u64 {
+    if raw == 0.0 || raw.is_nan() { return 48 }
+    // Midpoint ties go to the smaller variant.
+    if raw <= 44.0 { return 40 }
+    if raw <= 72.0 { return 48 }
+    if raw <= 112.0 { return 96 }
+    if raw <= 192.0 { return 128 }
+    if raw <= 384.0 { return 256 }
+    512
+}
+
+priv fn image_quality(raw: f64) -> u64 {
+    if raw == 0.0 || raw.is_nan() { return 65 }
+    std.num.clamp(raw, 40.0, 90.0).round().to_u64()
+}
+
+priv fn image_name(key: str, width: u64, quality: u64) -> str {
+    "$key-w$width-q$quality.webp"
+}
+
+fn img(key: str, width: u64, quality: u64) -> str needs { Native } {
+    if !valid_image_key(key) {
+        let remote = blob_url(key)
+        if !remote.is_empty() { return remote }
+        return "${image_base("STATIC_CDN_BASE_URL")}/placeholder.svg"
+    }
+    let w = image_width(width.to_f64())
+    let q = image_quality(quality.to_f64())
+    let cdn = image_base("IMAGE_CDN_BASE_URL")
+    if cdn.is_empty() { return "/img/$key?w=$w&q=$q" }
+    let warmed: u64 = if q <= 72 { 65 } else { 80 }
+    "$cdn/${image_name(key, w, warmed)}"
+}
+
+priv fn image_dir(name: str, subdir: str) -> str needs { Native } {
+    let configured = env(name)
+    if !configured.is_empty() { return configured }
+    let root = env("DATA_DIR")
+    std.path.join(if root.is_empty() { "./data" } else { root }, subdir)
+}
+
+priv fn image_file_ready(path: str) -> bool needs { std.sys.Fs } {
+    let .Ok(info) = try std.sys.Fs.lstat(path) else { return false }
+    info.kind == .File && info.len > 0
+}
+
+// No shell, no filename interpolation into options, no UTF-8 conversion of binary stdout.
+priv fn image_process(program: str, move args: Vec<str>, dir: str, limit: u64) -> Vec<u8> needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    cmd.args = move args
+    std.sys.in_dir(mut cmd, dir)
+    std.sys.timeout(mut cmd, 20_000_000_000)
+    let .Ok(output) = try std.sys.run_bytes(cmd, limit) else { return [] }
+    if output.truncated || output.timed_out || output.status != .Code(0) { return [] }
+    output.stdout
+}
+
+// Probe one header per original, not once per variant. The fixed key is also the
+// only filename seen by vips, which interprets brackets in paths as loader options.
+priv fn image_probe(dir: str, key: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    let path = std.path.join(dir, key)
+    let .Ok(info) = try std.sys.Fs.lstat(path) else { return false }
+    if info.kind != .File || info.len < 12 || info.len > MAX_ORIGINAL_BYTES { return false }
+    let .Ok(fd) = try std.sys.Fs.open(path, .ReadNonBlockNoFollow) else { return false }
+    defer std.sys.Fs.close_quiet(move fd)
+    let .Ok(head) = try std.sys.Fs.read_exact_at(fd, 0, 12) else { return false }
+    let jpeg = head[0] == 255 && head[1] == 216 && head[2] == 255
+    let png = std.bytes.load_u32_be(head, 0) == 0x89504e47 && std.bytes.load_u32_be(head, 4) == 0x0d0a1a0a
+    let webp = std.bytes.starts_with(head, "RIFF") && std.bytes.starts_with(head[8..12], "WEBP")
+    if !jpeg && !png && !webp && !std.bytes.starts_with(head, "GIF8") { return false }
+    let summary = image_process("vipsheader", [key.clone()], dir, 4096).to_str() ?? ""
+    let fields = summary.split(" ")
+    if fields.len() < 2 { return false }
+    let dims = fields[1].split("x")
+    if dims.len() != 2 { return false }
+    let w = std.num.parse_u64(dims[0]) ?? 0
+    let h = std.num.parse_u64(dims[1]) ?? 0
+    w > 0 && h > 0 && w <= 16_777_216 / h
+}
+
+priv fn image_download(dir: str, key: str, raw: str) -> bool needs { Native, std.sys.Process, std.sys.Fs, std.sys.Env } {
+    let url = blob_url(raw)
+    if url.is_empty() || image_key(raw) != key { return false }
+    let bytes = image_process("curl", [
+        "--disable", "--fail", "--silent", "--globoff", "--proto", "=https",
+        "--connect-timeout", "5", "--max-time", "15", "--max-filesize", "$MAX_ORIGINAL_BYTES",
+        "--url", url
+    ], "", MAX_ORIGINAL_BYTES)
+    if bytes.is_empty() { return false }
+    let .Ok(tmp) = try std.r#test.TempDir.with_prefix("starmaster") else { return false }
+    defer tmp.close_quiet()
+    if (try std.sys.Fs.write(std.path.join(tmp.path(), key), bytes)).is_err() { return false }
+    if !image_probe(tmp.path(), key) { return false }
+    (try std.sys.Fs.write_atomic(std.path.join(dir, key), bytes)).is_ok()
+}
+
+priv fn hydrate_image(dir: str, key: str) -> bool needs { Native, std.sys.Process, std.sys.Fs, std.sys.Env } {
+    let source = rows("SELECT url FROM image_sources WHERE key = ?", [key.clone()])
+    !source.is_empty() && image_download(dir, key, col(source[0], "url"))
+}
+
+priv fn image_webp(dir: str, key: str, width: u64, quality: u64) -> Vec<u8> needs { std.sys.Process } {
+    // A suffix without a basename makes vips write WebP to stdout.
+    let bytes = image_process("vips", [
+        "thumbnail", key.clone(), ".webp[Q=$quality,strip]", "$width", "--height=$width",
+        "--size=down", "--vips-concurrency=1", "--vips-cache-max-memory=33554432"
+    ], dir, 2_097_152)
+    if bytes.len() < 12 || !std.bytes.starts_with(bytes, "RIFF") || !std.bytes.starts_with(bytes[8..12], "WEBP") { return [] }
+    bytes
+}
+
+// On-demand requests never read or populate the CDN staging directory.
+fn optimized_image(key: str, query: str) -> Vec<u8> needs { Native, std.sys.Process, std.sys.Fs, std.sys.Env } {
+    if !valid_image_key(key) { return [] }
+    let dir = image_dir("ORIGINALS_DIR", "originals")
+    if image_file_ready(std.path.join(dir, key)) {
+        if !image_probe(dir, key) { return [] }
+    } else {
+        if (try std.sys.Fs.make_dir_all(dir)).is_err() || !hydrate_image(dir, key) { return [] }
+    }
+    let width = image_width(std.num.parse_f64(param(query, "w").trim()) ?? 0.0)
+    let quality = image_quality(std.num.parse_f64(param(query, "q").trim()) ?? 0.0)
+    image_webp(dir, key, width, quality)
+}
+
+// Do not hold a SQLite write transaction during network I/O. Only rewrite URLs
+// that landed on disk, scanning each catalog table once regardless of its size.
+priv fn link_mirrored_images(urls: Vec<str>) -> bool needs { Native } {
+    if urls.is_empty() { return true }
+    if !exec("BEGIN IMMEDIATE", []) { return false }
+    let committed = false
+    defer {
+        if !committed { let _ = exec("ROLLBACK", []) }
+    }
+    if !exec("CREATE TEMP TABLE mirrored_images(url TEXT PRIMARY KEY, key TEXT NOT NULL)", []) { return false }
+    for url in urls {
+        let key = image_key(url)
+        if !exec("INSERT INTO mirrored_images(url, key) VALUES (?, ?)", [url.clone(), key]) { return false }
+    }
+    if !exec("INSERT OR REPLACE INTO image_sources(key, url) SELECT key, url FROM mirrored_images", []) { return false }
+    for table in ["categories", "subcategories", "products"] {
+        if !exec("UPDATE $table SET image_url = (SELECT key FROM mirrored_images WHERE url = image_url) WHERE image_url IN (SELECT url FROM mirrored_images)", []) {
+            return false
+        }
+    }
+    committed = exec("DROP TABLE mirrored_images; COMMIT", [])
+    committed
+}
+
+priv fn mirror_images(dir: str) -> u8 needs { Native, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let catalog = rows("SELECT image_url FROM categories UNION SELECT image_url FROM subcategories UNION SELECT image_url FROM products", [])
+    let urls: Vec<str> = []
+    let downloaded: u64 = 0
+    let skipped: u64 = 0
+    let failed: u64 = 0
+    for row in catalog {
+        let value = col(row, "image_url")
+        if value.is_empty() { continue }
+        let local = valid_image_key(value)
+        if !local && blob_url(value).is_empty() {
+            failed += 1
+            continue
+        }
+        let key = if local { value.clone() } else { image_key(value) }
+        if image_file_ready(std.path.join(dir, key)) {
+            skipped += 1
+        } else {
+            let ok = if local { hydrate_image(dir, key) } else { image_download(dir, key, value) }
+            if !ok {
+                failed += 1
+                if failed <= 5 { std.sys.Stdio.eprintln("mirror failed: $key") }
+                continue
+            }
+            downloaded += 1
+        }
+        if !local { urls.push(value.clone()) }
+    }
+    if !link_mirrored_images(urls) {
+        std.sys.Stdio.eprintln("mirror: failed to update catalog")
+        return 1
+    }
+    std.sys.Stdio.eprintln("mirror: downloaded=$downloaded skipped=$skipped failed=$failed")
+    if failed > 0 || catalog.is_empty() { 1 } else { 0 }
+}
+
+fn warm_images(mirror_only: bool) -> u8 needs { Native, std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let dir = image_dir("ORIGINALS_DIR", "originals")
+    if (try std.sys.Fs.make_dir_all(dir)).is_err() { return 1 }
+    if mirror_only { return mirror_images(dir) }
+    let cache = image_dir("IMAGE_CACHE_DIR", "img-cache")
+    if (try std.sys.Fs.make_dir_all(cache)).is_err() { return 1 }
+    let .Ok(entries) = try std.sys.Fs.list(dir) else { return 1 }
+    let widths: Vec<u64> = [40, 48, 96, 128, 256, 512]
+    let qualities: Vec<u64> = [65, 80]
+    let keys: u64 = 0
+    let generated: u64 = 0
+    let skipped: u64 = 0
+    let failed: u64 = 0
+    for entry in entries {
+        let key = entry.name
+        if !valid_image_key(key) || entry.kind != .File { continue }
+        keys += 1
+        let probed = false
+        let valid = false
+        for width in widths {
+            for quality in qualities {
+                let name = image_name(key, width, quality)
+                let path = std.path.join(cache, name)
+                if image_file_ready(path) {
+                    skipped += 1
+                    continue
+                }
+                if !probed {
+                    valid = image_probe(dir, key)
+                    probed = true
+                }
+                let bytes = if valid { image_webp(dir, key, width, quality) } else { [] }
+                if bytes.is_empty() || (try std.sys.Fs.write_atomic(path, bytes)).is_err() {
+                    failed += 1
+                    if failed <= 5 { std.sys.Stdio.eprintln("warm failed: $name") }
+                } else {
+                    generated += 1
+                }
+            }
+        }
+        if keys % 50 == 0 { std.sys.Stdio.eprintln("warm: keys=$keys generated=$generated skipped=$skipped failed=$failed") }
+    }
+    std.sys.Stdio.eprintln("warm done: keys=$keys generated=$generated skipped=$skipped failed=$failed")
+    if keys == 0 { std.sys.Stdio.eprintln("no local originals; run mirror first") }
+    if keys == 0 || failed > 0 { 1 } else { 0 }
+}

@@ -3,37 +3,29 @@
  *
  * Requires: CLOUDFLARE_API_TOKEN (Zone → Cache Purge), CLOUDFLARE_ZONE_ID
  * Optional: STATIC_CDN_BASE_URL, IMAGE_CDN_BASE_URL, CDN_PURGE_BATCH_SIZE
+ * Standalone: npm run cf:purge -- [--dry-run] static/styles.css img/<cache-name>
  */
 
-import { imageCdnBase, STARMASTER_CDN_ORIGIN, staticCdnBase } from "../src/lib/cdn";
-import { MINIFIED_STYLESHEETS } from "../src/lib/minified-styles";
-import { STYLES_CACHE_VERSION } from "../src/lib/styles-cache-version";
+import { MINIFIED_STYLESHEETS, STYLES_CACHE_VERSION } from "./assets.ts";
 
 const VERSIONED_STATIC_CSS = new Set(MINIFIED_STYLESHEETS.map((name) => `static/${name}`));
 
-const DEFAULT_STATIC_BASE = `${STARMASTER_CDN_ORIGIN}/static`;
-const DEFAULT_IMAGE_BASE = `${STARMASTER_CDN_ORIGIN}/img`;
-
-function cdnBasesForPurge(): { staticBase: string; imageBase: string } {
-  return {
-    staticBase: staticCdnBase() ?? DEFAULT_STATIC_BASE,
-    imageBase: imageCdnBase() ?? DEFAULT_IMAGE_BASE,
-  };
-}
+const STARMASTER_CDN_ORIGIN = "https://cdn.starmaster.online";
 
 /** Map an R2 object key to the public custom-domain URL clients fetch. */
 export function r2KeyToCdnUrl(key: string): string | undefined {
-  const { staticBase, imageBase } = cdnBasesForPurge();
   if (key.startsWith("static/")) {
+    const staticBase = process.env.STATIC_CDN_BASE_URL?.trim() || `${STARMASTER_CDN_ORIGIN}/static`;
     const name = key.slice("static/".length);
     return `${staticBase.replace(/\/+$/, "")}/${name}`;
   }
   if (key.startsWith("img/")) {
+    const imageBase = process.env.IMAGE_CDN_BASE_URL?.trim() || `${STARMASTER_CDN_ORIGIN}/img`;
     const name = key.slice("img/".length);
     return `${imageBase.replace(/\/+$/, "")}/${name}`;
   }
   if (key.startsWith("vendor/")) {
-    return `${STARMASTER_CDN_ORIGIN.replace(/\/+$/, "")}/${key}`;
+    return `${STARMASTER_CDN_ORIGIN}/${key}`;
   }
   return undefined;
 }
@@ -77,7 +69,10 @@ export async function purgeCdnUrls(urls: string[]): Promise<number> {
     process.exit(1);
   }
 
-  const batchSize = Math.max(1, Number(process.env.CDN_PURGE_BATCH_SIZE ?? 30));
+  const batchSize = Number(process.env.CDN_PURGE_BATCH_SIZE ?? 30);
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) {
+    throw new Error("CDN_PURGE_BATCH_SIZE must be a positive integer");
+  }
   let purged = 0;
 
   for (let i = 0; i < unique.length; i += batchSize) {
@@ -113,4 +108,15 @@ export async function purgeCdnUrls(urls: string[]): Promise<number> {
   }
 
   return purged;
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const keys = args.filter((arg) => arg !== "--dry-run");
+  if (!keys.length || keys.some((key) => !r2KeyToCdnUrl(key))) {
+    throw new Error("Expected one or more R2 keys starting with static/, img/ or vendor/");
+  }
+  const urls = r2KeysToCdnUrls(keys);
+  if (args.includes("--dry-run")) console.log(urls.join("\n"));
+  else await purgeCdnUrls(urls);
 }

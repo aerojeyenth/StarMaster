@@ -8,83 +8,43 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PutBucketCorsCommand, S3Client } from "@aws-sdk/client-s3";
-import { cdnCorsAllowedOrigins } from "../src/lib/cdn";
+import { PutBucketCorsCommand } from "@aws-sdk/client-s3";
+import { bucket, corsRules, r2Client, wranglerCors } from "./r2.ts";
 
-function requireEnv(name: string): string {
-  const v = process.env[name]?.trim();
-  if (!v) {
-    console.error(`[cf-r2-cors] missing ${name}`);
-    process.exit(1);
-  }
-  return v;
-}
-
-const bucket = process.env.R2_BUCKET_NAME?.trim() || "starmaster-assets";
-const allowedOrigins = cdnCorsAllowedOrigins();
-
-const corsRules = [
-  {
-    AllowedOrigins: allowedOrigins,
-    AllowedMethods: ["GET", "HEAD"],
-    AllowedHeaders: ["*"],
-    ExposeHeaders: ["ETag", "Content-Length", "Content-Type"],
-    MaxAgeSeconds: 86_400,
-  },
-];
+const rules = corsRules();
 
 console.log(`[cf-r2-cors] bucket=${bucket}`);
-console.log(`[cf-r2-cors] AllowedOrigins: ${allowedOrigins.join(", ")}`);
+console.log(`[cf-r2-cors] AllowedOrigins: ${rules[0]?.AllowedOrigins.join(", ")}`);
 
 function applyViaWrangler(): boolean {
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  if (!apiToken) return false;
-
   const dir = mkdtempSync(join(tmpdir(), "starmaster-r2-cors-"));
-  const file = join(dir, "cors.json");
-  writeFileSync(file, `${JSON.stringify(corsRules, null, 2)}\n`, "utf-8");
-
-  console.log("[cf-r2-cors] applying via wrangler (CLOUDFLARE_API_TOKEN)");
-  const result = spawnSync(
-    "bunx",
-    ["wrangler", "r2", "bucket", "cors", "set", bucket, "--file", file],
-    {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "pipe"],
-      env: process.env,
-    },
-  );
-  const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
-  if (result.status !== 0) {
-    console.error(output || "[cf-r2-cors] wrangler r2 bucket cors set failed");
-    return false;
+  try {
+    const file = join(dir, "cors.json");
+    writeFileSync(file, JSON.stringify(wranglerCors(rules)));
+    const args = ["r2", "bucket", "cors", "set", bucket, "--file", file];
+    if (process.argv.includes("--force")) args.push("--force");
+    // Let Wrangler display its confirmation prompt and report cancellation.
+    const result = spawnSync("wrangler", args, { stdio: "inherit" });
+    if (result.error) console.error(result.error.message);
+    return result.status === 0;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  if (output.trim()) console.log(output.trim());
-  return true;
 }
 
 async function applyViaS3(): Promise<boolean> {
-  const accountId = requireEnv("CLOUDFLARE_ACCOUNT_ID");
-  const accessKeyId = requireEnv("R2_ACCESS_KEY_ID");
-  const secretAccessKey = requireEnv("R2_SECRET_ACCESS_KEY");
-
-  const client = new S3Client({
-    region: "auto",
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId, secretAccessKey },
-  });
-
   console.log("[cf-r2-cors] applying via S3 PutBucketCors");
   try {
-    await client.send(
+    await r2Client().send(
       new PutBucketCorsCommand({
         Bucket: bucket,
-        CORSConfiguration: { CORSRules: corsRules },
+        CORSConfiguration: { CORSRules: rules },
       }),
     );
+    console.log("[cf-r2-cors] CORS configuration applied");
     return true;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -100,33 +60,22 @@ function printDashboardFallback(): void {
 Option A — API token + wrangler (recommended):
   Create a Cloudflare API token with "Account → R2 → Edit" for this account.
   export CLOUDFLARE_API_TOKEN=...
-  bun run cf:r2:cors
+  npm run cf:r2:cors
 
 Option B — Dashboard:
   R2 → ${bucket} → Settings → CORS policy → paste:
 
-${JSON.stringify(corsRules, null, 2)}
+${JSON.stringify(rules, null, 2)}
 `);
 }
 
-let ok = false;
-if (process.env.CLOUDFLARE_API_TOKEN?.trim()) {
-  ok = applyViaWrangler();
-} else {
-  const hasS3 =
-    process.env.CLOUDFLARE_ACCOUNT_ID?.trim() &&
-    process.env.R2_ACCESS_KEY_ID?.trim() &&
-    process.env.R2_SECRET_ACCESS_KEY?.trim();
-  if (hasS3) {
-    ok = await applyViaS3();
-  } else {
-    console.error("[cf-r2-cors] set CLOUDFLARE_API_TOKEN or R2 S3 credentials");
-  }
+if (process.argv.includes("--dry-run")) {
+  console.log(JSON.stringify(wranglerCors(rules), null, 2));
+  process.exit(0);
 }
 
+const ok = process.env.CLOUDFLARE_API_TOKEN?.trim() ? applyViaWrangler() : await applyViaS3();
 if (!ok) {
   printDashboardFallback();
   process.exit(1);
 }
-
-console.log("[cf-r2-cors] CORS configuration applied");

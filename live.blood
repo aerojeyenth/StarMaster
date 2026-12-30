@@ -1,0 +1,84 @@
+namespace starmaster
+
+fn channel(r: Request, topic: str) -> str {
+    match topic {
+        "search.dropdown" | "cart.feedback" | "wishlist.feedback" =>
+            if r.page.is_empty() { "" } else { "page:${r.tab}:${r.page}:$topic" },
+        "cart.badge" | "cart.lines" | "orders.history" | "wishlist.board" =>
+            if !r.username.is_empty() { "user:${r.user}:$topic" }
+            else if !r.tab.is_empty() { "guest:${r.tab}:$topic" } else { "" },
+        _ => "",
+    }
+}
+
+// The SDK writes complete wire events. The reactor accepts logical frames and
+// owns framing, queue bounds, heartbeat scheduling and disconnect cleanup.
+fn broadcast(key: str, wire: str) -> bool needs { http.SseHub } {
+    if key.is_empty() || http.SseHub.subscriber_count(key) == 0 { return false }
+    let delivered = false
+    for block in wire.split("\n\n") {
+        let event = ""
+        let lines: Vec<str> = []
+        for line in block.lines() {
+            if line.starts_with("event:") { event = line[6..line.len()].trim() }
+            if line.starts_with("data:") {
+                let start: u64 = if line.starts_with("data: ") { 6 } else { 5 }
+                lines.push(line[start..line.len()].clone())
+            }
+        }
+        if !event.is_empty() && !lines.is_empty() {
+            let frame = http.SseFrame { event, data: std.text.join(lines, "\n") }
+            if http.SseHub.publish(key, frame) > 0 { delivered = true }
+        }
+    }
+    delivered
+}
+
+fn publish(r: Request, topic: str, wire: str) -> bool needs { http.SseHub } {
+    broadcast(channel(r, topic), wire)
+}
+
+fn stream(conn: http.ConnId, r: Request) -> http.Outcome needs { Native, http.SseHub, std.sys.Fs } {
+    if r.path == "/analytics/stream" {
+        if !http.SseHub.subscribe(conn, "analytics") { return .Reply(http.Response.status(503)) }
+        let _ = broadcast("analytics", analytics_wire())
+    } else {
+        let topics = param(r.query, "topics").split(",")
+        if topics.len() > 12 || (r.tab.is_empty() && r.username.is_empty()) {
+            return .Reply(http.Response.status(400))
+        }
+        let channels = Map.new<str,str>()
+        for name in topics {
+            let topic = name.trim()
+            let key = channel(r, topic)
+            if key.is_empty() {
+                if r.page.is_empty() && (topic == "search.dropdown" || topic == "cart.feedback" || topic == "wishlist.feedback") { continue }
+                return .Reply(http.Response.status(400))
+            }
+            channels.insert(move key, move topic)
+        }
+        if channels.len() == 0 { return .Reply(http.Response.status(400)) }
+        for key in channels.keys_view() {
+            if !http.SseHub.subscribe(conn, key) {
+                http.SseHub.unsubscribe_all(conn)
+                return .Reply(http.Response.status(503))
+            }
+            let fragment = live_html(r, col(channels, key))
+            if !fragment.is_empty() {
+                let ev = datastar.patch_elements_event(fragment)
+                let _ = http.SseHub.push_to(conn, http.SseFrame { event: ev.event.clone(), data: ev.data.clone() })
+            }
+        }
+    }
+    presence(r)
+    .Sse { head: http.ResponseHead.sse(), config: http.SseConfig { heartbeat_ms: 15_000 } }
+}
+
+layer Events: http.Ticker needs { Native, http.SseHub, std.sys.Fs } {
+    fn on_tick(_now: u64) -> http.TickAction {
+        if http.SseHub.subscriber_count("analytics") > 0 {
+            let _ = broadcast("analytics", analytics_wire())
+        }
+        .Continue
+    }
+}

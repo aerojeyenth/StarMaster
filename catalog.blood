@@ -1,0 +1,520 @@
+namespace starmaster
+
+pub fn catalog(r: Request) -> Page needs { Native } {
+    if r.path == "/" { return catalog_home() }
+    let parts = r.path.split("/")
+    if parts.len() < 2 || parts.len() > 5 || !parts[0].is_empty() { return catalog_missing("Page") }
+    let slugs: Vec<str> = []
+    for i in 1..parts.len() {
+        if parts[i].is_empty() { return catalog_missing("Page") }
+        let slug = ""
+        std.url.decode_segment(parts[i], mut slug) catch {
+            std.Malformed { .. } => return catalog_missing("Page")
+        }
+        slugs.push(move slug)
+    }
+    if slugs.len() == 1 {
+        if slugs[0] is "api" | "img" | "auth" { return catalog_missing("Page") }
+        return catalog_collection(slugs[0])
+    }
+    if parts[1] != "products" { return catalog_missing("Page") }
+    if slugs.len() == 2 { return catalog_category(slugs[1]) }
+    if slugs.len() == 3 { return catalog_subcategory(slugs[1], slugs[2]) }
+    catalog_product(r, slugs[1], slugs[2], slugs[3])
+}
+
+priv fn catalog_missing(kind: str) -> Page {
+    let body = """
+        <div class="catalog-page">
+          <h1 id="main-heading" tabindex="-1">404</h1>
+          <p>${esc(kind)} not found</p>
+          <a href="/">Back home</a>
+        </div>
+        """
+    Page {
+        title: "Not Found", status: 404, profile: "default", body,
+        description: "The ${std.text.ascii_lower_str(kind)} you requested could not be found on StarMaster."
+    }
+}
+
+// JavaScript trim and \s use Unicode spaces, including BOM but not NEXT LINE.
+priv fn catalog_text(text: str, collapse: bool) -> str {
+    let out = ""
+    let end: u64 = 0
+    let space = false
+    for ch in text.chars() {
+        if ch == 0xfeff || (ch != 0x85 && std.text.is_whitespace(ch)) {
+            if end > 0 {
+                if collapse { space = true } else { std.text.push_char(mut out, ch) }
+            }
+        } else {
+            if space { out.push(" ") }
+            space = false
+            std.text.push_char(mut out, ch)
+            end = out.len()
+        }
+    }
+    if end == out.len() { return out }
+    out[0..end].clone()
+}
+
+priv fn catalog_meta(text: str) -> str {
+    let normalized = catalog_text(text, true)
+    let units = std.utf16.utf8_to_utf16(normalized)
+    if units.len() <= 160 { return normalized }
+    let prefix = std.utf16.utf16_to_utf8_lossy(units[0..159])
+    "${prefix.trim_end()}…"
+}
+
+priv fn catalog_number(n: u64) -> str {
+    let digits = "$n"
+    let out = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    out
+}
+
+priv fn catalog_count(n: u64, grouped: bool) -> str {
+    if n == 1 { return "1 Product" }
+    if grouped { return "${catalog_number(n)} Products" }
+    "$n Products"
+}
+
+priv fn catalog_crumb(label: str, href: str, current: bool) -> str {
+    let class_name = if href == "/" && label == "Home" { "icon-start breadcrumb-home-link" } else { "" }
+    let mark = if current { " aria-current=\"page\"" } else { "" }
+    let name = esc(label)
+    "<li><a href=\"${esc(href)}\" class=\"$class_name\" title=\"$name\"$mark>$name</a></li>"
+}
+
+// Ancestors are optional: a product or subcategory is looked up by its own slug,
+// while its links and related products follow the route the visitor used.
+priv fn catalog_breadcrumbs(row: Map<str, str>, category: str, subcategory: str, product: str) -> str {
+    let html = "<nav class=\"breadcrumb\" aria-label=\"Breadcrumbs\"><ol>"
+    html.push(catalog_crumb("Home", "/", false))
+    let collection = col(row, "collection_slug")
+    if !collection.is_empty() {
+        html.push(catalog_crumb(col(row, "collection_name"), "/$collection", category.is_empty()))
+    }
+    let has_category = !category.is_empty() && !col(row, "category_slug").is_empty()
+    if has_category {
+        html.push(catalog_crumb(col(row, "category_name"), "/products/$category", subcategory.is_empty()))
+    }
+    let base = "/products/$category/$subcategory"
+    if !subcategory.is_empty() && (has_category || !col(row, "subcategory_slug").is_empty()) {
+        let label = if col(row, "subcategory_slug").is_empty() { subcategory.clone() } else { col(row, "subcategory_name") }
+        html.push(catalog_crumb(label, base, product.is_empty()))
+    }
+    if !product.is_empty() {
+        html.push(catalog_crumb(col(row, "name"), "$base/$product", true))
+    }
+    html.push("</ol></nav>")
+    html
+}
+
+priv fn catalog_thumbnail(key: str, size: u64, eager: bool, priority: bool) -> str needs { Native } {
+    let src = esc(img(key, size, 65))
+    let loading = if eager { "eager" } else { "lazy" }
+    let fetch = if priority { " fetchpriority=\"high\"" } else { "" }
+    "<img src=\"$src\" alt=\"\" width=\"$size\" height=\"$size\" loading=\"$loading\" decoding=\"async\"$fetch />"
+}
+
+priv fn catalog_tile(row: Map<str, str>, index: u64, home: bool) -> str needs { Native } {
+    let slug = esc(col(row, "category_slug"))
+    let name = esc(col(row, "category_name"))
+    let image = catalog_thumbnail(col(row, "image_url"), 48, index < 4, home && index == 0)
+    "<a class=\"category-tile\" href=\"/products/$slug\">$image<span>$name</span></a>"
+}
+
+priv fn catalog_home() -> Page needs { Native } {
+    let totals = rows("SELECT COALESCE((SELECT value FROM meta WHERE key = 'product_count'), (SELECT COUNT(*) FROM products)) AS total", [])
+    let n: u64 = if totals.is_empty() { 0 } else { std.num.parse_u64(col(totals[0], "total")) ?? 0 }
+    if n == 0 {
+        let body = """
+            <div class="catalog-page">
+              <h1 id="main-heading" tabindex="-1">Initializing catalog…</h1>
+              <p>The product database is being imported. Refresh in a moment.</p>
+            </div>
+            """
+        return Page {
+            title: "Initializing", profile: "default", status: 200, body,
+            description: "StarMaster is loading the product catalog. Please wait a moment."
+        }
+    }
+    let tiles = rows("""
+        SELECT c.id, c.name AS collection_name, k.slug AS category_slug, k.name AS category_name, k.image_url
+        FROM collections c LEFT JOIN categories k ON k.collection_id = c.id
+        ORDER BY c.name, c.id, k.name
+        """, [])
+    let sections = ""
+    let previous = ""
+    let collections: u64 = 0
+    let categories: u64 = 0
+    for row in tiles {
+        let id = col(row, "id")
+        if id != previous {
+            if collections > 0 { sections.push("</div></section>") }
+            let name = esc(col(row, "collection_name"))
+            sections.push("""
+                <section class="collection-section">
+                  <header class="collection-section-head"><h2>$name</h2></header>
+                  <div class="category-grid">
+                """)
+            previous = id
+            collections += 1
+        }
+        if !col(row, "category_slug").is_empty() {
+            sections.push(catalog_tile(row, categories, true))
+            categories += 1
+        }
+    }
+    if collections > 0 { sections.push("</div></section>") }
+    let products = catalog_number(n)
+    let body = """
+        <div class="catalog-page">
+          <header class="catalog-hero">
+            <div class="catalog-hero-copy">
+              <p class="catalog-eyebrow">Meridian index</p>
+              <h1 id="main-heading" class="catalog-banner" tabindex="-1">Browse the <span class="catalog-stat">$products</span> -SKU catalog</h1>
+              <p class="catalog-lede">Server-rendered shelves, live cart and search over the wire—built for speed, not spinners.</p>
+            </div>
+            <aside class="catalog-hero-aside" aria-label="Catalog totals">
+              <dl class="catalog-kpis">
+                <div class="catalog-kpi"><dt>Products</dt><dd>$products</dd></div>
+                <div class="catalog-kpi"><dt>Collections</dt><dd>${catalog_number(collections)}</dd></div>
+                <div class="catalog-kpi"><dt>Categories</dt><dd>${catalog_number(categories)}</dd></div>
+              </dl>
+            </aside>
+          </header>
+          $sections
+        </div>
+        """
+    Page {
+        title: "Fast 1M-SKU catalog with live cart & search", profile: "default", status: 200, body,
+        description: catalog_meta("Explore $products products across $collections collections on StarMaster—server-rendered shelves with live cart and search. Built with Blood and Datastar for speed, not spinners.")
+    }
+}
+
+priv fn catalog_collection(slug: str) -> Page needs { Native } {
+    let tiles = rows("""
+        SELECT c.slug AS collection_slug, c.name AS collection_name, k.slug AS category_slug, k.name AS category_name, k.image_url
+        FROM collections c LEFT JOIN categories k ON k.collection_id = c.id
+        WHERE c.slug = ? ORDER BY k.name
+        """, [slug.clone()])
+    if tiles.is_empty() { return catalog_missing("Collection") }
+    let title = col(tiles[0], "collection_name")
+    let body = catalog_breadcrumbs(tiles[0], "", "", "")
+    body.push("<div class=\"catalog-page\"><h1 id=\"main-heading\" tabindex=\"-1\">${esc(title)}</h1><div class=\"category-grid\">")
+    let count: u64 = 0
+    for row in tiles {
+        if !col(row, "category_slug").is_empty() {
+            body.push(catalog_tile(row, count, false))
+            count += 1
+        }
+    }
+    body.push("</div></div>")
+    let description = catalog_meta("Shop the $title collection—$count categories on StarMaster.")
+    Page { title, body, profile: "default", status: 200, description }
+}
+
+priv fn catalog_category(slug: str) -> Page needs { Native } {
+    let tree = rows("""
+        SELECT k.slug AS category_slug, k.name AS category_name, k.product_count,
+               c.slug AS collection_slug, c.name AS collection_name,
+               g.id, g.name AS group_name, s.slug, s.name, s.image_url
+        FROM categories k LEFT JOIN collections c ON c.id = k.collection_id
+        LEFT JOIN subcollections g ON g.category_slug = k.slug
+        LEFT JOIN subcategories s ON s.subcollection_id = g.id
+        WHERE k.slug = ? ORDER BY g.name, g.id, s.name
+        """, [slug.clone()])
+    if tree.is_empty() { return catalog_missing("Category") }
+    let title = col(tree[0], "category_name")
+    let n = std.num.parse_u64(col(tree[0], "product_count")) ?? 0
+    let heading = if n > 0 { catalog_count(n, true) } else { esc(title) }
+    let body = catalog_breadcrumbs(tree[0], slug, "", "")
+    body.push("<div class=\"catalog-page\"><h1 id=\"main-heading\" class=\"count-heading\" tabindex=\"-1\">$heading</h1>")
+    let previous = ""
+    for row in tree {
+        let id = col(row, "id")
+        if id != previous {
+            if !previous.is_empty() { body.push("</div></section>") }
+            let group = esc(col(row, "group_name"))
+            body.push("<section class=\"subcollection-section\"><h2>$group</h2><div class=\"subcategory-grid\">")
+            previous = id
+        }
+        let sub = esc(col(row, "slug"))
+        if !sub.is_empty() {
+            let image = catalog_thumbnail(col(row, "image_url"), 48, false, false)
+            let name = esc(col(row, "name"))
+            body.push("<a class=\"subcategory-card\" href=\"/products/${esc(slug)}/$sub\">$image<span>$name</span></a>")
+        }
+    }
+    if !previous.is_empty() { body.push("</div></section>") }
+    body.push("</div>")
+    let description = catalog_meta("Browse ${catalog_number(n)} products in $title on StarMaster.")
+    Page { title, body, profile: "default", status: 200, description }
+}
+
+// Keep runs such as "?!" together. Only add an ellipsis if a fourth sentence starts.
+priv fn catalog_excerpt(text: str) -> str {
+    let trimmed = catalog_text(text, false)
+    let excerpt = ""
+    let sentences: u64 = 0
+    let in_sentence = false
+    for ch in trimmed.chars() {
+        let c: u32 = ch
+        if c == '.' || c == '!' || c == '?' || c == '…' {
+            if in_sentence { sentences += 1 }
+            in_sentence = false
+        } else {
+            if sentences == 3 { return "$excerpt…" }
+            in_sentence = true
+        }
+        if sentences > 0 || in_sentence { std.text.push_char(mut excerpt, ch) }
+    }
+    trimmed
+}
+
+priv fn catalog_grid(products: Vec<Map<str, str>>, category: str, subcategory: str, related: bool) -> str needs { Native } {
+    let grid = "<div class=\"product-grid\">"
+    let base = "/products/${esc(category)}/${esc(subcategory)}"
+    for i in 0..products.len() {
+        let p = products[i]
+        let slug = esc(col(p, "slug"))
+        let name = esc(col(p, "name"))
+        let desc = esc(catalog_excerpt(col(p, "description")))
+        let image = catalog_thumbnail(col(p, "image_url"), 48, !related && i < 4, !related && i == 0)
+        grid.push("""
+            <a class="product-card" href="$base/$slug">
+              $image
+              <div class="product-card-body">
+                <div class="product-card-name">$name</div>
+                <p class="product-card-desc">$desc</p>
+              </div>
+            </a>
+            """)
+    }
+    grid.push("</div>")
+    grid
+}
+
+priv fn catalog_subcategory(category: str, slug: str) -> Page needs { Native } {
+    let details = rows("""
+        SELECT s.slug AS subcategory_slug, s.name AS subcategory_name, s.product_count,
+               k.slug AS category_slug, k.name AS category_name, c.slug AS collection_slug, c.name AS collection_name
+        FROM subcategories s LEFT JOIN categories k ON k.slug = ?
+        LEFT JOIN collections c ON c.id = k.collection_id WHERE s.slug = ?
+        """, [category.clone(), slug.clone()])
+    if details.is_empty() { return catalog_missing("Subcategory") }
+    let products = rows("SELECT slug, name, description, image_url FROM products WHERE subcategory_slug = ? ORDER BY slug", [slug.clone()])
+    let title = col(details[0], "subcategory_name")
+    let n = std.num.parse_u64(col(details[0], "product_count")) ?? 0
+    let heading = if products.is_empty() {
+        "No products for this subcategory"
+    } else {
+        catalog_count(if n == 0 { products.len() } else { n }, false)
+    }
+    let body = catalog_breadcrumbs(details[0], category, slug, "")
+    body.push("<div class=\"catalog-page\"><h1 id=\"main-heading\" class=\"count-heading\" tabindex=\"-1\">$heading</h1>")
+    if !products.is_empty() { body.push(catalog_grid(products, category, slug, false)) }
+    body.push("</div>")
+    let description = catalog_meta("Browse ${catalog_number(n)} products in $title on StarMaster.")
+    Page { title, body, profile: "default", status: 200, description }
+}
+
+priv fn catalog_query_slug(slug: str) -> str {
+    let encoded = ""
+    std.url.encode_component(mut encoded, slug)
+    encoded.replace("%21", "!").replace("%28", "(").replace("%29", ")").replace("%2A", "*")
+}
+
+priv fn catalog_wishlist_button(slug: str, saved: bool) -> str {
+    let state = if saved { " add-to-wishlist-btn--on-wishlist" } else { "" }
+    let label = if saved { "Remove from wishlist" } else { "Add to wishlist" }
+    let endpoint = if saved { "remove" } else { "add" }
+    let toggle = r#"el.classList.toggle("add-to-wishlist-btn--on-wishlist"); el.setAttribute("aria-pressed", el.classList.contains("add-to-wishlist-btn--on-wishlist") ? "true" : "false")"#
+    let action = "$toggle; @post(\"/api/wishlist/$endpoint?productSlug=${catalog_query_slug(slug)}\").catch(() => { $toggle })"
+    let heart = "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+    """
+    <button type="button" id="add-to-wishlist-btn" class="btn-outline add-to-wishlist-btn$state" aria-label="$label" aria-pressed="$saved" data-indicator="_addingToWishlist" data-attr:aria-busy="$$_addingToWishlist" data-on:mousedown='$action'><svg class="wishlist-heart wishlist-heart--outline" viewBox="0 0 24 24" aria-hidden="true"><path d="$heart" fill="none" stroke="currentColor" stroke-width="2"/></svg><svg class="wishlist-heart wishlist-heart--solid" viewBox="0 0 24 24" aria-hidden="true"><path d="$heart" fill="currentColor"/></svg><span class="visually-hidden">$label</span></button>
+    """
+}
+
+priv fn catalog_actions(slug: str, registered: bool, saved: bool) -> str {
+    let html = """
+        <div class="product-actions">
+          <div class="add-to-cart">
+            <button type="button" class="btn-primary add-to-cart-btn icon-start" data-indicator="_addingToCart"
+              data-attr:aria-busy="$$_addingToCart" data-on:mousedown='@post("/api/cart/add?productSlug=${catalog_query_slug(slug)}")'>Add to cart</button>
+            <p id="add-to-cart-msg" class="form-msg add-to-cart-msg" role="status" aria-live="polite"></p>
+          </div>
+        """
+    if registered {
+        html.push("""
+            <div class="add-to-wishlist">
+              ${catalog_wishlist_button(slug, saved)}
+              <p id="add-to-wishlist-msg" class="form-msg add-to-wishlist-msg" role="status" aria-live="polite"></p>
+            </div>
+            """)
+    }
+    html.push("</div>")
+    html
+}
+
+priv fn catalog_product(r: Request, category: str, subcategory: str, slug: str) -> Page needs { Native } {
+    let details = rows("""
+        SELECT p.slug, p.name, p.description, p.price, p.image_url,
+               k.slug AS category_slug, k.name AS category_name, c.slug AS collection_slug, c.name AS collection_name,
+               s.slug AS subcategory_slug, s.name AS subcategory_name
+        FROM products p LEFT JOIN categories k ON k.slug = ?
+        LEFT JOIN collections c ON c.id = k.collection_id
+        LEFT JOIN subcategories s ON s.slug = ? WHERE p.slug = ?
+        """, [category.clone(), subcategory.clone(), slug.clone()])
+    if details.is_empty() { return catalog_missing("Product") }
+    let p = details[0]
+    let registered = !r.username.is_empty() && !r.user.is_empty()
+    let saved = registered && !rows("SELECT 1 AS present FROM wishlist_items WHERE user_id = ? AND product_slug = ? LIMIT 1", [r.user.clone(), slug.clone()]).is_empty()
+    let related = rows("""
+        SELECT slug, name, description, image_url FROM products
+        WHERE subcategory_slug = ? AND slug != ?
+        ORDER BY (slug > ?) DESC, slug ASC LIMIT 24
+        """, [subcategory.clone(), slug.clone(), slug.clone()])
+    let title = col(p, "name")
+    let name = esc(title)
+    let desc = col(p, "description")
+    let price = std.text.fmt_f64_fixed(std.num.parse_f64(col(p, "price")) ?? 0.0, 2)
+    let src = esc(img(col(p, "image_url"), 128, 80))
+    let body = catalog_breadcrumbs(p, category, subcategory, slug)
+    body.push("""
+        <div class="product-detail">
+          <h1 id="main-heading" tabindex="-1">$name</h1>
+          <div class="product-detail-main">
+            <img class="product-hero" src="$src" alt="$name" width="128" height="128" loading="eager" fetchpriority="high" decoding="sync" />
+            <div class="product-detail-info">
+              <p class="product-description">${esc(desc)}</p>
+              <p class="product-price">$$${price}</p>
+            </div>
+            ${catalog_actions(slug, registered, saved)}
+          </div>
+        """)
+    if !related.is_empty() {
+        body.push("<div class=\"related-products\"><h2>Explore more products</h2>")
+        body.push(catalog_grid(related, category, subcategory, true))
+        body.push("</div>")
+    }
+    body.push("</div>")
+    let description = catalog_meta("$title. $desc")
+    Page { title, body, profile: "product", status: 200, description }
+}
+
+priv fn catalog_fts(term: str) -> str {
+    let query = ""
+    for word in std.text.split_whitespace(catalog_text(term, true)) {
+        if !query.is_empty() { query.push(" ") }
+        let clean = word.replace("\"", "")
+        query.push("\"$clean\"*")
+    }
+    query
+}
+
+priv fn catalog_hits(term: str) -> Vec<Map<str, str>> needs { Native } {
+    if std.utf16.utf8_to_utf16(term).len() > 2 {
+        // A successful empty MATCH returns a marker row. Only a failed MATCH
+        // (no rows from the native bridge) should fall back to prefix search.
+        let hits = rows("""
+            WITH hits AS (
+              SELECT p.slug, p.name, p.subcategory_slug, COALESCE(p.category_slug, 'unknown') AS category_slug, p.image_url
+              FROM products_fts f JOIN products p ON p.rowid = f.rowid
+              WHERE products_fts MATCH ? LIMIT 10
+            )
+            SELECT * FROM hits UNION ALL SELECT NULL, NULL, NULL, NULL, NULL WHERE NOT EXISTS (SELECT 1 FROM hits)
+            """, [catalog_fts(term)])
+        if !hits.is_empty() {
+            if col(hits[0], "slug").is_empty() { return [] }
+            return hits
+        }
+    }
+    rows("""
+        SELECT slug, name, subcategory_slug, COALESCE(category_slug, 'unknown') AS category_slug, image_url
+        FROM products WHERE name LIKE ? COLLATE NOCASE ORDER BY name COLLATE NOCASE ASC LIMIT 10
+        """, ["$term%"])
+}
+
+pub fn search_html(q: str) -> str needs { Native } {
+    let term = catalog_text(q, false)
+    let html = "<div id=\"search-dropdown-results\" role=\"listbox\" aria-label=\"Search results\">"
+    if !term.is_empty() {
+        let hits = catalog_hits(term)
+        if hits.is_empty() {
+            html.push("<div class=\"search-empty\" role=\"option\" aria-disabled=\"true\">No results found</div>")
+        }
+        for i in 0..hits.len() {
+            let hit = hits[i]
+            let category = esc(col(hit, "category_slug"))
+            let sub = esc(col(hit, "subcategory_slug"))
+            let slug = esc(col(hit, "slug"))
+            let name = col(hit, "name").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+            let image = catalog_thumbnail(col(hit, "image_url"), 40, true, false)
+            html.push("""
+                <a class="search-item" id="search-option-$i" role="option" href="/products/$category/$sub/$slug">
+                  $image
+                  <span>$name</span>
+                </a>
+                """)
+        }
+    }
+    html.push("</div>")
+    html
+}
+
+test "catalog counts and card excerpts" {
+    assert catalog_number(1000000) == "1,000,000"
+    assert catalog_count(1, true) == "1 Product"
+    assert catalog_count(1200, false) == "1200 Products"
+    assert catalog_excerpt("  One. Two?! Three…  ") == "One. Two?! Three…"
+    assert catalog_excerpt("Café. Two?! Three! Four") == "Café. Two?! Three!…"
+    assert catalog_meta(" A\t  short\n title ") == "A short title"
+}
+
+test "catalog search quotes each prefix" {
+    assert catalog_fts("star  mas\"ter\tblue") == "\"star\"* \"master\"* \"blue\"*"
+    assert catalog_fts("one OR two") == "\"one\"* \"OR\"* \"two\"*"
+    assert catalog_fts("one\u{a0}two") == "\"one\"* \"two\"*"
+    assert catalog_text("\u{feff} café  lamp\u{3000}", false) == "café  lamp"
+}
+
+test "catalog product feedback and wishlist state" {
+    let guest = catalog_actions("crafters'-loom & kit", false, false)
+    assert guest.contains("/api/cart/add?productSlug=crafters%27-loom%20%26%20kit")
+    assert guest.contains("id=\"add-to-cart-msg\"")
+    assert guest.contains("data-attr:aria-busy=\"$$_addingToCart\"")
+    assert !guest.contains("wishlist")
+    let member = catalog_actions("book", true, false)
+    assert member.contains("/api/wishlist/add?productSlug=book")
+    assert member.contains("aria-pressed=\"false\"")
+    assert member.contains("id=\"add-to-wishlist-msg\"")
+    let saved = catalog_actions("book", true, true)
+    assert saved.contains("aria-pressed=\"true\"")
+    assert saved.contains("/api/wishlist/remove?productSlug=book")
+    assert saved.contains(".catch(() => { el.classList.toggle")
+}
+
+test "catalog breadcrumbs follow request ancestors" {
+    let row: Map<str, str> = Map.new()
+    row.insert("name", "Lamp & stand")
+    row.insert("category_name", "Lighting")
+    row.insert("category_slug", "light")
+    let html = catalog_breadcrumbs(row, "light", "table", "lamp")
+    assert html.contains("icon-start breadcrumb-home-link")
+    assert html.contains("href=\"/products/light/table\" class=\"\" title=\"table\"")
+    assert html.contains("aria-current=\"page\">Lamp &amp; stand</a>")
+    assert html.split("aria-current").len() == 2
+    row.insert("collection_slug", "decor")
+    row.insert("collection_name", "Decor")
+    let collection = catalog_breadcrumbs(row, "", "", "")
+    assert collection.contains("aria-current=\"page\">Decor</a>")
+    assert !collection.contains("/products/")
+    assert catalog_missing("Product").status == 404
+}

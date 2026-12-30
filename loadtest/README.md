@@ -1,6 +1,6 @@
 # k6 load tests (StarMaster)
 
-Realistic browse + search + occasional add-to-cart against a running deployment (default: prod sslip.io host). For local runs: `BASE_URL=http://localhost:3344` (and matching `ORIGIN` if you set `APP_ORIGIN`).
+Realistic browse + search + occasional add-to-cart against an isolated test URL (default: `http://127.0.0.1:3344`). Never point this at production. Set `ORIGIN` if you set `APP_ORIGIN`.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ docker run --rm -i -v "$PWD/loadtest:/loadtest" -e BASE_URL -e ORIGIN -e PERF_TO
 
 | Variable | Default | Purpose |
 | -------- | ------- | ------- |
-| `BASE_URL` | `https://starmaster.89.116.33.105.sslip.io` | Target host (no trailing slash) |
+| `BASE_URL` | `http://127.0.0.1:3344` | Isolated target host (no trailing slash) |
 | `ORIGIN` | `BASE_URL` origin | CSRF `Origin` on POSTs (must match deployed `APP_ORIGIN`) |
 | `PERF_TOKEN` | unset | Enables in-test polling of `/healthz/perf` (1 VU, every 15s) |
 | `K6_VUS_MAX` | `80` | Peak virtual users |
@@ -40,7 +40,7 @@ When `K6_VUS_MAX` is **≥3000** and ramp/hold/down are unset, defaults become *
 **Recommended first run** (low risk):
 
 ```bash
-export BASE_URL=https://starmaster.89.116.33.105.sslip.io
+export BASE_URL=http://127.0.0.1:3344
 export K6_VUS_MAX=20 K6_RAMP=1m K6_HOLD=2m K6_RAMP_DOWN=30s
 k6 run loadtest/realistic-stress.js
 ```
@@ -48,17 +48,17 @@ k6 run loadtest/realistic-stress.js
 **Full stress profile** (plan default, 80 concurrent users):
 
 ```bash
-export BASE_URL=https://starmaster.89.116.33.105.sslip.io
+export BASE_URL=http://127.0.0.1:3344
 export PERF_TOKEN='your-coolify-secret'
-bun run loadtest:stress
+npm run loadtest:stress
 ```
 
 **1000 concurrent users**:
 
 ```bash
-export BASE_URL=https://starmaster.89.116.33.105.sslip.io
+export BASE_URL=http://127.0.0.1:3344
 export PERF_TOKEN='your-coolify-secret'
-bun run loadtest:1k
+npm run loadtest:1k
 ```
 
 Auto stages when only `K6_VUS_MAX=1000`: **5m** ramp → **10m** at **1000** VUs → **3m** ramp-down. Thresholds: &lt; 5% errors, p(95) &lt; 10s.
@@ -66,15 +66,15 @@ Auto stages when only `K6_VUS_MAX=1000`: **5m** ramp → **10m** at **1000** VUs
 **3000 concurrent users** (`K6_VUS_MAX=3000` during the hold phase):
 
 ```bash
-export BASE_URL=https://starmaster.89.116.33.105.sslip.io
+export BASE_URL=http://127.0.0.1:3344
 export PERF_TOKEN='your-coolify-secret'   # recommended
-bun run loadtest:3k
+npm run loadtest:3k
 ```
 
 Equivalent manual run:
 
 ```bash
-export BASE_URL=https://starmaster.89.116.33.105.sslip.io
+export BASE_URL=http://127.0.0.1:3344
 export K6_VUS_MAX=3000
 # optional overrides: K6_RAMP=10m K6_HOLD=15m K6_RAMP_DOWN=5m
 k6 run loadtest/realistic-stress.js
@@ -91,7 +91,7 @@ At peak load this is **3000 parallel VUs** (each with its own cookie jar), on th
 **Quick smoke** (2 VUs, short):
 
 ```bash
-BASE_URL=https://starmaster.89.116.33.105.sslip.io \
+BASE_URL=http://127.0.0.1:3344 \
   K6_VUS_MAX=2 K6_RAMP=10s K6_HOLD=30s K6_RAMP_DOWN=10s \
   k6 run loadtest/realistic-stress.js
 ```
@@ -101,7 +101,7 @@ BASE_URL=https://starmaster.89.116.33.105.sslip.io \
 While k6 runs, in another terminal:
 
 ```bash
-export BASE_URL=https://starmaster.89.116.33.105.sslip.io
+export BASE_URL=http://127.0.0.1:3344
 export PERF_TOKEN='your-coolify-secret'
 watch -n 15 "curl -fsS -H \"Authorization: Bearer $PERF_TOKEN\" \"$BASE_URL/healthz/perf\" | jq"
 ```

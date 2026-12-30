@@ -1,0 +1,311 @@
+namespace starmaster
+
+priv fn wishlist_now() -> str needs { Native } {
+    let rows_now = rows("SELECT CAST(unixepoch('subsec')*1000 AS INTEGER) AS n", [])
+    if rows_now.is_empty() { "0" } else { col(rows_now[0], "n") }
+}
+
+priv fn wishlist_ensure(user: str) needs { Native } {
+    if user.is_empty() { return }
+    if !rows("SELECT id FROM wishlist_columns WHERE user_id=? LIMIT 1", [user.clone()]).is_empty() { return }
+    if !exec("BEGIN IMMEDIATE", []) { return }
+    let now = wishlist_now()
+    let ok = exec("INSERT INTO wishlist_columns(user_id,title,position,is_inbox,created_at) VALUES(?,'Wishlist',0,1,?)", [user.clone(), now.clone()])
+    for title in ["Christmas", "New Year", "Birthday", "Anniversary"] {
+        let pos = match title {
+            "Christmas" => "1",
+            "New Year" => "2",
+            "Birthday" => "3",
+            _ => "4",
+        }
+        ok = ok && exec("INSERT INTO wishlist_columns(user_id,title,position,is_inbox,created_at) VALUES(?,?,?,0,?)", [user.clone(), title.clone(), pos, now.clone()])
+    }
+    let _ = commerce_finish(ok)
+}
+
+priv fn wishlist_inbox(user: str) -> str needs { Native } {
+    wishlist_ensure(user)
+    let found = rows("SELECT id FROM wishlist_columns WHERE user_id=? AND is_inbox=1 LIMIT 1", [user.clone()])
+    if found.is_empty() { "" } else { col(found[0], "id") }
+}
+
+priv fn wishlist_card(item: Map<str,str>) -> str needs { Native } {
+    let slug = col(item, "slug")
+    let name = esc(col(item, "name"))
+    let price = std.text.fmt_f64_fixed(std.num.parse_f64(col(item, "price")) ?? 0.0, 2)
+    let src = esc(img(col(item, "image_url"), 96, 80))
+    """
+    <li class="wishlist-card" data-product-slug="${esc(slug)}" id="wishlist-card-${esc(slug)}">
+      <button type="button" class="wishlist-card-drag-handle" aria-label="Drag to move $name"></button>
+      <a href="${commerce_href(item)}" class="wishlist-card-link" data-no-prefetch draggable="false">
+        <img class="wishlist-card-img" src="$src" alt="" width="72" height="72" loading="lazy" decoding="async" />
+        <span class="wishlist-card-body">
+          <span class="wishlist-card-name">$name</span>
+          <span class="wishlist-card-price">$$$price</span>
+        </span>
+      </a>
+      <form class="wishlist-card-remove" data-on:submit__prevent="@post('/api/wishlist/remove', { contentType: 'form' })">
+        <input type="hidden" name="productSlug" value="${esc(slug)}" />
+        <button type="submit" class="icon-btn wishlist-card-remove-btn" aria-label="Remove from wishlist"></button>
+      </form>
+    </li>
+    """
+}
+
+priv fn wishlist_column(column: Map<str,str>, items: Vec<Map<str,str>>) -> str needs { Native } {
+    let id = col(column, "id")
+    let title = col(column, "title")
+    let inbox = col(column, "is_inbox") == "1"
+    let cards = ""
+    let count: u64 = 0
+    for item in items {
+        if col(item, "column_id") == id {
+            cards.push(wishlist_card(item))
+            count += 1
+        }
+    }
+    let heading = if inbox {
+        """
+        <div class="wishlist-column-heading">
+          <h2 id="wishlist-col-title-$id" class="wishlist-column-title">${esc(title)}</h2>
+        </div>
+        <div class="wishlist-column-actions">
+          <span class="wishlist-column-count" aria-label="$count items">$count</span>
+        </div>
+        """
+    } else {
+        """
+        <form class="wishlist-column-rename" data-on:submit__prevent="@post('/api/wishlist/columns/rename', { contentType: 'form' })">
+          <input type="hidden" name="columnId" value="$id" />
+          <label class="visually-hidden" for="wishlist-col-input-$id">Column title</label>
+          <input id="wishlist-col-input-$id" class="wishlist-column-title-input" type="text" name="title"
+            value="${esc(title)}" maxlength="80" data-on:blur="if(el.value!==el.defaultValue)el.form.requestSubmit()" />
+        </form>
+        <div class="wishlist-column-actions">
+          <span class="wishlist-column-count" aria-label="$count items">$count</span>
+          <form data-on:submit__prevent="@post('/api/wishlist/columns/delete', { contentType: 'form' })">
+            <input type="hidden" name="columnId" value="$id" />
+            <button type="submit" class="icon-btn wishlist-col-delete-btn" aria-label="Delete column"></button>
+          </form>
+        </div>
+        """
+    }
+    """
+    <section class="wishlist-column" aria-labelledby="wishlist-col-title-$id">
+      <header class="wishlist-column-header">$heading</header>
+      <ul class="wishlist-column-list" data-wishlist-column-id="$id" data-init="window.WishlistBoard?.mountList(el)" aria-label="${esc(title)}">
+        $cards
+      </ul>
+    </section>
+    """
+}
+
+fn wishlist_columns(user: str) -> str needs { Native } {
+    wishlist_ensure(user)
+    let columns = rows("SELECT id, title, is_inbox FROM wishlist_columns WHERE user_id=? ORDER BY position ASC", [user.clone()])
+    let items = rows("""
+        SELECT p.slug, p.name, p.price, p.subcategory_slug, COALESCE(p.category_slug,'unknown') AS category_slug,
+               p.image_url, w.column_id, w.position
+        FROM wishlist_items w JOIN products p ON p.slug=w.product_slug
+        WHERE w.user_id=? ORDER BY w.column_id, w.position ASC
+        """, [user.clone()])
+    let html = r#"<div id="wishlist-columns-body">"#
+    for column in columns { html.push(wishlist_column(column, items)) }
+    html.push("</div>")
+    html
+}
+
+priv fn wishlist_board(user: str) -> str needs { Native } {
+    let move_js = r#"data-on:wishlist-move="const d=evt.detail; @post('/api/wishlist/move?productSlug=' + encodeURIComponent(d.productSlug) + '&columnId=' + d.columnId + '&position=' + d.position)""#
+    """
+    <div id="wishlist-board" class="wishlist-board" $move_js>
+      <div class="wishlist-columns">
+        ${wishlist_columns(user)}
+        <section class="wishlist-column wishlist-column--add">
+          <form class="wishlist-add-column" aria-labelledby="wishlist-add-column-heading"
+            data-on:submit__prevent="@post('/api/wishlist/columns', { contentType: 'form' }).then(() => window.WishlistBoard?.afterAddColumn(el))">
+            <h2 id="wishlist-add-column-heading" class="wishlist-add-column-heading">
+              <span class="wishlist-add-column-heading-icon" aria-hidden="true"></span>
+              Add a list
+            </h2>
+            <label class="wishlist-add-column-label" for="wishlist-new-column">List name</label>
+            <input id="wishlist-new-column" class="wishlist-add-column-input" type="text" name="title"
+              placeholder="e.g. Summer BBQ" maxlength="80" required autocomplete="off" spellcheck="false" enterkeyhint="done" />
+            <button type="submit" class="btn-primary icon-start wishlist-add-column-btn">Add list</button>
+          </form>
+        </section>
+      </div>
+    </div>
+    """
+}
+
+fn wishlist_page(r: Request) -> Page needs { Native } {
+    let registered = !r.username.is_empty() && !r.user.is_empty()
+    let inner = if registered {
+        let nonce = esc(r.nonce)
+        """
+        ${wishlist_board(r.user)}
+        <script nonce="$nonce" src="/vendor/sortable.min.js"></script>
+        <script type="module" nonce="$nonce" src="/wishlist-board.js?v=5"></script>
+        """
+    } else {
+        """
+        <nav id="wishlist-login-cta" class="wishlist-guest panel-inset" aria-label="Sign in">
+          <p class="muted">Sign in to save a wishlist and sync it across tabs.</p>
+          ${commerce_login("order", "Log in to place an order")}
+        </nav>
+        """
+    }
+    let body = """
+        <div class="wishlist-page">
+          <div class="page-heading">
+            <h1 id="main-heading" tabindex="-1">Wishlist board</h1>
+            <p class="muted">
+              <span class="desktop-only">Drag gifts between columns — Christmas, birthdays, or your own lists.</span>
+              <span class="mobile-only">Move gifts between lists with the grip handle.</span>
+            </p>
+          </div>
+          $inner
+        </div>
+        """
+    Page { title: "Wishlist", body, profile: "wishlist", status: 200, description: "Save products to a wishlist board and organize gifts on StarMaster." }
+}
+
+priv fn wishlist_btn(slug: str, on: bool) -> str {
+    catalog_wishlist_button(slug, on)
+}
+
+priv fn wishlist_board_reply(r: Request) -> Reply needs { Native, http.SseHub } {
+    let html = wishlist_columns(r.user)
+    let wire = datastar.patch_elements_str(html)
+    if !publish(r, "wishlist.board", wire) && r.datastar { return sse(wire) }
+    text(204, "")
+}
+
+priv fn wishlist_product_reply(r: Request, message: str, slug: str, on: bool) -> Reply needs { Native, http.SseHub } {
+    let msg = """
+        <p id="add-to-wishlist-msg" data-init__delay.3000ms="el.textContent=''; el.classList.remove('form-msg-success')" class="form-msg add-to-wishlist-msg form-msg-success" role="status" aria-live="polite">${esc(message)}</p>
+        """
+    let wire = commerce_replace(msg)
+    wire.push(commerce_replace(wishlist_btn(slug, on)))
+    if !publish(r, "wishlist.feedback", wire) && r.datastar { return sse(wire) }
+    text(204, "")
+}
+
+priv fn wishlist_form_request(r: Request) -> bool {
+    r.body.contains("=") && !r.body.trim().starts_with("{")
+}
+
+fn wishlist_api(r: Request) -> Reply needs { Native, http.SseHub } {
+    if r.username.is_empty() || r.user.is_empty() { return text(401, "Unauthorized") }
+    match r.path {
+        "/api/wishlist/add" => {
+            let slug = field(r, "productSlug")
+            if !commerce_valid_slug(slug) { return text(400, "Bad Request") }
+            wishlist_ensure(r.user)
+            let inbox = wishlist_inbox(r.user)
+            if inbox.is_empty() { return text(400, "Bad Request") }
+            let existed = !rows("SELECT 1 AS present FROM wishlist_items WHERE user_id=? AND product_slug=? LIMIT 1", [r.user.clone(), slug.clone()]).is_empty()
+            let max = rows("SELECT COALESCE(MAX(position),-1) AS n FROM wishlist_items WHERE user_id=? AND column_id=?", [r.user.clone(), inbox.clone()])
+            let next = if max.is_empty() { "0" } else { "${(std.num.parse_i64(col(max[0], "n")) ?? -1) + 1}" }
+            if !exec("""
+                INSERT INTO wishlist_items(user_id,product_slug,column_id,position,added_at)
+                VALUES(?,?,?,?,?)
+                ON CONFLICT(user_id,product_slug) DO UPDATE SET column_id=excluded.column_id, position=excluded.position, added_at=excluded.added_at
+                """, [r.user.clone(), slug.clone(), inbox, next, wishlist_now()]) {
+                return text(400, "Bad Request")
+            }
+            let _ = publish(r, "wishlist.board", datastar.patch_elements_str(wishlist_columns(r.user)))
+            let message = if existed { "Already on your wishlist" } else { "Added to wishlist" }
+            wishlist_product_reply(r, message, slug, true)
+        },
+        "/api/wishlist/move" => {
+            let slug = field(r, "productSlug")
+            let column_id = field(r, "columnId")
+            let position = std.num.parse_u64(field(r, "position")) ?? return text(400, "Bad Request")
+            if !commerce_valid_slug(slug) { return text(400, "Bad Request") }
+            if rows("SELECT id FROM wishlist_columns WHERE id=? AND user_id=?", [column_id.clone(), r.user.clone()]).is_empty() {
+                return text(400, "Bad Request")
+            }
+            let items = rows("SELECT product_slug AS slug, column_id, position FROM wishlist_items WHERE user_id=? ORDER BY position ASC", [r.user.clone()])
+            let from = ""
+            for item in items {
+                if col(item, "slug") == slug { from = col(item, "column_id") }
+            }
+            if from.is_empty() { return text(400, "Bad Request") }
+            if !exec("BEGIN IMMEDIATE", []) { return text(400, "Bad Request") }
+            let target: Vec<str> = []
+            for item in items {
+                if col(item, "column_id") == column_id && col(item, "slug") != slug { target.push(col(item, "slug")) }
+            }
+            let insert_at = std.num.min(position, target.len())
+            let rebuilt: Vec<str> = []
+            for i in 0..target.len() {
+                if i == insert_at { rebuilt.push(slug.clone()) }
+                rebuilt.push(target[i].clone())
+            }
+            if insert_at >= target.len() { rebuilt.push(slug.clone()) }
+            target = rebuilt
+            let ok = true
+            for i in 0..target.len() {
+                ok = ok && exec("UPDATE wishlist_items SET column_id=?, position=? WHERE user_id=? AND product_slug=?", [column_id.clone(), "$i", r.user.clone(), target[i].clone()])
+            }
+            if from != column_id {
+                let source: Vec<str> = []
+                for item in items {
+                    if col(item, "column_id") == from && col(item, "slug") != slug { source.push(col(item, "slug")) }
+                }
+                for i in 0..source.len() {
+                    ok = ok && exec("UPDATE wishlist_items SET column_id=?, position=? WHERE user_id=? AND product_slug=?", [from.clone(), "$i", r.user.clone(), source[i].clone()])
+                }
+            }
+            if !commerce_finish(ok) { return text(400, "Bad Request") }
+            wishlist_board_reply(r)
+        },
+        "/api/wishlist/remove" => {
+            let slug = field(r, "productSlug")
+            if !commerce_valid_slug(slug) { return text(400, "Bad Request") }
+            let removed = !rows("SELECT 1 AS present FROM wishlist_items WHERE user_id=? AND product_slug=? LIMIT 1", [r.user.clone(), slug.clone()]).is_empty()
+            let _ = exec("DELETE FROM wishlist_items WHERE user_id=? AND product_slug=?", [r.user.clone(), slug.clone()])
+            let _ = publish(r, "wishlist.board", datastar.patch_elements_str(wishlist_columns(r.user)))
+            if removed && !wishlist_form_request(r) {
+                return wishlist_product_reply(r, "Removed from wishlist", slug, false)
+            }
+            wishlist_board_reply(r)
+        },
+        "/api/wishlist/columns" => {
+            let title = field(r, "title").trim()
+            if title.is_empty() { return text(400, "Bad Request") }
+            wishlist_ensure(r.user)
+            let max = rows("SELECT COALESCE(MAX(position),-1) AS n FROM wishlist_columns WHERE user_id=?", [r.user.clone()])
+            let next = if max.is_empty() { "0" } else { "${(std.num.parse_i64(col(max[0], "n")) ?? -1) + 1}" }
+            let clipped = if title.len() > 80 { title[0..80].clone() } else { title }
+            if !exec("INSERT INTO wishlist_columns(user_id,title,position,is_inbox,created_at) VALUES(?,?,?,0,?)", [r.user.clone(), clipped, next, wishlist_now()]) {
+                return text(400, "Bad Request")
+            }
+            wishlist_board_reply(r)
+        },
+        "/api/wishlist/columns/rename" => {
+            let column_id = field(r, "columnId")
+            let title = field(r, "title").trim()
+            if title.is_empty() { return text(400, "Bad Request") }
+            let clipped = if title.len() > 80 { title[0..80].clone() } else { title }
+            if !exec("UPDATE wishlist_columns SET title=? WHERE id=? AND user_id=? AND is_inbox=0", [clipped, column_id, r.user.clone()]) {
+                return text(400, "Bad Request")
+            }
+            wishlist_board_reply(r)
+        },
+        "/api/wishlist/columns/delete" => {
+            let column_id = field(r, "columnId")
+            let owned = rows("SELECT id, is_inbox FROM wishlist_columns WHERE id=? AND user_id=?", [column_id.clone(), r.user.clone()])
+            if owned.is_empty() || col(owned[0], "is_inbox") == "1" { return text(400, "Bad Request") }
+            let inbox = wishlist_inbox(r.user)
+            if inbox.is_empty() || !exec("BEGIN IMMEDIATE", []) { return text(400, "Bad Request") }
+            let ok = exec("UPDATE wishlist_items SET column_id=? WHERE user_id=? AND column_id=?", [inbox, r.user.clone(), column_id.clone()])
+                && exec("DELETE FROM wishlist_columns WHERE id=? AND user_id=? AND is_inbox=0", [column_id, r.user.clone()])
+            if !commerce_finish(ok) { return text(400, "Bad Request") }
+            wishlist_board_reply(r)
+        },
+        _ => text(404, "Not Found"),
+    }
+}

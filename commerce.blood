@@ -1,0 +1,269 @@
+namespace starmaster
+
+pub fn commerce_page(r: Request) -> Page needs { Native } {
+    match r.path {
+        "/wishlist" => wishlist_page(r),
+        "/order-history" => orders_page(r),
+        _ => commerce_cart_page(r),
+    }
+}
+
+pub fn commerce_api(r: Request) -> Reply needs { Native, http.SseHub } {
+    if r.method == "GET" && r.path == "/api/orders/history" { return orders_history_api(r) }
+    if r.method == "POST" {
+        if r.path == "/api/orders/place" { return orders_place(r) }
+        if r.path.starts_with("/api/wishlist/") { return wishlist_api(r) }
+        if r.path.starts_with("/api/cart/") { return commerce_cart_api(r) }
+    }
+    text(404, "Not Found")
+}
+
+pub fn live_html(r: Request, topic: str) -> str needs { Native } {
+    match topic {
+        "cart.badge" => commerce_badges(commerce_count(r.user), false),
+        "cart.lines" => commerce_cart_region(r, commerce_lines(r.user), false),
+        "wishlist.board" if !r.username.is_empty() => wishlist_columns(r.user),
+        "orders.history" if !r.username.is_empty() => orders_history(r.user, 0, false),
+        _ => "",
+    }
+}
+
+priv fn commerce_replace(html: str) -> str {
+    datastar.patch_elements_str(html, datastar.PatchElementsOptions { mode: .Replace })
+}
+
+priv fn commerce_feedback(r: Request, kind: str, message: str, extra: str) -> Reply needs { Native, http.SseHub } {
+    let html = """
+        <p id="add-to-$kind-msg" data-init__delay.3000ms="el.textContent=''; el.classList.remove('form-msg-success')" class="form-msg add-to-$kind-msg form-msg-success" role="status" aria-live="polite">${esc(message)}</p>
+        """
+    let wire = commerce_replace(html)
+    wire.push(extra)
+    if !publish(r, "$kind.feedback", wire) && r.datastar { return sse(wire) }
+    text(204, "")
+}
+
+priv fn commerce_valid_slug(slug: str) -> bool {
+    if slug.is_empty() || slug.len() > 600 { return false }
+    let units: u64 = 0
+    for c in slug.chars() {
+        if c < 32 || c == '/' || c == '\\' { return false }
+        units += if c > 65535 { 2 } else { 1 }
+    }
+    units <= 200
+}
+
+priv fn commerce_component(value: str) -> str {
+    let encoded = ""
+    std.url.encode_component(mut encoded, value)
+    encoded.replace("'", "%27")
+}
+
+priv fn commerce_href(item: Map<str,str>) -> str {
+    let category = commerce_component(col(item, "category_slug"))
+    let subcategory = commerce_component(col(item, "subcategory_slug"))
+    let slug = commerce_component(col(item, "slug"))
+    "/products/$category/$subcategory/$slug"
+}
+
+priv fn commerce_amount(cents: u64) -> str {
+    let pad = if cents % 100 < 10 { "0" } else { "" }
+    "$$${cents / 100}.$pad${cents % 100}"
+}
+
+priv fn commerce_num(item: Map<str,str>, key: str) -> u64 {
+    std.num.parse_u64(col(item, key)) ?? 0
+}
+
+priv fn commerce_count(user: str) -> u64 needs { Native } {
+    if user.is_empty() { return 0 }
+    let result = rows("SELECT COALESCE(SUM(quantity),0) AS n FROM cart_items WHERE user_id=?", [user.clone()])
+    if result.is_empty() { 0 } else { commerce_num(result[0], "n") }
+}
+
+priv fn commerce_badges(count: u64, pulse: bool) -> str {
+    let pulse_class = if pulse { " cart-badge-pulse" } else { "" }
+    let content = if count == 0 { " hidden>" } else { ">$count" }
+    """
+    <span id="cart-badge" class="cart-badge$pulse_class"$content</span>
+    <span id="cart-badge-auth" class="cart-badge$pulse_class"$content</span>
+    """
+}
+
+priv fn commerce_lines(user: str) -> Vec<Map<str,str>> needs { Native } {
+    if user.is_empty() { return [] }
+    rows("""
+        SELECT p.slug,p.name,p.description,CAST(round(p.price*100) AS INTEGER) AS cents,
+               p.subcategory_slug,COALESCE(p.category_slug,'unknown') AS category_slug,p.image_url,c.quantity
+        FROM cart_items c JOIN products p ON p.slug=c.product_slug
+        WHERE c.user_id=? ORDER BY c.updated_at DESC
+        """, [user.clone()])
+}
+
+priv fn commerce_line(item: Map<str,str>) -> str needs { Native } {
+    let name = esc(col(item, "name"))
+    let description = esc(col(item, "description"))
+    let src = esc(img(col(item, "image_url"), 96, 80))
+    let slug = col(item, "slug")
+    let query_slug = commerce_component(slug)
+    let quantity = commerce_num(item, "quantity")
+    let cents = commerce_num(item, "cents")
+    let disabled = if quantity >= 99 { " disabled" } else { "" }
+    """
+    <div class="cart-item">
+      <div class="cart-item-body">
+        <a href="${commerce_href(item)}" class="cart-item-info">
+          <img src="$src" alt="" width="96" height="96" loading="eager" decoding="async" />
+          <div class="cart-item-copy"><h2>$name</h2><p class="cart-item-desc">$description</p></div>
+        </a>
+      </div>
+      <div class="cart-item-footer">
+        <div class="cart-qty" role="group" aria-label="Quantity for $name">
+          <button type="button" class="cart-qty-btn cart-qty-btn--minus" data-on:mousedown='@post("/api/cart/adjust?productSlug=$query_slug&delta=-1")' aria-label="Decrease quantity"></button>
+          <span class="cart-qty-value" aria-live="polite">$quantity</span>
+          <button type="button" class="cart-qty-btn cart-qty-btn--plus" data-on:mousedown='@post("/api/cart/adjust?productSlug=$query_slug&delta=1")' aria-label="Increase quantity"$disabled></button>
+        </div>
+        <div class="cart-item-pricing">
+          <span class="cart-item-unit muted">${commerce_amount(cents)} each</span>
+          <span class="cart-item-line-total">${commerce_amount(cents * quantity)}</span>
+        </div>
+        <form method="post" action="/api/cart/remove" data-on:submit__prevent="@post('/api/cart/remove', { contentType: 'form' })" class="cart-item-remove">
+          <input type="hidden" name="productSlug" value="${esc(slug)}" />
+          <button type="submit" class="icon-btn cart-item-remove-btn" aria-label="Remove $name from cart"></button>
+        </form>
+      </div>
+    </div>
+    """
+}
+
+// Guest live patches must leave the auth inputs and inline errors untouched.
+priv fn commerce_cart_region(r: Request, lines: Vec<Map<str,str>>, full: bool) -> str needs { Native } {
+    let total: u64 = 0
+    let items = r#"<div id="order-cart-items" class="order-items">"#
+    if lines.is_empty() {
+        items.push("""
+            <div class="empty-cart" role="status">
+              <p class="muted">Your cart is empty. Add products from the catalog.</p>
+              <p class="empty-cart-cta"><a href="/" class="btn-outline">Go to home</a></p>
+              <p class="empty-cart-cta"><a href="/order-history" class="btn-outline" data-no-prefetch>View order history</a></p>
+            </div>
+            """)
+    } else {
+        items.push("""
+            <div class="delivery-note"><p class="accent">Delivers in 2-4 weeks</p><p class="muted">Need this sooner?</p></div>
+            <div class="cart-list">
+            """)
+        for item in lines {
+            total += commerce_num(item, "cents") * commerce_num(item, "quantity")
+            items.push(commerce_line(item))
+        }
+        items.push("</div>")
+    }
+    items.push("</div>")
+    let summary = """
+        <div id="order-cart-summary" class="summary-box">
+          <p class="summary-total">Merchandise <span>${commerce_amount(total)}</span></p>
+          <p class="muted">Demo checkout. Shipping and tax are not calculated.</p>
+        </div>
+        """
+    if full || !r.username.is_empty() {
+        summary.push(r#"<div id="order-cart-actions">"#)
+        if r.username.is_empty() {
+            summary.push(commerce_login("order", "Log in to place an order"))
+        } else if !lines.is_empty() {
+            summary.push("""
+                <form method="post" action="/api/orders/place" data-on:submit__prevent="@post('/api/orders/place')">
+                  <button type="submit" class="btn-primary btn-block">Place Order</button>
+                </form>
+                """)
+        }
+        summary.push("</div>")
+    }
+    if !full { return "$items$summary" }
+    """
+    <div id="order-cart-region"><div class="order-grid">$items<div class="order-summary">$summary</div></div></div>
+    """
+}
+
+priv fn commerce_cart_page(r: Request) -> Page needs { Native } {
+    let cart = commerce_cart_region(r, commerce_lines(r.user), true)
+    let body = """
+        <div class="order-page"><div class="page-heading"><h1 id="main-heading" tabindex="-1">Cart</h1></div>$cart</div>
+        """
+    Page { title: "Cart", body, profile: "order", status: 200, description: "Review items in your cart and check out on StarMaster." }
+}
+
+priv fn commerce_finish(success: bool) -> bool needs { Native } {
+    if success && exec("COMMIT", []) { return true }
+    let _ = exec("ROLLBACK", [])
+    false
+}
+
+priv fn commerce_adjust(user: str, slug: str, delta: str) -> bool needs { Native } {
+    if delta != "1" && delta != "-1" { return false }
+    if !exec("BEGIN IMMEDIATE", []) { return false }
+    let ok = delta != "-1" || exec("DELETE FROM cart_items WHERE user_id=? AND product_slug=? AND quantity=1", [user.clone(), slug.clone()])
+    commerce_finish(ok && exec("UPDATE cart_items SET quantity=min(99,quantity+?) WHERE user_id=? AND product_slug=?", [delta.clone(), user.clone(), slug.clone()]))
+}
+
+priv fn commerce_cart_api(r: Request) -> Reply needs { Native, http.SseHub } {
+    let slug = field(r, "productSlug")
+    if !commerce_valid_slug(slug) { return text(400, "Bad Request") }
+    let ok = match r.path {
+        "/api/cart/add" => !r.user.is_empty() && exec("""
+            INSERT INTO cart_items(user_id,product_slug,quantity,updated_at)
+            VALUES(?,?,1,CAST(unixepoch('subsec')*1000 AS INTEGER))
+            ON CONFLICT(user_id,product_slug) DO UPDATE SET quantity=cart_items.quantity+1,updated_at=excluded.updated_at
+            """, [r.user.clone(), slug.clone()]),
+        "/api/cart/remove" => exec("DELETE FROM cart_items WHERE user_id=? AND product_slug=?", [r.user.clone(), slug.clone()]),
+        "/api/cart/adjust" => commerce_adjust(r.user, slug, field(r, "delta")),
+        _ => return text(404, "Not Found"),
+    }
+    if !ok { return text(400, "Bad Request") }
+    let lines = commerce_lines(r.user)
+    let count: u64 = 0
+    for item in lines { count += commerce_num(item, "quantity") }
+    let _ = publish(r, "cart.badge", commerce_replace(commerce_badges(count, true)))
+    let _ = publish(r, "cart.lines", datastar.patch_elements_str(commerce_cart_region(r, lines, false)))
+    if r.path == "/api/cart/add" { return commerce_feedback(r, "cart", "Item added to cart", "") }
+    text(204, "")
+}
+
+priv fn commerce_login(prefix: str, login_title: str) -> str {
+    let html = """
+        <div class="login-block" data-signals:_$prefix-auth-mode="'login'" data-signals:_$prefix-auth-error="false">
+          <div id="$prefix-auth-nav" hidden></div>
+        """
+    for mode in ["login", "signup"] {
+        let login = mode == "login"
+        let id = "$prefix-$mode"
+        let title = if login { login_title } else { "Create account" }
+        let submit = if login { "Log in" } else { "Create account" }
+        let switch_label = if login { "Create a new account" } else { "Already have an account? Log in" }
+        let next = if login { "signup" } else { "login" }
+        let hidden = if login { "" } else { " style=\"display: none\"" }
+        let autocomplete = if login { "current-password" } else { "new-password" }
+        let aria = """
+            data-attr:aria-invalid="$$_${prefix}AuthError ? 'true' : 'false'" data-attr:aria-describedby="$$_${prefix}AuthError ? '$id-error' : ''"
+            """
+        html.push("""
+            <div class="auth-mode" data-show="$$_${prefix}AuthMode === '$mode'"$hidden>
+              <p class="auth-title" id="$id-title">$title</p>
+              <form method="post" action="/auth/$mode" class="auth-form" aria-labelledby="$id-title" data-on:submit__prevent="@post('/auth/$mode', { contentType: 'form' })">
+                <input type="hidden" name="formPrefix" value="$prefix" />
+                <input type="hidden" name="returnTo" data-init="el.value = window.location.pathname" />
+                <div class="field"><label for="$id-username">Username</label>
+                  <input id="$id-username" type="text" name="username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required maxlength="50" $aria />
+                </div>
+                <div class="field"><label for="$id-password">Password</label>
+                  <input id="$id-password" type="password" name="password" autocomplete="$autocomplete" enterkeyhint="done" required maxlength="100" $aria />
+                </div>
+                <div id="$id-error" class="form-error" role="alert"></div>
+                <button type="submit" class="btn-primary">$submit</button>
+              </form>
+              <button type="button" class="auth-switch" data-on:click="$$_${prefix}AuthMode = '$next'">$switch_label</button>
+            </div>
+            """)
+    }
+    html.push("</div>")
+    html
+}

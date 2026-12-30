@@ -47,9 +47,9 @@ Origin static: Docker build runs `precompress:static` (`public/precompressed/*`)
 Requires [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/).
 
 ```bash
-bun run loadtest:stress          # default ramp (see loadtest/)
-bun run loadtest:1k              # K6_VUS_MAX=1000
-bun run loadtest:3k              # K6_VUS_MAX=3000
+npm run loadtest:stress          # default ramp (see loadtest/)
+npm run loadtest:1k              # K6_VUS_MAX=1000
+npm run loadtest:3k              # K6_VUS_MAX=3000
 ```
 
 | Variable     | Typical use                              |
@@ -65,8 +65,8 @@ Full scenario, thresholds, and Docker k6: **[loadtest/README.md](loadtest/README
 Default run compares **Datastar** (Fly), **Remix 3** (Workers), and **Next Faster** (Vercel). Origins sit in different regions — use **LCP−TTFB** for fair client-side comparison; raw TTFB/LCP need colocated deploys for apples-to-apples wall clock.
 
 ```bash
-bun run bench:cwv
-bun run bench:cwv -- --skip-next-faster    # 2-way vs Remix only
+npm run bench:cwv
+npm run bench:cwv -- --skip-next-faster    # 2-way vs Remix only
 ```
 
 Set `IMAGE_CDN_BASE_URL` consistently across deployed twins when comparing image LCP. See [scripts.md](scripts.md).

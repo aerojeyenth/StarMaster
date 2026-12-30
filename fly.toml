@@ -1,18 +1,17 @@
-# fly.toml app configuration file generated for starmaster on 2026-11-20T23:48:31Z
-#
-# See https://docs.fly.io/reference/configuration for information about how to use this file.
-#
+# fly.toml for the Blood rewrite on branch blood-lang.
+# Do not run an app-wide `fly deploy` against production until the staged
+# Machine cutover in docs/blood-rollback.md is complete. The Bun fallback
+# Machine, image, and original `data` volume stay untouched.
 
 app = 'starmaster'
 primary_region = 'iad'
 
 [build]
 
-# SQLite + seed artifacts (starmaster.db, data.zip). Create the volume before deploy:
-#   fly volumes create data -a starmaster --region iad --size 2
-# One machine only — a Fly volume attaches to a single VM.
+# Fresh Blood storage only. Never mount the original Bun volume `data`
+# (`vol_rkg9q7y6l7e5n2k4`) into this process.
 [mounts]
-  source = 'data'
+  source = 'blood_data'
   destination = '/data'
 
 [env]
@@ -21,11 +20,12 @@ primary_region = 'iad'
   SEED_MIRROR_IMAGES = 'false'
   DATA_DIR = '/data'
   DATABASE_PATH = '/data/starmaster.db'
+  ORIGINALS_DIR = '/data/originals'
   SEED_ZIP_PATH = '/data/data.zip'
   WARM_IMAGE_CACHE = 'false'
   STATIC_CDN_BASE_URL = 'https://cdn.starmaster.online/static'
   IMAGE_CDN_BASE_URL = 'https://cdn.starmaster.online/img'
-  LRU_CACHE_MAX_MB = '64'
+  NODE_ENV = 'production'
 
 [http_service]
   internal_port = 3000
@@ -41,6 +41,13 @@ primary_region = 'iad'
     grace_period = '30s'
     method = 'GET'
     path = '/healthz'
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '60s'
+    method = 'GET'
+    path = '/healthz/ready'
 
 [[vm]]
   memory = '512mb'

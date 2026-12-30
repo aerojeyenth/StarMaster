@@ -7,20 +7,14 @@
  * Custom domain + cache rules must still be configured in the dashboard — see docs/cloudflare-cdn.md
  */
 
-import { spawnSync } from "node:child_process";
-
-const bucket = process.env.R2_BUCKET_NAME?.trim() || "starmaster-assets";
-
-function runWrangler(args: string[]): { ok: boolean; output: string } {
-  const result = spawnSync("bunx", ["wrangler", ...args], {
-    encoding: "utf-8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
-  return { ok: result.status === 0, output };
-}
+import { bucket, runWrangler } from "./r2.ts";
 
 console.log(`[cf-r2-bootstrap] bucket=${bucket}`);
+
+if (process.argv.includes("--dry-run")) {
+  console.log(`[cf-r2-bootstrap] dry-run: wrangler r2 bucket create ${bucket}`);
+  process.exit(0);
+}
 
 const create = runWrangler(["r2", "bucket", "create", bucket]);
 if (create.ok) {
@@ -30,7 +24,7 @@ if (create.ok) {
 } else {
   console.error(create.output || "[cf-r2-bootstrap] wrangler r2 bucket create failed");
   console.error(
-    "[cf-r2-bootstrap] set CLOUDFLARE_API_TOKEN or run `bunx wrangler login`, then retry",
+    "[cf-r2-bootstrap] set CLOUDFLARE_API_TOKEN or run `npx wrangler login`, then retry",
   );
   process.exit(1);
 }
@@ -45,7 +39,7 @@ console.log(`
   1. R2 → "${bucket}" → Settings → Public access → Connect domain (e.g. cdn.yourdomain.com), DNS proxied (orange cloud).
   2. Zone → Caching → Cache Rules — add rules for paths /static/* and /img/* on the CDN host (see docs/cloudflare-cdn.md).
   3. Create R2 S3 API token → R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / CLOUDFLARE_ACCOUNT_ID.
-  4. bun run cf:r2:cors (S3 credentials) — R2 CORS for cross-origin module scripts
-  5. bun run warm:images && bun run sync:cdn
+  4. npm run cf:r2:cors (R2 Edit token) — R2 CORS for cross-origin module scripts
+  5. npm run warm:images && npm run sync:cdn
   6. Set STATIC_CDN_BASE_URL and IMAGE_CDN_BASE_URL on the app.
 `);

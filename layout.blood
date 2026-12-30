@@ -1,0 +1,692 @@
+namespace starmaster
+
+priv const LAYOUT_DESCRIPTION: str = "Explore a million-SKU open-source catalog on StarMaster—server-rendered shelves, live cart and search over the wire. Built with Blood and Datastar."
+priv const LAYOUT_CSS_VERSION: str = "83"
+
+pub fn layout(r: Request, p: Page) -> str needs { Native } {
+    let seeding = r.path == "/" && p.title == "Initializing"
+    let architecture = r.path == "/architecture"
+    let compact = architecture || r.path == "/analytics" || p.profile == "order" ||
+        p.profile == "history" || p.profile == "wishlist"
+    let page_class = if seeding { "page" } else if compact { "page with-category-nav" } else { "page with-sidebar" }
+    let nonce = esc(r.nonce)
+    let html = layout_head(r, p, nonce, seeding, architecture)
+    let live = if seeding { "" } else { layout_subscription(p.profile) }
+    html.push("""
+        <body data-signals:tab-id__ifmissing="'${esc(r.tab)}'" data-signals:page-instance-id__ifmissing="'${esc(r.page)}'" $live>
+          <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+          ${layout_header(r, seeding)}
+          <div class="$page_class">
+        """)
+    if !seeding { html.push(layout_sidebar(r.path, p.status, nonce)) }
+    html.push("<main id=\"main-content\" class=\"main-content\">")
+    html.push(p.body)
+    html.push("</main></div>")
+    html.push(layout_footer())
+    html.push(layout_popovers(nonce))
+    if !seeding { html.push(layout_scroll_plugin(nonce)) }
+    if architecture { html.push(layout_highlight(nonce)) }
+    html.push("<div id=\"toast-container\"></div></body></html>")
+    html
+}
+
+priv fn layout_subscription(profile: str) -> str {
+    let topics = match profile {
+        "product" => "cart.badge,search.dropdown,cart.feedback,wishlist.feedback",
+        "order" => "cart.badge,cart.lines,search.dropdown,cart.feedback",
+        "history" => "cart.badge,orders.history,search.dropdown",
+        "wishlist" => "cart.badge,search.dropdown,wishlist.board",
+        _ => "cart.badge,search.dropdown",
+    }
+    let path = "/live?topics="
+    std.url.encode_component(mut path, topics)
+    "data-init=\"@get('$path')\""
+}
+
+priv fn layout_origin() -> str needs { Native } {
+    let configured = env("APP_ORIGIN").trim()
+    if !configured.is_empty() {
+        if (try std.url.parse(configured)) is .Ok(url) { return url.origin() }
+    }
+    "https://starmaster.online"
+}
+
+priv fn layout_umami_flag(key: str) -> bool needs { Native } {
+    let value = std.text.ascii_lower_str(env(key).trim())
+    value == "1" || value == "true" || value == "yes"
+}
+
+priv fn layout_head(r: Request, p: Page, nonce: str, seeding: bool, architecture: bool) -> str needs { Native } {
+    let title = if p.title.is_empty() { "StarMaster — fast open-source catalog with 1M+ products" } else { "${p.title} | StarMaster" }
+    let description = if p.description.is_empty() { LAYOUT_DESCRIPTION } else { p.description.clone() }
+    let origin = layout_origin()
+    let path = r.path.trim_matches("/")
+    let canonical = if path.is_empty() { origin.clone() } else { "$origin/$path" }
+    let json_ld = """
+        {"@context":"https://schema.org","@type":"WebPage","name":${std.json.encode(title)},"description":${std.json.encode(description)},"url":${std.json.encode(canonical)},"isPartOf":{"@type":"WebSite","name":"StarMaster","url":${std.json.encode(origin)},"description":${std.json.encode(LAYOUT_DESCRIPTION)},"inLanguage":"en-US"}}
+        """
+    let name = esc(title)
+    let summary = esc(description)
+    let url = esc(canonical)
+    let image = "${esc(origin)}/og.png"
+    let html = """
+        <!doctype html>
+        <html lang="en" data-nonce="$nonce">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="color-scheme" content="light dark" />
+          <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e8e6e0" />
+          <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0d" />
+          <meta name="description" content="$summary" />
+          <title>$name</title>
+          <link rel="canonical" href="$url" />
+          <meta property="og:type" content="website" />
+          <meta property="og:locale" content="en_US" />
+          <meta property="og:site_name" content="StarMaster" />
+          <meta property="og:title" content="$name" />
+          <meta property="og:description" content="$summary" />
+          <meta property="og:url" content="$url" />
+          <meta property="og:image" content="$image" />
+          <meta property="og:image:type" content="image/png" />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta property="og:image:alt" content="$name" />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:site" content="@aerojeyenth" />
+          <meta name="twitter:title" content="$name" />
+          <meta name="twitter:description" content="$summary" />
+          <meta name="twitter:image" content="$image" />
+          <meta name="twitter:image:alt" content="$name" />
+          <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+          <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+          <link rel="manifest" href="/site.webmanifest" />
+        """
+    if r.path == "/" || r.path.starts_with("/products/") { html.push(layout_preload(p.body)) }
+    // JSON lives in a raw-text element. HTML entities would change the data.
+    let safe_json = json_ld.replace("<", "\\u003c")
+    html.push("""
+        <script type="application/ld+json" nonce="$nonce">$safe_json</script>
+        <script type="importmap" nonce="$nonce">{"imports":{"datastar":"/datastar.js"}}</script>
+        <script type="speculationrules" nonce="$nonce">
+        {
+          "tag": "starmaster-prefetch",
+          "prefetch": [{
+            "where": {
+              "and": [
+                { "href_matches": "/*" },
+                { "not": { "href_matches": ["/api/*","/live","/analytics/stream","/healthz","/healthz/*","/img/*","/order","/order-history"] } },
+                { "not": { "selector_matches": ".no-prefetch" } },
+                { "not": { "selector_matches": "[data-no-prefetch]" } },
+                { "not": { "selector_matches": "[rel~=nofollow]" } }
+              ]
+            },
+            "eagerness": "moderate"
+          }]
+        }
+        </script>
+        <script nonce="$nonce">
+          (() => {
+            try {
+              const stored = localStorage.getItem("starmaster_theme");
+              const meta = document.querySelector('meta[name="color-scheme"]');
+              if (meta && (stored === "light" || stored === "dark")) meta.content = stored;
+            } catch (_) {}
+          })();
+        """)
+    if !seeding { html.push(layout_scroll_boot()) }
+    html.push("</script>")
+    html.push(layout_styles(r.path, p, nonce))
+    let intl = p.profile == "history" && !r.username.is_empty()
+    let runtime = if intl { "datastar-intl.js" } else { "datastar.js" }
+    html.push("<link rel=\"modulepreload\" href=\"/datastar.js\" crossorigin fetchpriority=\"low\" />")
+    if intl { html.push("<link rel=\"modulepreload\" href=\"/datastar-intl.js\" crossorigin fetchpriority=\"low\" />") }
+    html.push("<script type=\"module\" src=\"/$runtime\" crossorigin></script>")
+    if architecture { html.push(layout_highlight_theme(nonce)) }
+    html.push("""
+        <script src="/theme.js?v=2" defer></script>
+        <script src="/mousedown-nav.js?v=3" defer></script>
+        """)
+    if !layout_umami_flag("UMAMI_DISABLED") && (layout_umami_flag("UMAMI_ENABLED") || env("NODE_ENV") == "production") {
+        html.push("""
+            <script defer src="https://cloud.umami.is/script.js" data-website-id="7f373266-fd6c-43c5-a41e-9913e7a3d81c"></script>
+            """)
+    }
+    if p.status == 200 && r.path != "/analytics" && r.speculative {
+        html.push("""
+            <script type="module" nonce="$nonce">
+              const send = () => {
+                fetch("/api/pageview", { method: "POST", credentials: "same-origin", keepalive: true });
+              };
+              if (document.prerendering) {
+                document.addEventListener("prerenderingchange", send, { once: true });
+              } else {
+                send();
+              }
+            </script>
+            """)
+    }
+    html.push("</head>")
+    html
+}
+
+// The catalog renderer marks its LCP candidate. Reuse the already escaped src
+// so the preload and img always select the same variant, including CDN URLs.
+priv fn layout_preload(body: str) -> str {
+    let start = body.find("<img ") ?? return ""
+    let end = body.find_from(">", start) ?? return ""
+    let tag = body[start..end]
+    if !tag.contains("fetchpriority=\"high\"") { return "" }
+    let src = tag.find("src=\"") ?? return ""
+    let stop = tag.find_from("\"", src + 5) ?? return ""
+    let href = tag[src + 5..stop]
+    "<link rel=\"preload\" as=\"image\" type=\"image/webp\" href=\"$href\" fetchpriority=\"high\" />"
+}
+
+priv fn layout_styles(path: str, p: Page, nonce: str) -> str {
+    let sheets: Vec<str> = match p.profile {
+        "product" => ["product", "catalog-list"],
+        "order" => ["order"],
+        "history" => ["order-history"],
+        "wishlist" => ["wishlist"],
+        _ if path == "/architecture" => ["architecture"],
+        _ if path == "/analytics" => ["analytics"],
+        _ if p.status == 200 && path.starts_with("/products/") => ["catalog-list"],
+        _ => [],
+    }
+    let html = """
+        <link rel="stylesheet" href="/critical.css?v=$LAYOUT_CSS_VERSION" />
+        <link rel="preload" href="/styles.css?v=$LAYOUT_CSS_VERSION" as="style" data-deferred-css />
+        <script nonce="$nonce">
+          (() => {
+            for (const link of document.querySelectorAll('link[rel="preload"][as="style"][data-deferred-css]')) {
+              link.rel = "stylesheet";
+            }
+          })();
+        </script>
+        """
+    let page_links = ""
+    for sheet in sheets {
+        page_links.push("<link rel=\"stylesheet\" href=\"/${sheet}.css?v=$LAYOUT_CSS_VERSION\" />")
+    }
+    html.push(page_links)
+    html.push("<noscript><link rel=\"stylesheet\" href=\"/styles.css?v=$LAYOUT_CSS_VERSION\" />$page_links</noscript>")
+    html
+}
+
+priv fn layout_badge(id: str, count: u64) -> str {
+    if count == 0 { return "<span id=\"$id\" class=\"cart-badge\" hidden></span>" }
+    "<span id=\"$id\" class=\"cart-badge\">$count</span>"
+}
+
+priv fn layout_count(r: Request) -> u64 needs { Native } {
+    if r.user.is_empty() && r.tab.is_empty() { return 0 }
+    let totals = if r.user.is_empty() {
+        rows("SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE user_id = (SELECT id FROM users WHERE tab_id = ? AND is_guest = 1)", [r.tab.clone()])
+    } else {
+        rows("SELECT COALESCE(SUM(quantity), 0) AS total FROM cart_items WHERE user_id = ?", [r.user.clone()])
+    }
+    if totals.is_empty() { return 0 }
+    std.num.parse_u64(col(totals[0], "total")) ?? 0
+}
+
+priv fn layout_header(r: Request, seeding: bool) -> str needs { Native } {
+    let logo = """
+        <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a>
+        """
+    if seeding {
+        return """
+            <header class="site-header">
+              <div class="header-bar header-bar--logo-only"><div class="header-start">$logo</div></div>
+            </header>
+            """
+    }
+    let count = layout_count(r)
+    let badge = layout_badge("cart-badge", count)
+    let auth_badge = layout_badge("cart-badge-auth", count)
+    let auth = if r.username.is_empty() { layout_guest(auth_badge) } else { layout_account(r.username, auth_badge) }
+    """
+    <header class="site-header">
+      <div class="header-bar">
+        <div class="header-start">
+          <label for="sidebar-toggle" class="category-nav-toggle mobile-only icon-start menu-toggle">
+            <span class="visually-hidden">Browse categories</span>
+          </label>
+          $logo
+        </div>
+        <div class="header-search">
+          <search class="search-form">
+            <form data-on:submit__prevent="0">
+              <label for="site-search">
+                <span class="visually-hidden">Search products</span>
+                <input id="site-search" type="search" name="q" data-bind:q placeholder="Search SKUs, categories…"
+                  autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"
+                  role="combobox" aria-autocomplete="list" aria-controls="search-dropdown-results" aria-expanded="false"
+                  aria-haspopup="listbox" data-on:input__debounce.150ms="@get('/api/search')" />
+                <button type="button" class="icon-btn search-clear-btn" aria-label="Clear search"
+                  data-on:click="const input=document.getElementById('site-search'); const list=document.getElementById('search-dropdown-results'); input.value=''; list.replaceChildren(); input.removeAttribute('aria-activedescendant'); input.setAttribute('aria-expanded','false'); input.focus();"></button>
+              </label>
+              <div id="search-dropdown-results" role="listbox" aria-label="Search results"></div>
+            </form>
+          </search>
+        </div>
+        <nav class="header-actions" aria-label="Account and shopping">
+          <a href="/order" class="cart-link icon-start" aria-label="Cart" data-no-prefetch>
+            <span class="cart-link-label">Cart</span>
+            $badge
+          </a>
+          <a href="/wishlist" class="wishlist-link icon-start desktop-only" aria-label="Wishlist" data-no-prefetch>
+            <span class="wishlist-link-label">Wishlist</span>
+          </a>
+          <a href="/order-history" class="orders-link icon-start desktop-only" aria-label="Orders" data-no-prefetch>
+            <span class="orders-link-label">Orders</span>
+          </a>
+          $auth
+        </nav>
+      </div>
+    </header>
+    """
+}
+
+priv fn layout_initials(username: str) -> str {
+    let result = ""
+    let parts = username.replace(".", "-").replace("_", "-").split("-")
+    let segments: u64 = 0
+    for part in parts {
+        if part.is_empty() { continue }
+        for i in 0..part.len() {
+            if std.text.is_ascii_alnum(part.byte(i)) {
+                result.push(std.text.ascii_upper_str(part[i..i + 1].clone()))
+                break
+            }
+        }
+        if result.is_empty() { result.push("?") }
+        segments += 1
+        if segments == 2 { break }
+    }
+    if result.is_empty() { "?" } else { result }
+}
+
+priv fn layout_account(username: str, badge: str) -> str {
+    let initials = layout_initials(username)
+    let name = esc(username)
+    """
+    <div class="auth-popover">
+      <button type="button" class="auth-trigger auth-trigger--avatar" popovertarget="auth-panel"
+        style="anchor-name: --auth-trigger" aria-label="Account menu for $name">
+        <span class="auth-avatar" aria-hidden="true">$initials</span>
+      </button>
+      <div id="auth-panel" class="auth-panel auth-panel--account anchored-overlay" popover="auto"
+        style="position-anchor: --auth-trigger" aria-labelledby="auth-account-username">
+        <div class="auth-account-card">
+          <header class="auth-account-head">
+            <span class="auth-avatar auth-avatar--lg" aria-hidden="true">$initials</span>
+            <div class="auth-account-meta">
+              <p id="auth-account-username" class="auth-account-name">$name</p>
+              <p class="auth-account-status">Signed in</p>
+            </div>
+          </header>
+          <nav class="auth-account-nav" aria-label="Account shortcuts">
+            <a href="/order-history" class="auth-account-link icon-start" data-no-prefetch>Order history</a>
+            <a href="/wishlist" class="auth-account-link icon-start" data-no-prefetch>Wishlist</a>
+            <a href="/order" class="auth-account-link icon-start" data-no-prefetch>Cart$badge</a>
+          </nav>
+          <form method="post" action="/auth/logout" class="auth-account-footer">
+            <button type="submit" class="auth-account-sign-out icon-start">Sign out</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    """
+}
+
+priv fn layout_guest(badge: str) -> str {
+    """
+    <div class="auth-popover">
+      <button type="button" class="auth-trigger icon-start icon-end" popovertarget="auth-panel"
+        style="anchor-name: --auth-trigger" aria-label="Log in or sign up">
+        <span class="auth-label">Log in</span>
+      </button>
+      <div id="auth-panel" class="auth-panel auth-panel--login anchored-overlay" popover="auto" style="position-anchor: --auth-trigger">
+        <div class="login-block" data-signals:_header-auth-mode="'login'" data-signals:_auth-auth-error="false">
+          <div id="auth-auth-nav" hidden></div>
+          ${layout_auth_form(false)}
+          ${layout_auth_form(true)}
+        </div>
+        <nav class="auth-guest-nav" aria-label="Shopping shortcuts">
+          <a href="/order-history" class="auth-account-link icon-start" data-no-prefetch>Order history</a>
+          <a href="/order" class="auth-account-link icon-start" data-no-prefetch>Cart$badge</a>
+        </nav>
+      </div>
+    </div>
+    """
+}
+
+priv fn layout_auth_form(signup: bool) -> str {
+    let mode = if signup { "signup" } else { "login" }
+    let other = if signup { "login" } else { "signup" }
+    let title = if signup { "Create account" } else { "Log in" }
+    let switch_label = if signup { "Already have an account? Log in" } else { "Create a new account" }
+    let password = if signup { "new-password" } else { "current-password" }
+    let hidden = if signup { " style=\"display: none\"" } else { "" }
+    let id = "auth-$mode"
+    let aria = """
+        data-attr:aria-invalid="$$_authAuthError ? 'true' : 'false'" data-attr:aria-describedby="$$_authAuthError ? '$id-error' : ''"
+        """
+    """
+    <div class="auth-mode" data-show="$$_headerAuthMode === '$mode'"$hidden>
+      <p class="auth-title" id="$id-title">$title</p>
+      <form method="post" action="/auth/$mode" class="auth-form" aria-labelledby="$id-title"
+        data-on:submit__prevent="@post('/auth/$mode', { contentType: 'form' })">
+        <input type="hidden" name="formPrefix" value="auth" />
+        <input type="hidden" name="returnTo" data-init="el.value = window.location.pathname" />
+        <div class="field">
+          <label for="$id-username">Username</label>
+          <input id="$id-username" type="text" name="username" autocomplete="username" autocorrect="off"
+            autocapitalize="none" spellcheck="false" enterkeyhint="next" required maxlength="50" $aria />
+        </div>
+        <div class="field">
+          <label for="$id-password">Password</label>
+          <input id="$id-password" type="password" name="password" autocomplete="$password"
+            enterkeyhint="done" required maxlength="100" $aria />
+        </div>
+        <div id="$id-error" class="form-error" role="alert"></div>
+        <button type="submit" class="btn-primary">$title</button>
+      </form>
+      <button type="button" class="auth-switch" data-on:click="$$_headerAuthMode = '$other'">$switch_label</button>
+    </div>
+    """
+}
+
+priv fn layout_sidebar(path: str, status: u64, nonce: str) -> str needs { Native } {
+    let html = """
+        <label for="sidebar-toggle" class="visually-hidden">Categories menu</label>
+        <input type="checkbox" id="sidebar-toggle" class="visually-hidden sidebar-toggle-input" aria-controls="categories-nav" />
+        <label class="sidebar-scrim" for="sidebar-toggle"><span class="visually-hidden">Close categories</span></label>
+        <nav id="categories-nav" class="sidebar" aria-label="Categories" data-persist-scroll="starmaster:scroll:categories-nav">
+          <h2>Collections</h2>
+          <ul role="list">
+        """
+    let nested = path.starts_with("/products/")
+    let parts = path.trim_matches("/").split("/")
+    let slug = ""
+    if status == 200 && !parts.is_empty() {
+        let segment = if nested && parts.len() > 1 { parts[1].clone() } else { parts[0].clone() }
+        std.url.decode_segment(segment, mut slug) catch { std.Malformed { .. } => { slug = "" } }
+    }
+    let collections = if nested {
+        rows("SELECT name, slug, id = (SELECT collection_id FROM categories WHERE slug = ?) AS active FROM collections ORDER BY name ASC", [slug.clone()])
+    } else {
+        rows("SELECT name, slug, slug = ? AS active FROM collections ORDER BY name ASC", [slug.clone()])
+    }
+    let current = if nested { "location" } else { "page" }
+    for collection in collections {
+        let aria = if col(collection, "active") == "1" { " aria-current=\"$current\"" } else { "" }
+        let href = esc(col(collection, "slug"))
+        let name = esc(col(collection, "name"))
+        html.push("<li><a href=\"/$href\"$aria>$name</a></li>")
+    }
+    html.push("</ul></nav>")
+    html.push(layout_scroll_restore(nonce))
+    html
+}
+
+priv fn layout_footer() -> str {
+    """
+    <footer class="site-footer site-footer--brand-dock">
+      <div class="footer-inner">
+        <a href="/" class="footer-logo"><span class="logo-mark" aria-hidden="true">✦</span> StarMaster</a>
+        <nav class="footer-links footer-center" aria-label="Site">
+          <a href="/architecture" class="footer-link">Architecture</a>
+          <a href="/analytics" class="footer-link">Analytics</a>
+          <a href="https://github.com/aerojeyenth/StarMaster" target="_blank" rel="noreferrer" class="footer-link footer-source-link icon-start icon-only">
+            <span class="visually-hidden">View source on GitHub</span>
+          </a>
+        </nav>
+        <div class="footer-toggles">
+          <button type="button" class="nav-timing-toggle icon-start icon-only" id="nav-timing-toggle"
+            interestfor="nav-timing-hint" aria-pressed="true" aria-label="Navigate on click" aria-describedby="nav-timing-hint">
+            <span class="visually-hidden">Toggle link navigation</span>
+          </button>
+          <p id="nav-timing-hint" class="nav-timing-hint" popover="hint" role="tooltip">TurboMode: Links load on mousedown.</p>
+          <button type="button" class="theme-toggle icon-start icon-only" id="theme-toggle"
+            aria-pressed="false" aria-label="Switch to dark mode">
+            <span class="visually-hidden">Toggle color theme</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+    """
+}
+
+// Run synchronously before first paint, including the previous storage key
+// so existing visitors retain the sidebar position across the migration.
+priv fn layout_scroll_boot() -> str {
+    """
+    (() => {
+      try {
+        const keys = ["starmaster:scroll:categories-nav", "starmaster:categories-nav-scroll"];
+        let found = false;
+        for (const key of keys) {
+          const y = localStorage.getItem(key);
+          if (y != null && Number.isFinite(Number(y))) {
+            found = true;
+            break;
+          }
+        }
+        if (!found) return;
+        const STYLE_ID = "persist-scroll-style";
+        if (!document.getElementById(STYLE_ID)) {
+          const style = document.createElement("style");
+          style.id = STYLE_ID;
+          style.textContent = "html.persist-scroll-pending [data-persist-scroll]{visibility:hidden}";
+          (document.head || document.documentElement).appendChild(style);
+        }
+        document.documentElement.classList.add("persist-scroll-pending");
+      } catch (_) {}
+    })();
+    """
+}
+
+priv fn layout_scroll_restore(nonce: str) -> str {
+    """
+    <script nonce="$nonce">(() => {
+      const KEYS = ["starmaster:scroll:categories-nav", "starmaster:categories-nav-scroll"];
+      const PENDING = "persist-scroll-pending";
+      try {
+        let n = NaN;
+        for (const key of KEYS) {
+          const y = localStorage.getItem(key);
+          if (y == null) continue;
+          n = Number(y);
+          if (Number.isFinite(n)) break;
+          n = NaN;
+        }
+        if (!Number.isFinite(n)) return;
+        const nav = document.getElementById("categories-nav");
+        const apply = () => {
+          if (nav) nav.scrollTop = n;
+          document.documentElement.classList.remove(PENDING);
+        };
+        if (n === 0) {
+          apply();
+          return;
+        }
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(apply);
+        } else {
+          apply();
+        }
+      } catch (_) {}
+    })();</script>
+    """
+}
+
+priv fn layout_scroll_plugin(nonce: str) -> str {
+    """
+    <script type="module" nonce="$nonce">
+    import { attribute } from "datastar";
+
+    const THROTTLE_MS = 100;
+    attribute({
+      name: "persist-scroll",
+      requirement: { key: "denied", value: "must" },
+      apply({ el, value }) {
+        const key = typeof value === "string" ? value.trim() : "";
+        if (!key) return;
+        const persist = () => {
+          try {
+            localStorage.setItem(key, String(el.scrollTop));
+          } catch (_) {}
+        };
+        let timeout;
+        const onScroll = () => {
+          clearTimeout(timeout);
+          timeout = setTimeout(persist, THROTTLE_MS);
+        };
+        el.addEventListener("scroll", onScroll, { passive: true });
+        el.addEventListener("click", persist, true);
+        return () => {
+          clearTimeout(timeout);
+          el.removeEventListener("scroll", onScroll);
+          el.removeEventListener("click", persist, true);
+        };
+      },
+    });
+    </script>
+    """
+}
+
+priv fn layout_popovers(nonce: str) -> str {
+    """
+    <script type="module" nonce="$nonce">
+      if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+        await import("/popover.min.js");
+      }
+      if (!("interestForElement" in HTMLButtonElement.prototype)) {
+        const probe = document.createElement("div");
+        probe.popover = "hint";
+        const hintNative = probe.popover === "hint";
+        for (const trigger of document.querySelectorAll("[interestfor]")) {
+          const hintId = trigger.getAttribute("interestfor");
+          const hint = hintId ? document.getElementById(hintId) : null;
+          if (!(hint instanceof HTMLElement) || hint.getAttribute("popover") !== "hint") continue;
+          let hideTimer = 0;
+          let pressTimer = 0;
+          const open = () => {
+            window.clearTimeout(hideTimer);
+            if (hint.matches(":popover-open")) return;
+            try {
+              hint.showPopover({ source: trigger });
+            } catch {
+              hint.showPopover();
+            }
+          };
+          const queueClose = () => {
+            window.clearTimeout(hideTimer);
+            hideTimer = window.setTimeout(() => {
+              if (hint.matches(":popover-open")) hint.hidePopover();
+            }, 120);
+          };
+          trigger.addEventListener("pointerenter", open);
+          trigger.addEventListener("focus", open);
+          trigger.addEventListener("pointerleave", queueClose);
+          trigger.addEventListener("blur", queueClose);
+          hint.addEventListener("pointerenter", () => window.clearTimeout(hideTimer));
+          hint.addEventListener("pointerleave", queueClose);
+          trigger.addEventListener("pointerdown", (event) => {
+            if (event.pointerType === "mouse") return;
+            pressTimer = window.setTimeout(open, 500);
+          });
+          const clearPress = () => window.clearTimeout(pressTimer);
+          trigger.addEventListener("pointerup", clearPress);
+          trigger.addEventListener("pointercancel", clearPress);
+          if (!hintNative) {
+            document.addEventListener("keydown", (event) => {
+              if (event.key === "Escape" && hint.matches(":popover-open")) hint.hidePopover();
+            });
+          }
+        }
+      }
+    </script>
+    """
+}
+
+priv const LAYOUT_HLJS: str = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.12.0"
+
+priv fn layout_highlight_theme(nonce: str) -> str {
+    """
+    <script nonce="$nonce">
+      (() => {
+        const hljsLight = "$LAYOUT_HLJS/styles/github.min.css";
+        const hljsDark = "$LAYOUT_HLJS/styles/github-dark.min.css";
+        function resolvedTheme() {
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          const content = meta?.getAttribute("content");
+          if (content === "dark") return "dark";
+          if (content === "light") return "light";
+          return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        function applyHljsTheme() {
+          const href = resolvedTheme() === "dark" ? hljsDark : hljsLight;
+          let link = document.getElementById("hljs-theme");
+          if (!link) {
+            link = document.createElement("link");
+            link.id = "hljs-theme";
+            link.rel = "stylesheet";
+            document.head.appendChild(link);
+          }
+          if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+        }
+        applyHljsTheme();
+        window.__starmasterApplyHljsTheme = applyHljsTheme;
+      })();
+    </script>
+    """
+}
+
+priv fn layout_highlight(nonce: str) -> str {
+    """
+    <script src="$LAYOUT_HLJS/highlight.min.js"></script>
+    <script src="$LAYOUT_HLJS/languages/typescript.min.js"></script>
+    <script nonce="$nonce">
+      (() => {
+        const trustedHtml = window.trustedTypes?.createPolicy("hljs", {
+          createHTML: (html) => html,
+        });
+        const setCodeHtml = (el, html) => {
+          el.innerHTML = trustedHtml ? trustedHtml.createHTML(html) : html;
+        };
+        for (const block of document.querySelectorAll("pre code[class*='language-']")) {
+          const lang = [...block.classList]
+            .find((c) => c.startsWith("language-"))
+            ?.slice("language-".length);
+          if (!lang) continue;
+          let highlighted;
+          try {
+            highlighted = hljs.highlight(block.textContent ?? "", {
+              language: lang,
+              ignoreIllegals: true,
+            }).value;
+          } catch {
+            continue;
+          }
+          setCodeHtml(block, highlighted);
+          block.classList.add("hljs");
+          block.parentElement?.classList.add("hljs");
+        }
+        const themeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (themeMeta) {
+          new MutationObserver(() => window.__starmasterApplyHljsTheme?.()).observe(
+            themeMeta, { attributes: true, attributeFilter: ["content"] },
+          );
+        }
+        window.matchMedia("(prefers-color-scheme: dark)")
+          .addEventListener("change", () => window.__starmasterApplyHljsTheme?.());
+        window.addEventListener("storage", (event) => {
+          if (event.key === "starmaster_theme") window.__starmasterApplyHljsTheme?.();
+        });
+      })();
+    </script>
+    """
+}

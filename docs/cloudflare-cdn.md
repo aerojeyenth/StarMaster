@@ -41,7 +41,7 @@ Hybrid setup: **Coolify** serves HTML, API, auth, and SSE; **Cloudflare R2** beh
    # Prefer CLOUDFLARE_API_TOKEN (R2 Edit). Object Read & Write S3 keys often cannot set CORS.
    export CLOUDFLARE_API_TOKEN=...
    # Optional: APP_ORIGIN=https://starmaster.89.116.33.105.sslip.io (staging) — merged into allowlist
-   bun run cf:r2:cors
+   npm run cf:r2:cors
    ```
 
    Verify (staging host must appear in bucket CORS):
@@ -55,19 +55,19 @@ Hybrid setup: **Coolify** serves HTML, API, auth, and SSE; **Cloudflare R2** beh
 7. **CLI bucket create (optional)** — with `CLOUDFLARE_API_TOKEN` set:
 
    ```bash
-   bun run cf:r2:init
+   npm run cf:r2:init
    ```
 
-8. **CDN cache purge after R2 overwrites** — Cache Rules do **not** watch the bucket. With `immutable` and a 1-year TTL from `sync:cdn`, overwriting an object at the same key can leave the **old body at the edge** until TTL expires or you purge. `bun run sync:cdn` purges the zone for URLs it uploaded.
+8. **CDN cache purge after R2 overwrites** — Cache Rules do **not** watch the bucket. With `immutable` and a 1-year TTL from `sync:cdn`, overwriting an object at the same key can leave the **old body at the edge** until TTL expires or you purge. `npm run sync:cdn` purges the zone for URLs it uploaded.
 
    Create a **custom API token**:
 
    - Zone → **Cache Purge** → zone that owns the CDN hostname (e.g. `starmaster.online` for `cdn.starmaster.online`)
    - Account → **R2 Edit** (same token as `cf:r2:cors`, if you use one token)
 
-   Copy **Zone ID** from that zone’s overview sidebar → `CLOUDFLARE_ZONE_ID`. Set `CLOUDFLARE_API_TOKEN`, `CDN_PURGE=true` (default). Skip purge with `CDN_PURGE=false` or `bun run sync:cdn -- --no-purge`. R2 S3 keys alone cannot purge; purge uses the Zone API.
+   Copy **Zone ID** from that zone’s overview sidebar → `CLOUDFLARE_ZONE_ID`. Set `CLOUDFLARE_API_TOKEN`, `CDN_PURGE=true` (default). Skip purge with `CDN_PURGE=false` or `npm run sync:cdn -- --no-purge`. R2 S3 keys alone cannot purge; purge uses the Zone API.
 
-Object keys uploaded by `bun run sync:cdn`:
+Object keys uploaded by `npm run sync:cdn`:
 
 | R2 key | Source |
 |--------|--------|
@@ -108,9 +108,9 @@ The **app container does not need** R2 credentials at runtime.
 ## Deploy order
 
 1. Build image (`precompress:static` runs in Dockerfile).
-2. Seed / `bun run warm:images` so `data/img-cache/` has all variants.
-3. `bun run cf:r2:cors` once per bucket / when app origins change.
-4. `bun run sync:cdn` (R2 env vars + `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` with **Cache Purge**). For JS/CSS/SVG only (skip ~31k images): `bun run sync:cdn:static`. Purges edge cache only for objects that were actually uploaded. Image uploads log progress every 500 files and every 30s (`R2_SYNC_PROGRESS_EVERY`, `R2_SYNC_PROGRESS_INTERVAL_MS`).
+2. Seed / `npm run warm:images` so `data/img-cache/` has all variants.
+3. `npm run cf:r2:cors` once per bucket / when app origins change.
+4. `npm run sync:cdn` (R2 env vars + `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_API_TOKEN` with **Cache Purge**). For JS/CSS/SVG only (skip ~31k images): `npm run sync:cdn:static`. Purges edge cache only for objects that were actually uploaded. Image uploads log progress every 500 files and every 30s (`R2_SYNC_PROGRESS_EVERY`, `R2_SYNC_PROGRESS_INTERVAL_MS`).
 5. Set `STATIC_CDN_BASE_URL` and `IMAGE_CDN_BASE_URL` on the app service.
 6. Redeploy app.
 
@@ -121,7 +121,7 @@ curl -I "https://cdn.yourdomain.com/static/theme.js"
 # Repeat request → cf-cache-status: HIT
 
 # After sync changes a file: first request often MISS/EXPIRED, then HIT with new content
-bun run sync:cdn:static
+npm run sync:cdn:static
 curl -sI "https://cdn.yourdomain.com/static/theme.js" | grep -i cf-cache-status
 
 curl -s "https://your-app/..." | grep -E 'cdn\.|styles\.css'
@@ -137,7 +137,7 @@ curl -s "https://your-app/..." | grep -E 'cdn\.|styles\.css'
 - [`src/lib/images.ts`](../src/lib/images.ts) — flat WebP filenames when `IMAGE_CDN_BASE_URL` is set
 - [`src/components/layout/document.ts`](../src/components/layout/document.ts) — CDN static URLs; `preconnect` to configured CDN origin(s) when `STATIC_CDN_BASE_URL` / `IMAGE_CDN_BASE_URL` are set
 - [`src/index.ts`](../src/index.ts) — CSP allows CDN origin
-- [`scripts/sync-r2.ts`](../scripts/sync-r2.ts) — `bun run sync:cdn`
+- [`scripts/sync-r2.ts`](../scripts/sync-r2.ts) — `npm run sync:cdn`
 - [`scripts/cf-purge-cache.ts`](../scripts/cf-purge-cache.ts) — zone purge after uploads
 
 Bump `STYLES_CACHE_VERSION` in [`src/lib/styles-cache-version.ts`](../src/lib/styles-cache-version.ts) when CSS changes. HTML links use `styles.css?v=…`; `sync:cdn` purges both the bare CDN path and the current versioned URL so Cloudflare does not keep an old body at `?v=` after R2 overwrites.

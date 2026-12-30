@@ -42,4 +42,4 @@ Curated above-the-fold shell + home/catalog/product hero rules. Full `styles.css
 | Gzip (minified) | 5,100 |
 | Brotli | 5,241 |
 
-Regenerate sidecars: `bun run precompress:static`. Audit classes: `bun run audit:css`. Bump [`STYLES_CACHE_VERSION`](../src/lib/styles-cache-version.ts) when linked CSS changes.
+Regenerate sidecars: `npm run precompress:static`. Audit classes: `npm run audit:css`. Bump [`STYLES_CACHE_VERSION`](../src/lib/styles-cache-version.ts) when linked CSS changes.

@@ -1,0 +1,326 @@
+namespace starmaster
+
+priv struct SeedError { message: str }
+
+priv fn seed_sql(sql: str, args: Vec<str> = []) needs { Native } fails { SeedError } {
+    if !exec(sql, args) { fail SeedError { message: "SQLite failed: $sql" } }
+}
+
+priv fn seed_number(sql: str) -> u64 needs { Native } fails { SeedError } {
+    let result = rows(sql, [])
+    if result.len() == 1 {
+        return std.num.parse_u64(col(result[0], "n")) catch {
+            _ => fail SeedError { message: "expected a count: $sql" }
+        }
+    }
+    fail SeedError { message: "query failed: $sql" }
+}
+
+priv fn seed_setting(key: str, fallback: str) -> str needs { Native } {
+    let value = env(key)
+    if value.is_empty() { fallback.clone() } else { value }
+}
+
+// Both paths supply a stdout pipe. Never unpack a second copy of the dump on disk.
+priv fn seed_source() -> std.sys.Command needs { Native, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { std.sys.IoError, SeedError } {
+    let local = seed_setting("SEED_SQL_PATH", "../NextFaster/data/data.sql")
+    if std.sys.Fs.exists(local)? {
+        std.sys.Stdio.eprintln("[seed] reading $local")
+        return std.sys.argv_command(["cat", std.sys.Fs.resolve(local)?])
+    }
+    let db = seed_setting("DATABASE_PATH", "data/blood.db")
+    let dir = seed_setting("DATA_DIR", std.path.parent(db) ?? ".")
+    let archive = seed_setting("SEED_ZIP_PATH", std.path.join(dir, "data.zip"))
+    if !std.sys.Fs.exists(archive)? {
+        let url = seed_setting("SEED_ZIP_URL", "https://media.githubusercontent.com/media/ethanniser/NextFaster/main/data/data.zip")
+        std.sys.Fs.make_dir_all(std.path.parent(archive) ?? ".")?
+        let part = "$archive.part.${std.sys.Process.pid()}"
+        std.sys.Stdio.eprintln("[seed] downloading dataset to $archive")
+        errdefer { let _ = try std.sys.Fs.remove(part) }
+        let download = std.sys.argv_command(["curl", "-q", "-fsSL", "--retry", "3", "-o", part.clone(), "--", url])
+        let output = std.sys.Process.run_status(download)?
+        if output.status != (std.sys.Exit.Code { code: 0 }) {
+            fail SeedError { message: "dataset download failed: ${output.stderr}" }
+        }
+        std.sys.Fs.rename(part, archive)?
+    }
+    std.sys.Stdio.eprintln("[seed] streaming $archive")
+    std.sys.argv_command(["unzip", "-p", std.sys.Fs.resolve(archive)?, "data.sql"])
+}
+
+priv struct SeedCopy {
+    wanted: Vec<str>,
+    limit: u64,
+    per_sub: u64,
+    taken: Map<str,u64>,
+    table: str = "",
+    count: u64 = 0,
+    args: Vec<str> = [],
+}
+
+priv fn seed_unescape(move value: str) -> str {
+    if !value.contains("\\") { return value }
+    value.replace("\\t", "\t").replace("\\n", "\n").replace("\\r", "\r").replace("\\\\", "\\")
+}
+
+priv fn seed_flush(mut copy: SeedCopy) needs { Native } fails { SeedError } {
+    if copy.args.is_empty() { return }
+    let table = copy.table
+    // Only the image field is nullable in the source. All values are bound, never SQL.
+    let tuple = match table {
+        "products" => "(?,?,?,?,?,NULL,NULLIF(?,'\\N'))",
+        "subcategories" | "categories" => "(?,?,?,NULLIF(?,'\\N'),0)",
+        _ => "(?,?,?)",
+    }
+    let width: u64 = match table {
+        "products" => 6,
+        "subcategories" | "categories" => 4,
+        _ => 3,
+    }
+    let rest = std.text.repeat(",$tuple", copy.args.len() / width - 1)
+    seed_sql("INSERT OR REPLACE INTO $table VALUES $tuple$rest", copy.args)?
+    copy.args.clear()
+}
+
+priv fn seed_line(mut copy: SeedCopy, line: str) needs { Native, std.sys.Stdio } fails { SeedError } {
+    if copy.table.is_empty() {
+        if line.starts_with("COPY public.") {
+            copy.table = "skip"
+            for table in copy.wanted {
+                if line.starts_with("COPY public.$table ") {
+                    copy.table = table.clone()
+                    copy.count = 0
+                    break
+                }
+            }
+        }
+        return
+    }
+    if line == "\\." {
+        if copy.table != "skip" {
+            seed_flush(mut copy)?
+            std.sys.Stdio.eprintln("[seed] ${copy.table}: ${copy.count}")
+            copy.wanted = copy.wanted.filter { table => table != copy.table }
+        }
+        copy.table = ""
+        return
+    }
+    let product = copy.table == "products"
+    if copy.table == "skip" || (product && copy.count >= copy.limit) { return }
+    let fields = std.text.split_views(line, "\t")
+    let width: u64 = match copy.table {
+        "products" => 6,
+        "subcategories" | "categories" => 4,
+        _ => 3,
+    }
+    if fields.len() != width {
+        fail SeedError { message: "malformed ${copy.table} COPY row ${copy.count + 1}" }
+    }
+    if product {
+        if fields[4].is_empty() || fields[4] == "\\N" { return }
+        if copy.limit != std.u64.MAX {
+            let sub = seed_unescape(fields[4].to_owned())
+            let taken = copy.taken.get(sub) ?? 0
+            if taken >= copy.per_sub { return }
+            copy.taken.insert(move sub, taken + 1)
+        }
+    }
+    for field in fields { copy.args.push(seed_unescape(field.to_owned())) }
+    copy.count += 1
+    // At most 768 binds, below even SQLite's old 999-variable ceiling.
+    if copy.args.len() >= width * 128 { seed_flush(mut copy)? }
+    if product && copy.count % 100000 == 0 {
+        std.sys.Stdio.eprintln("[seed] products imported: ${copy.count}")
+    }
+}
+
+priv fn seed_read(mut child: std.sys.IoChild, mut copy: SeedCopy) needs { Native, std.sys.Stdio } fails { SeedError, std.sys.IoError } {
+    let chunk = std.bytes.Bytes.new()
+    loop {
+        let eof = child.read_stdout_some(mut chunk)? == 0
+        if chunk.len() > 8388608 { fail SeedError { message: "COPY line exceeds 8 MiB" } }
+        // Decode complete lines only: a pipe read can split a UTF-8 code point.
+        let end = if eof { chunk.len() } else {
+            let .Some(n) = std.bytes.rfind_byte(chunk.view_of(), 10) else { continue }
+            n + 1
+        }
+        let text = std.text.from_utf8_slice(chunk.view_of()[0..end]) catch {
+            _ => fail SeedError { message: "invalid UTF-8 in SQL dump" }
+        }
+        for line in std.text.lines_views(text) { seed_line(mut copy, line)? }
+        if eof { break }
+        let remaining = chunk.view_of()[end..chunk.len()].to_vec()
+        chunk.clear()
+        chunk.push_bytes(remaining)
+    }
+    if !copy.wanted.is_empty() {
+        let names = std.text.join(copy.wanted, ", ")
+        fail SeedError { message: "missing or truncated COPY section: $names" }
+    }
+}
+
+priv fn seed_stream(cmd: std.sys.Command, tables: Vec<str>, limit: u64, per_sub: u64) needs { Native, std.sys.Process, std.sys.Stdio } fails { SeedError, std.sys.IoError } {
+    let opts = std.sys.SpawnOptions.piped()
+    opts.stdin = .Null
+    opts.stderr = .Inherit
+    let child = std.sys.spawn_io(cmd, opts)?
+    let copy = SeedCopy { wanted: tables.clone(), limit, per_sub, taken: Map.new() }
+    try {
+        seed_read(mut child, mut copy)?
+    } catch {
+        e => {
+            child.abort()
+            fail e
+        }
+    }
+    let status = child.wait()?
+    if status != (std.sys.Exit.Code { code: 0 }) {
+        fail SeedError { message: "${cmd.program} failed while streaming the SQL dump" }
+    }
+}
+
+priv fn seed_import(pending: Vec<str>, limit: u64) needs { Native, std.sys.Host } fails { SeedError, std.sys.IoError } {
+    let cmd = seed_source()?
+    if limit == std.u64.MAX || !pending.contains("products") {
+        seed_stream(cmd, pending, limit, limit)?
+        return
+    }
+    // The dump emits products before subcategories. A limited seed samples across
+    // the taxonomy, in dump order, using ceil(limit / subcategory_count).
+    let taxonomy = pending.filter { table => table != "products" }
+    if !taxonomy.is_empty() { seed_stream(cmd, taxonomy, limit, 0)? }
+    let n = std.num.max(1, seed_number("SELECT count(*) AS n FROM subcategories")?)
+    let per_sub = (limit - 1) / n + 1
+    std.sys.Stdio.eprintln("[seed] sampling up to $per_sub products per subcategory, $limit total")
+    seed_stream(cmd, ["products"], limit, per_sub)?
+}
+
+// Materialize unique URLs in SQLite's file-backed temp store, not a catalog-sized
+// Blood collection. The mirror changes image_url only once a local file exists.
+priv fn seed_images() needs { Native } fails { SeedError } {
+    seed_sql("""
+        CREATE TEMP TABLE seed_urls(url TEXT PRIMARY KEY) WITHOUT ROWID;
+        INSERT OR IGNORE INTO seed_urls SELECT image_url FROM categories WHERE image_url GLOB 'http*';
+        INSERT OR IGNORE INTO seed_urls SELECT image_url FROM subcategories WHERE image_url GLOB 'http*';
+        INSERT OR IGNORE INTO seed_urls SELECT image_url FROM products WHERE image_url GLOB 'http*';
+    """)?
+    let last = ""
+    loop {
+        let page = rows("SELECT url FROM seed_urls WHERE url > ? ORDER BY url LIMIT 256", [last.clone()])
+        if page.is_empty() { break }
+        let args: Vec<str> = []
+        for row in page {
+            last = col(row, "url")
+            args.push(image_key(last))
+            args.push(last.clone())
+        }
+        let rest = std.text.repeat(",(?,?)", page.len() - 1)
+        seed_sql("INSERT INTO image_sources(key,url) VALUES (?,?)$rest ON CONFLICT(key) DO UPDATE SET url=excluded.url", args)?
+    }
+    seed_sql("DROP TABLE seed_urls")?
+}
+
+priv fn seed_index(limited: bool) needs { Native, std.sys.Stdio } fails { SeedError } {
+    std.sys.Stdio.eprintln("[seed] backfilling categories and indexing products")
+    seed_sql("""
+        UPDATE products SET category_slug = (
+          SELECT sc.category_slug FROM subcategories s
+          JOIN subcollections sc ON sc.id = s.subcollection_id WHERE s.slug = products.subcategory_slug
+        ) WHERE category_slug IS NULL OR category_slug = '';
+        CREATE INDEX IF NOT EXISTS products_subcategory_slug_idx ON products(subcategory_slug);
+        CREATE INDEX IF NOT EXISTS products_subcategory_slug_slug_idx ON products(subcategory_slug, slug);
+        CREATE INDEX IF NOT EXISTS products_category_slug_idx ON products(category_slug);
+        CREATE INDEX IF NOT EXISTS products_name_prefix_idx ON products(name COLLATE NOCASE);
+        UPDATE subcategories SET product_count = (
+          SELECT count(*) FROM products WHERE subcategory_slug = subcategories.slug
+        );
+    """)?
+    if limited {
+        seed_sql("""
+            DELETE FROM subcategories WHERE product_count = 0;
+            DELETE FROM subcollections WHERE id NOT IN (SELECT subcollection_id FROM subcategories);
+            DELETE FROM categories WHERE slug NOT IN (SELECT category_slug FROM subcollections);
+            DELETE FROM collections WHERE id NOT IN (SELECT collection_id FROM categories);
+        """)?
+    }
+    seed_sql("""
+        UPDATE categories SET product_count = (
+          SELECT count(*) FROM products WHERE category_slug = categories.slug
+        );
+        INSERT INTO products_fts(products_fts) VALUES('rebuild');
+        ANALYZE;
+        INSERT OR REPLACE INTO meta(key,value) VALUES
+          ('seeded_at',strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+          ('product_count',(SELECT count(*) FROM products));
+    """)?
+    seed_images()?
+}
+
+priv fn seed_catalog() needs { Native, std.sys.Host } fails { SeedError, std.sys.IoError } {
+    let limit = std.num.parse_u64(seed_setting("SEED_PRODUCT_LIMIT", "${std.u64.MAX}")) ?? 0
+    if limit == 0 { fail SeedError { message: "SEED_PRODUCT_LIMIT must be a positive integer" } }
+    let force = env("FORCE_RESEED") == "1"
+    let pending: Vec<str> = []
+    for table in ["collections", "categories", "subcollections", "subcategories", "products"] {
+        if force || seed_number("SELECT NOT EXISTS(SELECT 1 FROM $table) AS n")? == 1 {
+            pending.push(table.clone())
+        }
+    }
+    if pending.is_empty() && env("FORCE_SEED_INDEX") != "1" {
+        // An external-content FTS table's count(*) simply counts products.
+        // Its docsize shadow table reflects the actually indexed documents.
+        let ready = seed_number("""
+            SELECT EXISTS(SELECT 1 FROM meta WHERE key='seeded_at' AND value!='')
+              AND (SELECT count(*) FROM products) = CAST((SELECT value FROM meta WHERE key='product_count') AS INTEGER)
+              AND (SELECT count(*) FROM products) = (SELECT count(*) FROM products_fts_docsize) AS n
+        """) ?? 0
+        if ready == 1 {
+            std.sys.Stdio.eprintln("[seed] catalog already indexed; skipping import and FTS")
+            if seed_number("SELECT NOT EXISTS(SELECT 1 FROM image_sources) AS n")? == 1 { seed_images()? }
+            return
+        }
+    }
+    if pending.contains("products") {
+        seed_sql("""
+            DROP INDEX IF EXISTS products_subcategory_slug_idx;
+            DROP INDEX IF EXISTS products_subcategory_slug_slug_idx;
+            DROP INDEX IF EXISTS products_category_slug_idx;
+            DROP INDEX IF EXISTS products_name_prefix_idx;
+        """)?
+    }
+    if force {
+        seed_sql("""
+            DELETE FROM products;
+            DELETE FROM subcategories;
+            DELETE FROM subcollections;
+            DELETE FROM categories;
+            DELETE FROM collections;
+        """)?
+    }
+    if !pending.is_empty() { seed_import(pending, limit)? }
+    seed_index(limit != std.u64.MAX)?
+    let count = seed_number("SELECT count(*) AS n FROM products")?
+    if count == 0 { fail SeedError { message: "no products imported" } }
+    std.sys.Stdio.eprintln("[seed] $count products indexed")
+}
+
+priv fn seed_transaction() needs { Native, std.sys.Host } fails { SeedError, std.sys.IoError } {
+    // One WAL transaction keeps a working catalog intact on bad input or unzip
+    // failure. Disable cascades while replacing catalog rows, not user data.
+    seed_sql("PRAGMA foreign_keys=OFF; PRAGMA temp_store=FILE; PRAGMA mmap_size=0; PRAGMA cache_size=-32768; BEGIN IMMEDIATE;")?
+    errdefer { let _ = exec("ROLLBACK", []) }
+    seed_catalog()?
+    seed_sql("COMMIT")?
+}
+
+fn seed() -> u8 needs { Native, std.sys.Host } {
+    defer { let _ = exec("PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY; PRAGMA mmap_size=268435456; PRAGMA cache_size=-8192;", []) }
+    try {
+        seed_transaction()?
+        seed_sql("PRAGMA optimize; PRAGMA wal_checkpoint(PASSIVE);")?
+        0
+    } catch {
+        SeedError { message } => { std.sys.Stdio.eprintln("[seed] $message"); 1 },
+        std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("[seed] I/O error: $path ($kind)"); 1 },
+    }
+}

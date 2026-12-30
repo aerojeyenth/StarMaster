@@ -1,0 +1,20 @@
+Package {
+    name: "starmaster"
+    toolchain: "0.0.28"
+    version: "0.1.0"
+    entry: "starmaster.main"
+    deps: [
+        Dep { name: "datastar", source: .Git { url: "https://github.com/calionauta/datastar.blood.git", tag: "v0.11.0", path: "pkg/datastar" }, caps: [] },
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] },
+        Grant { via: ["http", "tls"], source: .Blood, caps: [.Fs] },
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
+    ffi: Ffi {
+        symbols: ["sm_*"]
+        common: Link { c_sources: ["native/runtime.c"], libs: ["sqlite3", "sodium"] }
+        macos: Link { c_flags: ["-I/opt/homebrew/include"], ld_flags: ["-L/opt/homebrew/lib"] }
+    }
+}

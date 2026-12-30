@@ -1,0 +1,37 @@
+namespace starmaster
+
+struct Request {
+    path: str, query: str, method: str, body: str,
+    user: str, username: str, tab: str, page: str, nonce: str,
+    datastar: bool = false, speculative: bool = false
+}
+struct Page {
+    title: str, body: str, profile: str, status: u64, description: str
+}
+struct Reply {
+    status: u64, mime: str, body: str, cookie: str, location: str
+}
+
+fn text(status: u64, body: str) -> Reply {
+    Reply { status, mime: "text/plain; charset=utf-8", body: body.clone(), cookie: "", location: "" }
+}
+fn sse(body: str) -> Reply {
+    Reply { status: 200, mime: datastar.SSE_CONTENT_TYPE, body: body.clone(), cookie: "", location: "" }
+}
+fn col(row: Map<str,str>, key: str) -> str { row.get(key) ?? "" }
+fn esc(s: str) -> str { datastar.esc_html(s) }
+fn param(query: str, key: str) -> str { datastar.query_param(query, key) ?? "" }
+
+fn field(r: Request, key: str) -> str {
+    if datastar.query_param(r.query, key) is .Some(value) { return value }
+    let raw = datastar.read_signals_raw(r.method, r.query, r.body)
+    if raw.trim().starts_with("{") {
+        let cursor = std.json.Cursor.new(raw)
+        if (try cursor.field(key)) is .Ok(value) {
+            if (try value.as_str()) is .Ok(s) { return s }
+            if (try value.as_i64()) is .Ok(i) { return "$i" }
+        }
+        return ""
+    }
+    param(r.body, key)
+}

@@ -1,7 +1,7 @@
 {
   "name": "StarMaster",
   "short_name": "StarMaster",
-  "description": "Explore a million-SKU open-source catalog—server-rendered shelves, live cart and search. Built with Hono, Bun, and Datastar.",
+  "description": "Explore a million-SKU open-source catalog—server-rendered shelves, live cart and search. Built with Blood and Datastar.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

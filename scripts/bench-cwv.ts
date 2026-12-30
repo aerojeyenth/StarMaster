@@ -1,8 +1,8 @@
 /**
  * Apples-to-apples Core Web Vitals: Datastar vs Remix 3 vs Next Faster.
  *
- * Run: bun run bench:cwv
- * Browsers: bunx playwright install chromium
+ * Run: npm run bench:cwv
+ * Browsers: npm run playwright:install
  */
 import { type Browser, chromium } from "playwright";
 
@@ -144,7 +144,7 @@ function parseArgs(argv: ReadonlyArray<string>): BenchConfig {
       console.log(`StarMaster apples-to-apples Core Web Vitals benchmark
 
 Usage:
-  bun run bench:cwv -- [options]
+  npm run bench:cwv -- [options]
 
 Options:
   --datastar=<url>      Origin A (default: ${DEFAULT_DATASTAR_URL})
@@ -161,7 +161,7 @@ Options:
   --json                Emit raw JSON instead of Markdown tables
 
 Example:
-  bun run bench:cwv -- --skip-mobile --skip-inp --runs=3
+  npm run bench:cwv -- --skip-mobile --skip-inp --runs=3
 `);
       process.exit(0);
     } else if (arg.startsWith("--datastar=")) {

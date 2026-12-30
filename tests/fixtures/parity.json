@@ -1,0 +1,800 @@
+{
+  "routes": {
+    "home": {
+      "path": "/",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Fast 1M-SKU catalog with live cart & search | StarMaster",
+      "heading": "Browse the 5,000 -SKU catalog",
+      "canonical": "/",
+      "links": 548,
+      "firstLinks": [
+        "/products/anatomy-and-figure-drawing",
+        "/products/architecture-tools",
+        "/products/art-business"
+      ],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    },
+    "collection": {
+      "path": "/drawing-and-sketching",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Drawing and Sketching | StarMaster",
+      "heading": "Drawing and Sketching",
+      "canonical": "/drawing-and-sketching",
+      "links": 30,
+      "firstLinks": [
+        "/products/blending-stumps",
+        "/products/blending-tools",
+        "/products/brush-pens"
+      ],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    },
+    "category": {
+      "path": "/products/graphite-pencils",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Graphite Pencils | StarMaster",
+      "heading": "42 Products",
+      "canonical": "/products/graphite-pencils",
+      "links": 43,
+      "firstLinks": [
+        "/products/graphite-pencils",
+        "/products/graphite-pencils/charcoal-drawing-sets",
+        "/products/graphite-pencils/hard-charcoal-pencils"
+      ],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    },
+    "subcategory": {
+      "path": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Student-grade Water-Soluble Graphite Pencils | StarMaster",
+      "heading": "1 Product",
+      "canonical": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils",
+      "links": 3,
+      "firstLinks": [
+        "/products/graphite-pencils",
+        "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils",
+        "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3"
+      ],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    },
+    "product": {
+      "path": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Learning Artist Water-Soluble Graphite Pencil Collection | StarMaster",
+      "heading": "Learning Artist Water-Soluble Graphite Pencil Collection",
+      "canonical": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3",
+      "links": 3,
+      "firstLinks": [
+        "/products/graphite-pencils",
+        "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils",
+        "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3"
+      ],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown,cart.feedback,wishlist.feedback')"
+    },
+    "cart": {
+      "path": "/order",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Cart | StarMaster",
+      "heading": "Cart",
+      "canonical": "/order",
+      "links": 0,
+      "firstLinks": [],
+      "topics": "@get('/live?topics=cart.badge,cart.lines,search.dropdown,cart.feedback')"
+    },
+    "history": {
+      "path": "/order-history",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Orders | StarMaster",
+      "heading": "Orders",
+      "canonical": "/order-history",
+      "links": 0,
+      "firstLinks": [],
+      "topics": "@get('/live?topics=cart.badge,orders.history,search.dropdown')"
+    },
+    "wishlist": {
+      "path": "/wishlist",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Wishlist | StarMaster",
+      "heading": "Wishlist board",
+      "canonical": "/wishlist",
+      "links": 0,
+      "firstLinks": [],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown,wishlist.board')"
+    },
+    "analytics": {
+      "path": "/analytics",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Analytics | StarMaster",
+      "heading": "Live analytics",
+      "canonical": "/analytics",
+      "links": 0,
+      "firstLinks": [],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    },
+    "architecture": {
+      "path": "/architecture",
+      "status": 200,
+      "cache": "private, no-cache",
+      "title": "Architecture | StarMaster",
+      "heading": "Architecture",
+      "canonical": "/architecture",
+      "links": 0,
+      "firstLinks": [],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    },
+    "missing": {
+      "path": "/missing-fixture",
+      "status": 404,
+      "cache": "private, no-cache",
+      "title": "Not Found | StarMaster",
+      "heading": "404",
+      "canonical": "/missing-fixture",
+      "links": 0,
+      "firstLinks": [],
+      "topics": "@get('/live?topics=cart.badge,search.dropdown')"
+    }
+  },
+  "http": {
+    "GET /healthz": {
+      "status": 200,
+      "type": "text/plain"
+    },
+    "GET /styles.css": {
+      "status": 200,
+      "type": "text/css"
+    },
+    "GET /datastar.js": {
+      "status": 200,
+      "type": "application/javascript"
+    },
+    "GET /products/missing-fixture": {
+      "status": 404,
+      "type": "text/html"
+    },
+    "GET /products/graphite-pencils/missing-fixture": {
+      "status": 404,
+      "type": "text/html"
+    },
+    "GET /products/graphite-pencils/student-grade-water-soluble-graphite-pencils/missing-fixture": {
+      "status": 404,
+      "type": "text/html"
+    },
+    "GET /api/missing-fixture": {
+      "status": 404,
+      "type": "text/plain"
+    },
+    "GET /api/search?q=art": {
+      "status": 204,
+      "type": null
+    },
+    "GET /live?topics=cart.badge": {
+      "status": 400,
+      "type": "text/plain"
+    },
+    "GET /api/orders/history": {
+      "status": 401,
+      "type": "text/plain"
+    },
+    "POST /api/orders/place": {
+      "status": 303,
+      "type": null
+    },
+    "POST /api/wishlist/add?productSlug=student-grade-3": {
+      "status": 401,
+      "type": "text/plain"
+    },
+    "POST /api/cart/add?productSlug=student-grade-3": {
+      "status": 400,
+      "type": "text/plain"
+    },
+    "POST /api/cart/adjust?productSlug=student-grade-3&delta=2": {
+      "status": 400,
+      "type": "text/plain"
+    }
+  },
+  "search": {
+    "art": {
+      "hits": [
+        {
+          "href": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3",
+          "name": "Learning Artist Water-Soluble Graphite Pencil Collection"
+        },
+        {
+          "href": "/products/graphite-pencils/artists-choice-sets/choice-set-2",
+          "name": "Artists' Favorite Graphite Collection"
+        },
+        {
+          "href": "/products/coloring-books/Art-Nouveau/art-nouveau-floral-embroidery-kit",
+          "name": "Art Nouveau Floral Embroidery Kit"
+        },
+        {
+          "href": "/products/coloring-books/Pop-Art/pop-art-canvas-set",
+          "name": "Pop Art Canvas Set"
+        },
+        {
+          "href": "/products/pastel-pencils/Dazzling-Turquoise-Pastel-Pencils/turquoise-pastel-pencil-art-prints-collection",
+          "name": "Turquoise Pastel Pencil Art Prints Collection"
+        },
+        {
+          "href": "/products/drawing-light-boxes/Graphic-Tablets/xp-pen-artist-pro-24",
+          "name": "XP-Pen Artist Pro 24"
+        },
+        {
+          "href": "/products/charcoal-paper/Charcoal-Paper-Pads/u.s.-art-supply-premium-charcoal-paper-pad",
+          "name": "U.S. Art Supply Premium Charcoal Paper Pad"
+        },
+        {
+          "href": "/products/drawing-accessories/Sponges/synthetic-artist-sponges",
+          "name": "Synthetic Artist Sponges"
+        },
+        {
+          "href": "/products/erasers/Art-Gum-Erasers/large-block-art-gum-eraser",
+          "name": "Large Block Art Gum Eraser"
+        },
+        {
+          "href": "/products/gel-pens/Glitter-Gel-Pens/shuttle-art-glitter-gel-pens",
+          "name": "Shuttle Art Glitter Gel Pens"
+        }
+      ],
+      "noResults": false
+    },
+    "brush": {
+      "hits": [
+        {
+          "href": "/products/calligraphy-supplies/Calligraphy-Brush-Pens/kuretake-zig-fudebiyori-metallic-brush-pen-set",
+          "name": "Kuretake Zig Fudebiyori Metallic Brush Pen Set"
+        },
+        {
+          "href": "/products/gel-pens/Pastel-Brush-Pens/pastel-metallic-brush-pen-set",
+          "name": "Pastel Metallic Brush Pen Set"
+        },
+        {
+          "href": "/products/calligraphy-supplies/Watercolor-Brush-Pens/calligraphy-watercolor-brush-pen-set",
+          "name": "Calligraphy Watercolor Brush Pen Set"
+        },
+        {
+          "href": "/products/drawing-accessories/Blending-brushes/fan-blending-brush",
+          "name": "Fan Blending Brush"
+        },
+        {
+          "href": "/products/blending-tools/Angled-Brushes/angled-lip-brush",
+          "name": "Angled Lip Brush"
+        },
+        {
+          "href": "/products/glitter/liner-glitter-brushes/glitter-liner-brush-set",
+          "name": "Glitter Liner Brush Set"
+        },
+        {
+          "href": "/products/glitter/filbert-glitter-brushes/dazzle-filbert-glitter-brush-set",
+          "name": "Dazzle Filbert Glitter Brush Set"
+        },
+        {
+          "href": "/products/brushes/detail-watercolor-brushes/holbein-round-detail-brush",
+          "name": "Holbein Round Detail Brush"
+        },
+        {
+          "href": "/products/brush-cleaners/silicone-brush-maintenance-accessories/silicone-brush-conditioner",
+          "name": "Silicone Brush Conditioner"
+        },
+        {
+          "href": "/products/yarn-and-thread/organic-cotton-yarn/large-scale-engraving-brush-1",
+          "name": "Large Scale Engraving Brush"
+        }
+      ],
+      "noResults": false
+    },
+    "multi": {
+      "hits": [
+        {
+          "href": "/products/graphite-pencils/soft-lead/soft-lead-02",
+          "name": "Jumbo Soft Graphite Pencil 4B"
+        },
+        {
+          "href": "/products/graphite-pencils/standard-graphite-pencils/standard-graphite-set-2",
+          "name": "2B Graphite Pencil Set"
+        },
+        {
+          "href": "/products/graphite-pencils/medium-lead/medium-lead-08",
+          "name": "Jumbo Medium Graphite Pencil 3-Pack (HB, B, 2B)"
+        },
+        {
+          "href": "/products/graphite-pencils/soft-water-soluble-graphite-pencils/soft-pencils-9",
+          "name": "Soft Graphite Pencil Sharpener"
+        },
+        {
+          "href": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3",
+          "name": "Learning Artist Water-Soluble Graphite Pencil Collection"
+        },
+        {
+          "href": "/products/graphite-pencils/hard-lead/hard-lead-09",
+          "name": "Jumbo Hard Graphite Pencil 4-Pack (3H, 4H, 5H, 6H)"
+        },
+        {
+          "href": "/products/graphite-pencils/charcoal-infused/charcoal-infused-03",
+          "name": "Jumbo Charcoal Infused Graphite Pencil 6B"
+        },
+        {
+          "href": "/products/graphite-pencils/water-soluble/water-soluble-05",
+          "name": "Jumbo Water-Soluble Graphite Pencil Set (4B-8B)"
+        },
+        {
+          "href": "/products/graphite-pencils/water-soluble-graphite-pencil-sets/sets-9",
+          "name": "Water-Soluble Graphite Pencil Accessories Kit"
+        },
+        {
+          "href": "/products/graphite-pencils/artist-grade-water-soluble-graphite-pencils/artist-grade-1",
+          "name": "Professional Water-Soluble Graphite Pencil HB"
+        }
+      ],
+      "noResults": false
+    },
+    "signals": {
+      "hits": [
+        {
+          "href": "/products/graphite-pencils/student-grade-water-soluble-graphite-pencils/student-grade-3",
+          "name": "Learning Artist Water-Soluble Graphite Pencil Collection"
+        },
+        {
+          "href": "/products/graphite-pencils/artists-choice-sets/choice-set-2",
+          "name": "Artists' Favorite Graphite Collection"
+        },
+        {
+          "href": "/products/coloring-books/Art-Nouveau/art-nouveau-floral-embroidery-kit",
+          "name": "Art Nouveau Floral Embroidery Kit"
+        },
+        {
+          "href": "/products/coloring-books/Pop-Art/pop-art-canvas-set",
+          "name": "Pop Art Canvas Set"
+        },
+        {
+          "href": "/products/pastel-pencils/Dazzling-Turquoise-Pastel-Pencils/turquoise-pastel-pencil-art-prints-collection",
+          "name": "Turquoise Pastel Pencil Art Prints Collection"
+        },
+        {
+          "href": "/products/drawing-light-boxes/Graphic-Tablets/xp-pen-artist-pro-24",
+          "name": "XP-Pen Artist Pro 24"
+        },
+        {
+          "href": "/products/charcoal-paper/Charcoal-Paper-Pads/u.s.-art-supply-premium-charcoal-paper-pad",
+          "name": "U.S. Art Supply Premium Charcoal Paper Pad"
+        },
+        {
+          "href": "/products/drawing-accessories/Sponges/synthetic-artist-sponges",
+          "name": "Synthetic Artist Sponges"
+        },
+        {
+          "href": "/products/erasers/Art-Gum-Erasers/large-block-art-gum-eraser",
+          "name": "Large Block Art Gum Eraser"
+        },
+        {
+          "href": "/products/gel-pens/Glitter-Gel-Pens/shuttle-art-glitter-gel-pens",
+          "name": "Shuttle Art Glitter Gel Pens"
+        }
+      ],
+      "noResults": false
+    },
+    "none": {
+      "hits": [],
+      "noResults": true
+    },
+    "blank": {
+      "hits": [],
+      "noResults": false
+    },
+    "malformed": {
+      "hits": [],
+      "noResults": false
+    }
+  },
+  "datastar": {
+    "search.art": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results",
+          "search-option-0",
+          "search-option-1",
+          "search-option-2",
+          "search-option-3",
+          "search-option-4",
+          "search-option-5",
+          "search-option-6",
+          "search-option-7",
+          "search-option-8",
+          "search-option-9"
+        ]
+      }
+    ],
+    "search.brush": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results",
+          "search-option-0",
+          "search-option-1",
+          "search-option-2",
+          "search-option-3",
+          "search-option-4",
+          "search-option-5",
+          "search-option-6",
+          "search-option-7",
+          "search-option-8",
+          "search-option-9"
+        ]
+      }
+    ],
+    "search.multi": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results",
+          "search-option-0",
+          "search-option-1",
+          "search-option-2",
+          "search-option-3",
+          "search-option-4",
+          "search-option-5",
+          "search-option-6",
+          "search-option-7",
+          "search-option-8",
+          "search-option-9"
+        ]
+      }
+    ],
+    "search.signals": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results",
+          "search-option-0",
+          "search-option-1",
+          "search-option-2",
+          "search-option-3",
+          "search-option-4",
+          "search-option-5",
+          "search-option-6",
+          "search-option-7",
+          "search-option-8",
+          "search-option-9"
+        ]
+      }
+    ],
+    "search.none": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results"
+        ]
+      }
+    ],
+    "search.blank": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results"
+        ]
+      }
+    ],
+    "search.malformed": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results"
+        ]
+      }
+    ],
+    "live": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "cart-badge",
+          "cart-badge-auth"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "order-cart-items",
+          "order-cart-summary"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "search-dropdown-results",
+          "search-option-0",
+          "search-option-1",
+          "search-option-2",
+          "search-option-3",
+          "search-option-4",
+          "search-option-5",
+          "search-option-6",
+          "search-option-7",
+          "search-option-8",
+          "search-option-9"
+        ]
+      }
+    ],
+    "analytics": [
+      {
+        "event": "datastar-patch-signals",
+        "keys": [
+          "_analytics_viewers_json",
+          "analytics_active_viewers",
+          "analytics_cart_sse",
+          "analytics_cpu_load",
+          "analytics_heap_mb",
+          "analytics_machine_total_mb",
+          "analytics_machine_used_mb",
+          "analytics_machine_used_pct",
+          "analytics_page_views",
+          "analytics_registered_users",
+          "analytics_stream_clients",
+          "analytics_stream_status"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-kpi-viewers"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-kpi-pageviews"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-kpi-registered"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-kpi-cpu"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-kpi-memory"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-kpi-sse"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-sparkline-page",
+          "analytics-spark-grad-analytics-sparkline-page"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-sparkline-memory",
+          "analytics-spark-grad-analytics-sparkline-memory"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-sparkline-sse",
+          "analytics-spark-grad-analytics-sparkline-sse"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-perf-table-wrap",
+          "analytics-perf-tbody"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-viewer-list"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "analytics-viewers-json"
+        ]
+      }
+    ],
+    "invalidLogin": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "order-login-error"
+        ]
+      },
+      {
+        "event": "datastar-patch-signals",
+        "keys": [
+          "_orderAuthError"
+        ]
+      }
+    ],
+    "signup": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "order-auth-nav"
+        ]
+      }
+    ],
+    "cartFallback": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "add-to-cart-msg"
+        ]
+      }
+    ],
+    "login": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "order-auth-nav"
+        ]
+      }
+    ],
+    "wishlistAdd": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "add-to-wishlist-msg"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "add-to-wishlist-btn"
+        ]
+      }
+    ],
+    "wishlistRemove": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "add-to-wishlist-msg"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "add-to-wishlist-btn"
+        ]
+      }
+    ],
+    "checkout": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "toast-container",
+          "toast"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "order-cart-region",
+          "order-cart-items",
+          "order-cart-summary",
+          "order-cart-actions"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "cart-badge",
+          "cart-badge-auth"
+        ]
+      }
+    ],
+    "checkoutRetry": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "toast-container",
+          "toast"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "order-cart-region",
+          "order-cart-items",
+          "order-cart-summary",
+          "order-cart-actions"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "replace",
+        "ids": [
+          "cart-badge",
+          "cart-badge-auth"
+        ]
+      }
+    ],
+    "historyNext": [
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "order-history-lede"
+        ]
+      },
+      {
+        "event": "datastar-patch-elements",
+        "mode": "outer",
+        "ids": [
+          "order-history-region"
+        ]
+      }
+    ]
+  },
+  "analytics": {
+    "excluded": 0,
+    "navigation": 1,
+    "shownPrefetch": 2,
+    "stream": 3
+  },
+  "flows": {
+    "cartTotal": "$36.00",
+    "history": "6 previous orders"
+  }
+}

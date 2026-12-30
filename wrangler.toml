@@ -1,5 +1,5 @@
 # R2 bucket for StarMaster static assets and WebP images.
-# Upload objects with: bun run sync:cdn (uses S3 API + env credentials).
+# Upload objects with: npm run sync:cdn (uses S3 API + env credentials).
 # Optional: wrangler r2 object list starmaster-assets
 
 name = "starmaster-cdn"

@@ -1,0 +1,81 @@
+namespace starmaster
+
+shareable extern service Native {
+    fn prepare(sql: [u8], script: bool) -> bool = "sm_prepare"
+    fn bind(index: u64, value: [u8]) -> bool = "sm_bind"
+    fn step() -> i64 = "sm_step"
+    fn finish() = "sm_finish"
+    fn column(index: u64, name: bool, mut out: [u8]) -> u64 = "sm_column"
+    fn environment(key: [u8], mut out: [u8]) -> u64 = "sm_env"
+    fn random(mut out: [u8]) = "sm_random"
+    fn digest(value: [u8], mut out: [u8]) = "sm_digest"
+    fn hash_password(password: [u8], mut out: [u8]) -> u64 = "sm_hash_password"
+    fn verify_password(password: [u8], hash: [u8]) -> bool = "sm_verify_password"
+}
+
+fn env(key: str) -> str needs { Native } {
+    let buf = Vec.filled<u8>(4096, 0)
+    let n = Native.environment(key, mut buf)
+    std.text.from_utf8_slice(buf[0..n]) ?? ""
+}
+
+fn random_id() -> str needs { Native } {
+    let buf = Vec.filled<u8>(16, 0)
+    Native.random(mut buf)
+    std.enc.hex_str(buf)
+}
+
+fn digest(s: str) -> str needs { Native } {
+    let buf = Vec.filled<u8>(32, 0)
+    Native.digest(s, mut buf)
+    std.enc.hex_str(buf)
+}
+
+fn image_key(url: str) -> str needs { Native } {
+    let hash = digest(url)
+    "${hash[0..16]}.jpg"
+}
+
+fn bind_args(args: Vec<str>) -> bool needs { Native } {
+    for i in 0..args.len() {
+        if !Native.bind(i + 1, args[i]) { return false }
+    }
+    true
+}
+
+fn exec(sql: str, args: Vec<str>) -> bool needs { Native } {
+    if args.is_empty() { return Native.prepare(sql, true) }
+    if !Native.prepare(sql, false) { return false }
+    defer Native.finish()
+    bind_args(args) && Native.step() >= 0
+}
+
+fn sql_value(i: u64, name: bool, mut buf: Vec<u8>) -> str needs { Native } {
+    let n = Native.column(i, name, mut buf)
+    if n > buf.len() {
+        buf = Vec.filled<u8>(n, 0)
+        let _ = Native.column(i, name, mut buf)
+    }
+    std.text.from_utf8_slice(buf[0..n]) ?? ""
+}
+
+fn rows(sql: str, args: Vec<str>) -> Vec<Map<str,str>> needs { Native } {
+    if !Native.prepare(sql, false) { return [] }
+    defer Native.finish()
+    if !bind_args(args) { return [] }
+    let result: Vec<Map<str,str>> = []
+    let keys: Vec<str> = []
+    let buf = Vec.filled<u8>(256, 0)
+    while true {
+        let size = Native.step()
+        if size < 0 { return [] }
+        if size == 0 { break }
+        let row = Map.new<str,str>()
+        for i in 0..size.to_u64() {
+            if keys.len() == i { keys.push(sql_value(i, true, mut buf)) }
+            row.insert(keys[i].clone(), sql_value(i, false, mut buf))
+        }
+        result.push(move row)
+    }
+    result
+}

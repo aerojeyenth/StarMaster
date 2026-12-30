@@ -1,0 +1,623 @@
+namespace starmaster
+
+priv const SESSION_MS: u64 = 604_800_000
+priv const BODY_LIMIT: u64 = 65_536
+
+priv fn app_bytes(bytes: [u8]) -> str {
+    std.bytes.to_str(bytes) ?? ""
+}
+
+priv fn app_header(req: http.Request, name: str) -> str {
+    req.header(name) ?? ""
+}
+
+priv fn app_cookie(req: http.Request, name: str) -> str {
+    http.cookie_str_opt(req.wire(), req.rx.view_of(), name) ?? ""
+}
+
+priv fn app_now() -> u64 needs { Native } {
+    let found = rows("SELECT CAST(unixepoch('subsec')*1000 AS INTEGER) AS n", [])
+    if found.is_empty() { 0 } else { std.num.parse_u64(col(found[0], "n")) ?? 0 }
+}
+
+priv fn app_valid_id(value: str) -> bool {
+    if value.len() != 32 { return false }
+    for i in 0..value.len() {
+        let b = value.byte(i)
+        if !std.text.is_ascii_hexdigit(b) || std.text.is_ascii_upper(b) { return false }
+    }
+    true
+}
+
+priv fn app_secure() -> bool needs { Native } {
+    env("NODE_ENV") == "production" || env("APP_ORIGIN").starts_with("https://")
+}
+
+priv fn app_cookie_header(name: str, value: str, http_only: bool, max_age: u64) -> str needs { Native } {
+    let secure = if app_secure() { "; Secure" } else { "" }
+    let hidden = if http_only { "; HttpOnly" } else { "" }
+    "$name=$value; Path=/; SameSite=Lax; Max-Age=$max_age$hidden$secure"
+}
+
+priv fn app_origin_of(raw: str) -> str {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() || trimmed == "null" { return "" }
+    let .Ok(url) = try std.url.parse(trimmed) else { return "" }
+    if url.scheme != "http" && url.scheme != "https" { return "" }
+    url.origin()
+}
+
+priv fn app_allowed_origins() -> Vec<str> needs { Native } {
+    let origins: Vec<str> = []
+    let configured = env("APP_ORIGIN")
+    if configured.trim().is_empty() { return origins }
+    for part in configured.split(",") {
+        let origin = app_origin_of(part)
+        if !origin.is_empty() { origins.push(origin) }
+    }
+    origins
+}
+
+priv fn app_request_origin(req: http.Request) -> str needs { Native } {
+    let origin = app_header(req, "Origin")
+    if !origin.is_empty() { return app_origin_of(origin) }
+    app_origin_of(app_header(req, "Referer"))
+}
+
+priv fn app_same_origin(req: http.Request) -> bool needs { Native } {
+    let method = req.method()
+    if method == .Get || method == .Head || method == .Options { return true }
+    let candidate = app_request_origin(req)
+    if candidate.is_empty() { return false }
+    let allowed = app_allowed_origins()
+    if !allowed.is_empty() {
+        for origin in allowed {
+            if origin == candidate { return true }
+        }
+        return false
+    }
+    let host = app_header(req, "Host")
+    if host.is_empty() { return false }
+    candidate == "http://$host" || candidate == "https://$host"
+}
+
+priv fn app_cdn_origins() -> Vec<str> needs { Native } {
+    let origins: Vec<str> = []
+    for key in ["STATIC_CDN_BASE_URL", "IMAGE_CDN_BASE_URL"] {
+        let origin = app_origin_of(env(key))
+        if !origin.is_empty() && !origins.contains(origin) { origins.push(origin) }
+    }
+    let production = env("NODE_ENV") == "production"
+        || env("STATIC_CDN_BASE_URL").contains("cdn.starmaster.online")
+        || env("IMAGE_CDN_BASE_URL").contains("cdn.starmaster.online")
+    if production && !origins.contains("https://cdn.starmaster.online") {
+        origins.push("https://cdn.starmaster.online")
+    }
+    origins
+}
+
+priv fn app_umami() -> bool needs { Native } {
+    let disabled = std.text.ascii_lower_str(env("UMAMI_DISABLED").trim())
+    if disabled == "1" || disabled == "true" || disabled == "yes" { return false }
+    let enabled = std.text.ascii_lower_str(env("UMAMI_ENABLED").trim())
+    if enabled == "1" || enabled == "true" || enabled == "yes" { return true }
+    env("NODE_ENV") == "production"
+}
+
+priv fn app_csp(nonce: str, architecture: bool) -> str needs { Native } {
+    let cdn = app_cdn_origins()
+    let extra = std.text.join(cdn, " ")
+    let umami = if app_umami() { " https://cloud.umami.is https://gateway.umami.is" } else { "" }
+    let hljs = if architecture { " https://cdnjs.cloudflare.com" } else { "" }
+    let trusted = if architecture { "datastar hljs" } else { "datastar" }
+    let script = "'self' 'nonce-$nonce'$umami $extra$hljs"
+    let style = "'self' 'unsafe-inline' $extra$hljs"
+    let connect = "'self'$umami $extra"
+    let img = "'self' data: https://*.public.blob.vercel-storage.com $extra"
+    "default-src 'self'; base-uri 'self'; connect-src $connect; font-src 'self' $extra; form-action 'self'; frame-ancestors 'self'; img-src $img; object-src 'none'; script-src $script; style-src $style; trusted-types $trusted; require-trusted-types-for 'script'"
+}
+
+priv fn app_speculative(req: http.Request) -> bool {
+    let purpose = std.text.ascii_lower_str("${app_header(req, "Sec-Purpose")} ${app_header(req, "Purpose")}")
+    purpose.contains("prefetch") || purpose.contains("prerender") || !app_header(req, "Sec-Speculation-Tags").is_empty()
+}
+
+priv fn app_signals(method: str, query: str, body: str) -> str {
+    datastar.read_signals_raw(method, query, body)
+}
+
+priv fn app_signal(raw: str, key: str) -> str {
+    if !raw.trim().starts_with("{") { return "" }
+    let cursor = std.json.Cursor.new(raw)
+    if (try cursor.field(key)) is .Ok(value) {
+        if (try value.as_str()) is .Ok(s) { return s }
+    }
+    ""
+}
+
+priv fn app_session_user(token: str) -> (str, str) needs { Native } {
+    if token.is_empty() { return ("", "") }
+    let found = rows("""
+        SELECT u.id, u.username, u.is_guest FROM sessions s
+        JOIN users u ON u.id = s.user_id
+        WHERE s.token_hash=? AND s.expires_at > ?
+        """, [digest(token), "${app_now()}"])
+    if found.is_empty() || col(found[0], "is_guest") == "1" { return ("", "") }
+    (col(found[0], "id"), col(found[0], "username"))
+}
+
+priv fn app_guest(tab: str, create: bool) -> str needs { Native } {
+    if !app_valid_id(tab) { return "" }
+    let found = rows("SELECT id FROM users WHERE tab_id=? AND is_guest=1 LIMIT 1", [tab.clone()])
+    if !found.is_empty() {
+        let id = col(found[0], "id")
+        let _ = exec("UPDATE users SET last_seen_at=? WHERE id=? AND is_guest=1 AND (last_seen_at IS NULL OR last_seen_at < ?)", ["${app_now()}", id.clone(), "${app_now() - 86_400_000}"])
+        return id
+    }
+    if !create { return "" }
+    if !exec("INSERT INTO users(username,password_hash,is_guest,tab_id,last_seen_at) VALUES(?,?,1,?,?)", ["guest_$tab", "", tab.clone(), "${app_now()}"]) {
+        let raced = rows("SELECT id FROM users WHERE tab_id=? AND is_guest=1 LIMIT 1", [tab.clone()])
+        return if raced.is_empty() { "" } else { col(raced[0], "id") }
+    }
+    let created = rows("SELECT id FROM users WHERE tab_id=? AND is_guest=1 LIMIT 1", [tab.clone()])
+    if created.is_empty() { "" } else { col(created[0], "id") }
+}
+
+priv fn app_identify(req: http.Request, method: str, path: str, query: str, body: str, mint_tab: bool) -> (Request, Vec<str>) needs { Native } {
+    let cookies: Vec<str> = []
+    if path.starts_with("/img/") {
+        return (Request {
+            path: path.clone(), query: query.clone(), method: method.clone(), body: body.clone(), user: "", username: "", tab: "", page: "",
+            nonce: random_id(), datastar: !app_header(req, "Datastar-Request").is_empty(),
+            speculative: app_speculative(req)
+        }, cookies)
+    }
+    let session = app_session_user(app_cookie(req, "session"))
+    let signals = app_signals(method, query, body)
+    let tab = app_cookie(req, "tab_id")
+    if !app_valid_id(tab) { tab = app_signal(signals, "tabId") }
+    if !app_valid_id(tab) && mint_tab { tab = random_id() }
+    if app_valid_id(tab) { cookies.push(app_cookie_header("tab_id", tab, false, 604_800)) }
+    let page = app_signal(signals, "pageInstanceId")
+    if !app_valid_id(page) { page = if mint_tab { random_id() } else { "" } }
+    let user = session.0.clone()
+    let username = session.1.clone()
+    if user.is_empty() {
+        let write = method == "POST" && (path.starts_with("/api/cart/") || path.starts_with("/auth/"))
+        user = app_guest(tab, write)
+    }
+    (Request {
+        path: path.clone(), query: query.clone(), method: method.clone(), body: body.clone(), user, username, tab, page,
+        nonce: random_id(),
+        datastar: !app_header(req, "Datastar-Request").is_empty(),
+        speculative: app_speculative(req)
+    }, cookies)
+}
+
+priv fn app_username_ok(username: str) -> bool {
+    let name = username.trim()
+    if name.len() < 2 || name.len() > 50 { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        let ok = std.text.is_ascii_alnum(b) || b == 46 || b == 95 || b == 45
+        if !ok { return false }
+    }
+    true
+}
+
+priv fn app_hash(password: str) -> str needs { Native } {
+    let buf = Vec.filled<u8>(128, 0)
+    let n = Native.hash_password(password, mut buf)
+    if n == 0 { return "" }
+    std.text.from_utf8_slice(buf[0..n]) ?? ""
+}
+
+priv fn app_safe_path(path: str) -> str {
+    let trimmed = path.trim()
+    if trimmed.is_empty() || trimmed.len() > 512 { return "" }
+    if trimmed.contains("://") || trimmed.starts_with("//") || !trimmed.starts_with("/") { return "" }
+    for i in 0..trimmed.len() {
+        let b = trimmed.byte(i)
+        if b < 32 || b == 92 { return "" }
+    }
+    let pathname = trimmed.split("?")[0].split("#")[0].clone()
+    if pathname == "/order" || pathname.starts_with("/order/") { return "/order" }
+    pathname
+}
+
+priv fn app_redirect_target(return_to: str, referer: str) -> str {
+    let explicit = app_safe_path(return_to)
+    if !explicit.is_empty() { return explicit }
+    if referer.is_empty() { return "/" }
+    let .Ok(url) = try std.url.parse(referer) else { return "/" }
+    let path = app_safe_path(url.path)
+    if path.is_empty() { "/" } else { path }
+}
+
+priv fn app_form_prefix(value: str) -> str {
+    if value.is_empty() || value.len() > 33 { return "order" }
+    let first = value.byte(0)
+    if !std.text.is_ascii_alpha(first) { return "order" }
+    for i in 1..value.len() {
+        let b = value.byte(i)
+        if !std.text.is_ascii_alnum(b) && b != 95 && b != 45 { return "order" }
+    }
+    value.clone()
+}
+
+priv fn app_auth_error(r: Request, mode: str, prefix: str, message: str) -> Reply {
+    if r.datastar {
+        let html = "<div id=\"$prefix-$mode-error\" class=\"form-error\" role=\"alert\">${esc(message)}</div>"
+        let wire = datastar.patch_elements_str(html)
+        wire.push(datastar.patch_signals_str("{\"_${prefix}AuthError\":true}"))
+        return sse(wire)
+    }
+    Reply { status: 400, mime: "text/html; charset=utf-8", body: "<!doctype html><html><body><p>${esc(message)}</p><a href=\"/order\">Back</a></body></html>", cookie: "", location: "" }
+}
+
+priv fn app_auth_ok(r: Request, prefix: str, target: str, token: str) -> Reply needs { Native } {
+    let cookie = app_cookie_header("session", token, true, 604_800)
+    if r.datastar {
+        let safe = target.replace("\\", "\\\\").replace("'", "\\'")
+        let html = "<div id=\"$prefix-auth-nav\" hidden data-init=\"window.location.assign('$safe')\"></div>"
+        let reply = sse(datastar.patch_elements_str(html))
+        return Reply { status: reply.status, mime: reply.mime, body: reply.body, cookie, location: "" }
+    }
+    Reply { status: 303, mime: "text/plain; charset=utf-8", body: "", cookie, location: target.clone() }
+}
+
+priv fn app_rate_limited(bucket: str) -> bool needs { Native } {
+    let now = app_now()
+    let window = now - 900_000
+    let _ = exec("DELETE FROM auth_attempts WHERE at < ?", ["$window"])
+    let found = rows("SELECT COUNT(*) AS n FROM auth_attempts WHERE bucket=? AND at>=?", [bucket.clone(), "$window"])
+    let n = if found.is_empty() { 0 } else { std.num.parse_u64(col(found[0], "n")) ?? 0 }
+    if n >= 20 { return true }
+    let _ = exec("INSERT INTO auth_attempts(bucket,at) VALUES(?,?)", [bucket.clone(), "$now"])
+    false
+}
+
+priv fn app_merge_guest(guest: str, user: str) needs { Native } {
+    if guest.is_empty() || guest == user { return }
+    let _ = exec("""
+        INSERT INTO cart_items(user_id,product_slug,quantity,updated_at)
+        SELECT ?, product_slug, quantity, updated_at FROM cart_items WHERE user_id=?
+        ON CONFLICT(user_id,product_slug) DO UPDATE SET quantity=min(99, cart_items.quantity+excluded.quantity), updated_at=excluded.updated_at
+        """, [user.clone(), guest.clone()])
+    let _ = exec("DELETE FROM users WHERE id=? AND is_guest=1", [guest.clone()])
+}
+
+priv fn app_issue_session(user: str) -> str needs { Native } {
+    let token = "${random_id()}${random_id()}"
+    let now = app_now()
+    let _ = exec("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)", [digest(token), user.clone(), "${now + SESSION_MS}", "$now"])
+    token
+}
+
+priv fn app_auth(r: Request, req: http.Request, mode: str) -> Reply needs { Native } {
+    let username = field(r, "username")
+    let password = field(r, "password")
+    let prefix = app_form_prefix(field(r, "formPrefix"))
+    let target = app_redirect_target(field(r, "returnTo"), app_header(req, "Referer"))
+    let bucket = app_header(req, "X-Forwarded-For").split(",")[0].trim()
+    if bucket.is_empty() { bucket = "local" }
+    if app_rate_limited(bucket) {
+        return app_auth_error(r, mode, prefix, "Too many login attempts. Please try again later.")
+    }
+    let guest = if r.username.is_empty() { r.user.clone() } else { "" }
+    if mode == "signup" && !guest.is_empty() {
+        if !app_username_ok(username) {
+            return app_auth_error(r, mode, prefix, "Username must be 2–50 characters (letters, numbers, ., _, -).")
+        }
+        if password.len() < 8 || password.len() > 100 {
+            return app_auth_error(r, mode, prefix, "Password must be 8–100 characters.")
+        }
+        let name = username.trim()
+        if !rows("SELECT id FROM users WHERE username=? LIMIT 1", [name.clone()]).is_empty() {
+            return app_auth_error(r, mode, prefix, "Username already taken.")
+        }
+        let hash = app_hash(password)
+        if hash.is_empty() || !exec("UPDATE users SET username=?, password_hash=?, is_guest=0, tab_id=NULL WHERE id=? AND is_guest=1", [name, hash, guest.clone()]) {
+            return app_auth_error(r, mode, prefix, "Username already taken.")
+        }
+        return app_auth_ok(r, prefix, target, app_issue_session(guest))
+    }
+    if mode == "signup" {
+        if !app_username_ok(username) {
+            return app_auth_error(r, mode, prefix, "Username must be 2–50 characters (letters, numbers, ., _, -).")
+        }
+        if password.len() < 8 || password.len() > 100 {
+            return app_auth_error(r, mode, prefix, "Password must be 8–100 characters.")
+        }
+        let name = username.trim()
+        if !rows("SELECT id FROM users WHERE username=? LIMIT 1", [name.clone()]).is_empty() {
+            return app_auth_error(r, mode, prefix, "Username already taken.")
+        }
+        let hash = app_hash(password)
+        if hash.is_empty() || !exec("INSERT INTO users(username,password_hash,is_guest,tab_id) VALUES(?,?,0,NULL)", [name.clone(), hash]) {
+            return app_auth_error(r, mode, prefix, "Username already taken.")
+        }
+        let created = rows("SELECT id FROM users WHERE username=? LIMIT 1", [name])
+        if created.is_empty() { return app_auth_error(r, mode, prefix, "Username already taken.") }
+        let id = col(created[0], "id")
+        app_merge_guest(guest, id)
+        return app_auth_ok(r, prefix, target, app_issue_session(id))
+    }
+    let name = username.trim()
+    let found = rows("SELECT id, password_hash, is_guest FROM users WHERE username=? LIMIT 1", [name])
+    if found.is_empty() || col(found[0], "is_guest") == "1" || !Native.verify_password(password, col(found[0], "password_hash")) {
+        return app_auth_error(r, mode, prefix, "Invalid username or password.")
+    }
+    let id = col(found[0], "id")
+    app_merge_guest(guest, id)
+    app_auth_ok(r, prefix, target, app_issue_session(id))
+}
+
+priv fn app_logout(req: http.Request) -> Reply needs { Native } {
+    let token = app_cookie(req, "session")
+    if !token.is_empty() { let _ = exec("DELETE FROM sessions WHERE token_hash=?", [digest(token)]) }
+    Reply { status: 303, mime: "text/plain; charset=utf-8", body: "", cookie: app_cookie_header("session", "", true, 0), location: "/" }
+}
+
+priv fn app_search(r: Request) -> Reply needs { Native, http.SseHub } {
+    let q = param(r.query, "q").trim()
+    if q.is_empty() { q = app_signal(app_signals(r.method, r.query, r.body), "q").trim() }
+    let html = search_html(q)
+    let wire = datastar.patch_elements_str(html, datastar.PatchElementsOptions { mode: .Replace })
+    if publish(r, "search.dropdown", wire) { return text(204, "") }
+    if r.datastar { return sse(wire) }
+    text(204, "")
+}
+
+priv fn app_page(r: Request) -> Page needs { Native } {
+    if r.path == "/architecture" { return architecture_page(r) }
+    if r.path == "/analytics" { return analytics_page(r) }
+    if r.path == "/order" || r.path == "/order-history" || r.path == "/wishlist" { return commerce_page(r) }
+    catalog(r)
+}
+
+priv fn app_record_view(r: Request) needs { Native } {
+    if r.speculative || r.path == "/analytics" { return }
+    let next = analytics_lifetime() + 1
+    let _ = exec("INSERT OR REPLACE INTO meta(key,value) VALUES('page_views_total',?)", ["$next"])
+}
+
+priv fn app_static_name(path: str) -> str {
+    if path == "/favicon.ico" { return "favicon.svg" }
+    if path.starts_with("/") { return path[1..path.len()].clone() }
+    path.clone()
+}
+
+priv fn app_safe_static(name: str) -> bool {
+    if name.is_empty() || name.contains("..") || name.starts_with("/") { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b < 32 || b == 92 { return false }
+    }
+    true
+}
+
+priv fn app_cache(path: str) -> str {
+    if path.ends_with(".css") { return "public, max-age=60, must-revalidate" }
+    if path == "/og.png" || path == "/site.webmanifest" || path == "/theme.js" || path == "/mousedown-nav.js"
+        || path == "/analytics-globe.js" || path == "/wishlist-board.js" {
+        return "public, max-age=86400, stale-while-revalidate=604800"
+    }
+    "public, max-age=31536000, immutable"
+}
+
+priv fn app_static(req: http.Request, path: str) -> Option<http.Response> needs { std.sys.Fs } {
+    let name = app_static_name(path)
+    if !app_safe_static(name) { return .None }
+    let allowed = path == "/favicon.ico" || path.starts_with("/fonts/") || path.starts_with("/vendor/")
+        || name == "critical.css" || name == "styles.css" || name == "architecture.css" || name == "analytics.css"
+        || name == "wishlist.css" || name == "product.css" || name == "order.css" || name == "order-history.css"
+        || name == "catalog-list.css" || name == "datastar.js" || name == "datastar-intl.js" || name == "theme.js"
+        || name == "mousedown-nav.js" || name == "popover.min.js" || name == "placeholder.svg"
+        || name == "datastar-rocket-48.png" || name == "og.png" || name == "apple-touch-icon.png"
+        || name == "site.webmanifest" || name == "favicon.svg" || name == "analytics-globe.js"
+        || name == "wishlist-board.js"
+    if path.starts_with("/fonts/") {
+        allowed = name.starts_with("fonts/") && name.ends_with(".woff2") && !name[6..name.len()].contains("/")
+    }
+    if path.starts_with("/vendor/") {
+        allowed = name == "vendor/cobe.mjs" || name == "vendor/sortable.min.js"
+    }
+    if !allowed { return .None }
+    let accept = std.text.ascii_lower_str(app_header(req, "Accept-Encoding"))
+    let file = "public/$name"
+    let encoding = ""
+    if accept.contains("br") && (try { std.sys.Fs.exists("public/precompressed/$name.br")? } catch { std.sys.IoError { .. } => false }) {
+        file = "public/precompressed/$name.br"
+        encoding = "br"
+    } else if (accept.contains("gzip") || accept.contains("*")) && (try { std.sys.Fs.exists("public/precompressed/$name.gz")? } catch { std.sys.IoError { .. } => false }) {
+        file = "public/precompressed/$name.gz"
+        encoding = "gzip"
+    }
+    let .Ok(bytes) = try std.sys.Fs.read(file) else { return .None }
+    let mime = if name.ends_with(".js") || name.ends_with(".mjs") { "application/javascript; charset=utf-8" } else { std.mime.from_path(name) ?? "application/octet-stream" }
+    let response = http.Response.bytes(200, bytes).with_content_type(mime)
+        .with_header("Cache-Control", app_cache(path))
+        .with_header("X-Content-Type-Options", "nosniff")
+    if !encoding.is_empty() {
+        response = response.with_header("Content-Encoding", encoding).with_header("Vary", "Accept-Encoding")
+    }
+    if path.starts_with("/fonts/") { response = response.with_header("Access-Control-Allow-Origin", "*") }
+    .Some(response)
+}
+
+priv fn app_image(path: str, query: str) -> http.Response needs { Native, std.sys.Process, std.sys.Fs, std.sys.Env } {
+    if !path.starts_with("/img/") { return http.Response.text(404, "Not Found") }
+    let key = path[5..path.len()].clone()
+    let bytes = optimized_image(key, query)
+    if bytes.is_empty() {
+        return http.Response.status(302).with_header("Location", img("", 48, 65))
+    }
+    http.Response.bytes(200, bytes).with_content_type("image/webp")
+        .with_header("Cache-Control", "public, max-age=31536000, immutable")
+}
+
+priv fn app_ready() -> bool needs { Native } {
+    let found = rows("SELECT value FROM meta WHERE key='product_count'", [])
+    if !found.is_empty() { return (std.num.parse_u64(col(found[0], "value")) ?? 0) > 0 }
+    !rows("SELECT 1 AS ok FROM products LIMIT 1", []).is_empty()
+}
+
+priv fn app_perf(r: Request, req: http.Request) -> Reply needs { Native } {
+    let token = env("PERF_TOKEN").trim()
+    if env("NODE_ENV") == "production" && token.is_empty() { return text(404, "Not Found") }
+    if !token.is_empty() {
+        let bearer = app_header(req, "Authorization")
+        let query = param(r.query, "token")
+        let header_ok = bearer.starts_with("Bearer ") && bearer[7..bearer.len()].trim() == token
+        if query != token && !header_ok {
+            if query.is_empty() && bearer.is_empty() {
+                return text(401, "Unauthorized: use Authorization: Bearer <PERF_TOKEN> or /healthz/perf?token=<PERF_TOKEN>")
+            }
+            return text(401, "Unauthorized")
+        }
+    }
+    Reply { status: 200, mime: "application/json; charset=utf-8", body: "{}", cookie: "", location: "" }
+}
+
+priv fn app_reply(reply: Reply, cookies: Vec<str>, html: bool, nonce: str, architecture: bool) -> http.Response needs { Native } {
+    let status = reply.status.to_u16()
+    let response = if reply.body.is_empty() && (status == 204 || status == 303) {
+        http.Response.empty(status)
+    } else {
+        http.Response.text(status, reply.body.clone()).with_content_type(reply.mime)
+    }
+    if !reply.location.is_empty() { response = response.with_header("Location", reply.location) }
+    if !reply.cookie.is_empty() { response = response.with_added_header("Set-Cookie", reply.cookie) }
+    for cookie in cookies { response = response.with_added_header("Set-Cookie", cookie) }
+    response = response.with_header("X-Content-Type-Options", "nosniff")
+        .with_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        .with_header("X-Frame-Options", "SAMEORIGIN")
+    if html {
+        response = response.with_header("Cache-Control", "private, no-cache")
+            .with_header("Content-Security-Policy", app_csp(nonce, architecture))
+    }
+    if status == 200 && reply.mime.starts_with("text/plain") && reply.body == "ok" {
+        response = response.with_header("Cache-Control", "no-store")
+    }
+    response
+}
+
+priv fn app_dispatch(r: Request, req: http.Request) -> Reply needs { Native, http.SseHub } {
+    if r.path == "/healthz" { return text(200, "ok") }
+    if r.path == "/healthz/ready" {
+        if app_ready() { return text(200, "ok") }
+        return text(503, "catalog not ready")
+    }
+    if r.path == "/healthz/perf" { return app_perf(r, req) }
+    if r.method == "GET" && r.path == "/api/search" { return app_search(r) }
+    if r.method == "POST" && r.path == "/api/pageview" { return pageview(r) }
+    if r.method == "POST" && (r.path == "/auth/login" || r.path == "/auth/signup") {
+        return app_auth(r, req, if r.path.ends_with("/signup") { "signup" } else { "login" })
+    }
+    if r.method == "POST" && r.path == "/auth/logout" { return app_logout(req) }
+    if r.path.starts_with("/api/") { return commerce_api(r) }
+    if r.method == "GET" || r.method == "HEAD" {
+        let page = app_page(r)
+        if page.status == 200 { app_record_view(r); presence(r) }
+        return Reply { status: page.status, mime: "text/html; charset=utf-8", body: layout(r, page), cookie: "", location: "" }
+    }
+    text(404, "Not Found")
+}
+
+priv fn boot() -> bool needs { Native, std.sys.Fs, std.sys.Stdio } {
+    let db = env("DATABASE_PATH")
+    let path = if db.is_empty() { "data/starmaster.db" } else { db }
+    if (try std.path.parent(path)) is .Ok(parent) {
+        if (try std.sys.Fs.make_dir_all(parent)).is_err() { return false }
+    }
+    let schema = std.sys.Fs.read_text("schema.sql") catch {
+        std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("schema read failed: $path ($kind)"); return false },
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("schema is not UTF-8"); return false },
+    }
+    if schema.is_empty() || !exec(schema, []) { return false }
+    if !exec("""
+        CREATE TABLE IF NOT EXISTS presence (
+          tab_id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          lat REAL NOT NULL,
+          lng REAL NOT NULL,
+          last_seen INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS auth_attempts (
+          bucket TEXT NOT NULL,
+          at INTEGER NOT NULL
+        );
+        """, []) { return false }
+    let now = app_now()
+    let _ = exec("DELETE FROM sessions WHERE expires_at < ?", ["$now"])
+    let _ = exec("DELETE FROM users WHERE is_guest=1 AND last_seen_at < ?", ["${now - SESSION_MS}"])
+    true
+}
+
+layer App: http.Exchange needs { Native, http.SseHub, std.sys.Fs, std.sys.Process, std.sys.Env } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add_stream(.Get, "/live", 1)?
+        b.add_stream(.Get, "/analytics/stream", 2)?
+        b.add(.Get, "/", 3)?
+        b.add(.Head, "/", 4)?
+        b.add(.Get, "/*path", 5)?
+        b.add(.Head, "/*path", 6)?
+        b.add(.Post, "/*path", 7)?
+    }
+    fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        if req.body_bytes().len() > BODY_LIMIT {
+            return .Reply(http.Response.text(413, "Request body too large"))
+        }
+        if !app_same_origin(req) {
+            return .Reply(http.Response.text(403, "Forbidden"))
+        }
+        let method = req.method().name()
+        let path = app_bytes(req.path())
+        let query = app_bytes(req.query())
+        let body = app_bytes(req.body_bytes())
+        if method == "GET" || method == "HEAD" {
+            if app_static(req, path) is .Some(static_response) { return .Reply(static_response) }
+            if path.starts_with("/img/") { return .Reply(app_image(path, query)) }
+        }
+        let html = method == "GET" || method == "HEAD"
+        let identified = app_identify(req, if method == "HEAD" { "GET" } else { method }, path, query, body, html && !path.starts_with("/api/") && path != "/live" && path != "/healthz" && !path.starts_with("/healthz/"))
+        let r = identified.0
+        if path == "/live" || path == "/analytics/stream" { return stream(meta.conn_id, r) }
+        let reply = app_dispatch(r, req)
+        .Reply(app_reply(reply, identified.1, html && reply.mime.starts_with("text/html"), r.nonce, path == "/architecture"))
+    }
+}
+
+pub fn main() -> u8 {
+    try { provide { std.sys.Host, Native, http.SseHub.Memory(http.SseHubConfig {}), http.WorkerLane.None, http.PipeLane.None, App, Events } {
+        let args = std.os.args()
+        if args.len() > 0 {
+            if args[0] == "seed" {
+                if !boot() { return 1 }
+                return seed()
+            }
+            if args[0] == "warm" {
+                if !boot() { return 1 }
+                return warm_images(false)
+            }
+            if args[0] == "mirror" {
+                if !boot() { return 1 }
+                return warm_images(true)
+            }
+        }
+        if !boot() {
+            std.sys.Stdio.eprintln("failed to initialize database")
+            return 1
+        }
+        let port = std.num.parse_u64(env("PORT")) ?? 3344
+        std.sys.Stdio.eprintln("StarMaster listening on http://localhost:$port")
+        http.serve_exchange(port.to_u16(), http.ServeOptions { addr: http.ANY_ADDR, tick_ms: .Some(1000) }) catch {
+            _ => {
+                std.sys.Stdio.eprintln("server stopped")
+                return 1
+            }
+        }
+        0
+    } } catch { std.sys.IoError { .. } => 1 }
+}

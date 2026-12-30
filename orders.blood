@@ -1,0 +1,263 @@
+namespace starmaster
+
+// Snapshot prices and product details from the same locked cart. The identifier
+// comes from this insertion, never from a separate "latest order" query.
+priv fn orders_checkout(user: str) -> str needs { Native } {
+    if !exec("BEGIN IMMEDIATE", []) { return "Order failed" }
+    if commerce_count(user) == 0 {
+        let _ = exec("ROLLBACK", [])
+        return "Cart is empty"
+    }
+    let inserted = rows("""
+        INSERT INTO orders(po_number,user_id,total_cents)
+        SELECT 'PO-' || strftime('%Y%m%d','now','localtime') || '-' || upper(substr(?,1,4)),
+               c.user_id,SUM(CAST(round(p.price*100) AS INTEGER)*c.quantity)
+        FROM cart_items c JOIN products p ON p.slug=c.product_slug
+        WHERE c.user_id=? GROUP BY c.user_id
+        RETURNING id
+        """, [random_id(), user.clone()])
+    if inserted.is_empty() {
+        let _ = exec("ROLLBACK", [])
+        return "Failed to create order"
+    }
+    let saved = exec("""
+        INSERT INTO order_items(order_id,product_slug,product_name,category_slug,subcategory_slug,image_url,unit_price_cents,quantity)
+        SELECT ?,p.slug,p.name,COALESCE(p.category_slug,''),p.subcategory_slug,p.image_url,
+               CAST(round(p.price*100) AS INTEGER),c.quantity
+        FROM cart_items c JOIN products p ON p.slug=c.product_slug
+        WHERE c.user_id=? ORDER BY c.updated_at DESC
+        """, [col(inserted[0], "id"), user.clone()])
+    if !commerce_finish(saved && exec("DELETE FROM cart_items WHERE user_id=?", [user.clone()])) {
+        return "Order failed"
+    }
+    ""
+}
+
+priv fn orders_recent(user: str) -> bool needs { Native } {
+    !rows("""
+        SELECT id FROM orders WHERE user_id=?
+        AND (julianday('now')-julianday(created_at))*86400 <= 15
+        ORDER BY id DESC LIMIT 1
+        """, [user.clone()]).is_empty()
+}
+
+priv fn orders_toast(message: str) -> str {
+    let success = message.is_empty()
+    let role = if success { "status" } else { "alert" }
+    let live = if success { "polite" } else { "assertive" }
+    let body = if success {
+        r#"Order placed. <a href="/order-history">View order history</a>"#
+    } else if message == "Cart is empty" {
+        "Your cart is empty."
+    } else {
+        esc(message)
+    }
+    """
+    <div id="toast-container"><div id="toast" data-init__delay.4000ms="el.remove()" style="--toast-duration: 4000ms" class="toast" role="$role" aria-live="$live">$body</div></div>
+    """
+}
+
+priv fn orders_redirect(path: str) -> Reply {
+    Reply { status: 303, location: path.clone(), cookie: "", mime: "text/plain; charset=utf-8", body: "" }
+}
+
+priv fn orders_place(r: Request) -> Reply needs { Native, http.SseHub } {
+    if r.username.is_empty() { return orders_redirect("/order") }
+    let message = orders_checkout(r.user)
+    if !r.datastar && !message.is_empty() {
+        let body = """
+            <!doctype html><html><body><p>${esc(message)}</p><a href="/order">Back to cart</a></body></html>
+            """
+        return Reply { status: 400, body, cookie: "", location: "", mime: "text/html; charset=utf-8" }
+    }
+    if message == "Cart is empty" && orders_recent(r.user) { message = "" }
+    let lines = if message.is_empty() { [] } else { commerce_lines(r.user) }
+    let count: u64 = 0
+    for item in lines { count += commerce_num(item, "quantity") }
+    let toast = commerce_replace(orders_toast(message))
+    let cart = commerce_replace(commerce_cart_region(r, lines, true))
+    let badges = commerce_replace(commerce_badges(count, true))
+    if message.is_empty() {
+        let _ = publish(r, "cart.badge", "$badges$toast$cart")
+        let _ = publish(r, "cart.lines", cart)
+        let _ = publish(r, "orders.history", datastar.patch_elements_str(orders_history(r.user, 0, false)))
+    }
+    // Return these directly too: some mobile clients miss the live update.
+    if r.datastar { return sse("$toast$cart$badges") }
+    orders_redirect("/order-history")
+}
+
+priv fn orders_line(item: Map<str,str>) -> str needs { Native } {
+    let src = esc(img(col(item, "image_url"), 96, 80))
+    let name = esc(col(item, "product_name"))
+    let quantity = commerce_num(item, "quantity")
+    let unit = commerce_num(item, "unit_price_cents")
+    """
+    <article class="history-order-line">
+      <a href="${commerce_href(item)}" class="history-order-product">
+        <img src="$src" alt="" width="72" height="72" loading="lazy" decoding="async" />
+        <div class="history-order-copy"><h3 class="history-order-name">$name</h3></div>
+      </a>
+      <dl class="history-order-meta history-order-meta--line">
+        <div class="history-order-meta-item"><dt>Qty</dt><dd>$quantity</dd></div>
+        <div class="history-order-meta-item"><dt>Line total</dt>
+          <dd><span class="strong">${commerce_amount(unit * quantity)}</span>
+              <span class="muted history-order-unit">@ ${commerce_amount(unit)}</span></dd>
+        </div>
+      </dl>
+    </article>
+    """
+}
+
+priv fn orders_group(item: Map<str,str>, lines: str, count: u64, total: u64) -> str {
+    let id = esc(col(item, "order_id"))
+    let po = esc(col(item, "po_number"))
+    let iso = esc(col(item, "iso"))
+    let noun = if count == 1 { "item" } else { "items" }
+    let sep = r#"<span class="history-order-group-sep" aria-hidden="true">·</span>"#
+    """
+    <details class="history-order-disclosure">
+      <summary class="history-order-disclosure-summary">
+        <span class="history-order-disclosure-chevron icon-end" aria-hidden="true"></span>
+        <span class="history-order-disclosure-copy">
+          <span class="history-order-group-title">
+            <time datetime="$iso" data-text="@intl('datetime', new Date('$iso'), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })"></time>
+          </span>
+          <span class="history-order-group-details muted">
+            Order #$id $sep PO <span class="strong">$po</span> $sep $count $noun $sep <span class="strong">${commerce_amount(total)}</span>
+          </span>
+        </span>
+      </summary>
+      <div class="history-group-lines">$lines</div>
+    </details>
+    """
+}
+
+priv fn orders_groups(user: str, offset: u64) -> str needs { Native } {
+    let items = rows("""
+        WITH selected AS (
+          SELECT id,po_number,created_at FROM orders WHERE user_id=?
+          ORDER BY created_at DESC,id DESC LIMIT 5 OFFSET ?
+        )
+        SELECT oi.order_id,oi.product_slug AS slug,oi.product_name,oi.category_slug,oi.subcategory_slug,
+               oi.image_url,oi.unit_price_cents,oi.quantity,o.po_number,strftime('%Y-%m-%dT%H:%M:%SZ',o.created_at) AS iso
+        FROM selected o JOIN order_items oi ON oi.order_id=o.id
+        ORDER BY o.created_at DESC,o.id DESC,oi.id ASC
+        """, [user.clone(), "$offset"])
+    let result = ""
+    let i: u64 = 0
+    while i < items.len() {
+        let start = i
+        let id = col(items[start], "order_id")
+        let lines = ""
+        let total: u64 = 0
+        while i < items.len() && col(items[i], "order_id") == id {
+            lines.push(orders_line(items[i]))
+            total += commerce_num(items[i], "quantity") * commerce_num(items[i], "unit_price_cents")
+            i += 1
+        }
+        result.push(orders_group(items[start], lines, i - start, total))
+    }
+    result
+}
+
+priv fn orders_pager(total: u64, offset: u64) -> str {
+    let prev = if offset > 5 { offset - 5 } else { 0 }
+    let next = offset + 5
+    let back = if offset == 0 { "disabled" } else {
+        "data-on:click=\"$$orders.offset = $prev; @get('/api/orders/history')\""
+    }
+    let forward = if next >= total { "disabled" } else {
+        "data-on:click=\"$$orders.offset = $next; @get('/api/orders/history')\""
+    }
+    """
+    <nav class="history-pager" aria-label="Order history pagination">
+      <div class="history-pager-bar">
+        <button type="button" class="history-pager-nav history-pager-nav--prev icon-start" aria-label="Previous page" $back>Prev</button>
+        <div class="history-pager-center">
+          <p class="history-pager-status muted">Page <span class="strong">${offset / 5 + 1}</span> of ${(total + 4) / 5}</p>
+        </div>
+        <button type="button" class="history-pager-nav history-pager-nav--next icon-end" aria-label="Next page" $forward>Next</button>
+      </div>
+    </nav>
+    """
+}
+
+priv fn orders_history(user: str, requested: u64, full: bool) -> str needs { Native } {
+    let counts = rows("SELECT COUNT(*) AS n,printf('%,d',COUNT(*)) AS display FROM orders WHERE user_id=?", [user.clone()])
+    let total = if counts.is_empty() { 0 } else { commerce_num(counts[0], "n") }
+    let max_offset = if total == 0 { 0 } else { (total - 1) / 5 * 5 }
+    let offset = std.num.min(requested, max_offset)
+    let caption = "Your placed orders will show up here."
+    let content = """
+        <div class="empty-cart" role="status">
+          <p class="accent">No orders yet</p>
+          <p class="muted">When you place an order from the cart, it will appear here.</p>
+          <p class="history-empty-cta"><a href="/order" class="btn-outline" data-no-prefetch>Go to cart</a></p>
+        </div>
+        """
+    if total != 0 {
+        let noun = if total == 1 { "order" } else { "orders" }
+        let number = col(counts[0], "display")
+        caption = "$number previous $noun"
+        content = """
+            <section class="history-orders" aria-label="Order history">
+              <div class="history-list">${orders_groups(user, offset)}</div>
+            </section>${orders_pager(total, offset)}
+            """
+    }
+    let lede = "<p id=\"order-history-lede\" class=\"page-lede muted\">$caption</p>"
+    let history = "<div id=\"order-history-region\">$content</div>"
+    if !full { return "$lede$history" }
+    """
+    <div class="order-page" data-signals="{orders: {offset: $offset, pageSize: 5}}">
+      <div class="page-heading"><h1 id="main-heading" tabindex="-1">Orders</h1>$lede</div>
+      $history
+    </div>
+    """
+}
+
+priv fn orders_page(r: Request) -> Page needs { Native } {
+    let body = ""
+    if r.username.is_empty() {
+        let login = commerce_login("history", "Log in to view order history")
+        body = """
+            <div class="order-page">
+              <div class="page-heading">
+                <h1 id="main-heading" tabindex="-1">Orders</h1>
+                <p class="page-lede muted">Sign in to see past purchases and PO numbers.</p>
+              </div>
+              <div class="history-login summary-box">$login</div>
+            </div>
+            """
+    } else {
+        let page = std.num.parse_u64(param(r.query, "page").trim()) ?? 1
+        let offset = if page > 1 { std.num.min(page - 1, std.u64.MAX / 5) * 5 } else { 0 }
+        body = orders_history(r.user, offset, true)
+    }
+    Page { title: "Orders", profile: "history", body, status: 200, description: "View your past orders and purchase history on StarMaster." }
+}
+
+priv fn orders_offset(signals: str) -> u64 fails { std.json.Bad } {
+    let data = std.json.Cursor.new(signals)
+    let value = if data.get_field("orders")? is .Some(bag) {
+        bag.field("offset")?
+    } else {
+        data.field("ordersOffset")?
+    }
+    value.as_u64() ?? (std.num.parse_u64(value.as_str()?) ?? 0)
+}
+
+priv fn orders_history_api(r: Request) -> Reply needs { Native } {
+    if r.username.is_empty() { return text(401, "Unauthorized") }
+    if !r.datastar { return text(400, "Bad Request") }
+    let signals = param(r.query, "datastar")
+    let offset = orders_offset(if signals.is_empty() { r.body } else { signals }) ?? 0
+    let html = orders_history(r.user, offset, false)
+    let split = html.find("id=\"order-history-region\"") ?? 0
+    let lede = if split == 0 { html.clone() } else { html[0..split - 5].clone() }
+    let history_html = if split == 0 { "" } else { html[split - 5..html.len()].clone() }
+    let wire = datastar.patch_elements_str(lede)
+    if !history_html.is_empty() { wire.push(datastar.patch_elements_str(history_html)) }
+    sse(wire)
+}

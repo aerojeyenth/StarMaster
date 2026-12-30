@@ -1,0 +1,352 @@
+namespace starmaster
+
+priv const ANALYTICS_PRESENCE_MS: u64 = 45_000
+
+priv fn analytics_now() -> u64 needs { Native } {
+    let found = rows("SELECT CAST(unixepoch('subsec')*1000 AS INTEGER) AS n", [])
+    if found.is_empty() { 0 } else { std.num.parse_u64(col(found[0], "n")) ?? 0 }
+}
+
+@overflow(wrap)
+priv fn analytics_hash(tab: str) -> u64 {
+    let h: u64 = 2166136261
+    for i in 0..tab.len() {
+        h = h ^ tab.byte(i).to_u64()
+        h = h * 16777619
+    }
+    h
+}
+
+priv fn analytics_geo(tab: str) -> (str, str, str) {
+    let hubs: Vec<(str, f64, f64)> = [
+        ("Dublin", 53.3498, -6.2603),
+        ("London", 51.5074, -0.1278),
+        ("Paris", 48.8566, 2.3522),
+        ("New York", 40.7128, -74.006),
+        ("Tokyo", 35.6762, 139.6503),
+        ("Singapore", 1.3521, 103.8198),
+        ("Sydney", -33.8688, 151.2093),
+        ("Mumbai", 19.076, 72.8777),
+        ("São Paulo", -23.5505, -46.6333),
+        ("Berlin", 52.52, 13.405),
+        ("Dubai", 25.2048, 55.2708),
+    ]
+    let h = analytics_hash(tab)
+    let hub = hubs[h % hubs.len()]
+    let jitter_lat = ((h % 1000).to_f64() - 500.0) / 5000.0
+    let jitter_lng = (((h / 1024) % 1000).to_f64() - 500.0) / 5000.0
+    (hub.0.clone(), "${hub.1 + jitter_lat}", "${hub.2 + jitter_lng}")
+}
+
+fn presence(r: Request) needs { Native } {
+    if r.tab.len() != 32 { return }
+    let geo = analytics_geo(r.tab)
+    let _ = exec("""
+        INSERT INTO presence(tab_id,label,lat,lng,last_seen) VALUES(?,?,?,?,?)
+        ON CONFLICT(tab_id) DO UPDATE SET last_seen=excluded.last_seen
+        """, [r.tab.clone(), geo.0, geo.1, geo.2, "${analytics_now()}"])
+}
+
+priv fn analytics_prune() needs { Native } {
+    let cutoff = analytics_now() - ANALYTICS_PRESENCE_MS
+    let _ = exec("DELETE FROM presence WHERE last_seen < ?", ["$cutoff"])
+}
+
+priv fn analytics_count(sql: str) -> u64 needs { Native } {
+    let found = rows(sql, [])
+    if found.is_empty() { 0 } else { std.num.parse_u64(col(found[0], "n")) ?? 0 }
+}
+
+priv fn analytics_lifetime() -> u64 needs { Native } {
+    let found = rows("SELECT value FROM meta WHERE key='page_views_total'", [])
+    if found.is_empty() { 0 } else { std.num.parse_u64(col(found[0], "value")) ?? 0 }
+}
+
+fn pageview(_r: Request) -> Reply needs { Native } {
+    let next = analytics_lifetime() + 1
+    let _ = exec("INSERT OR REPLACE INTO meta(key,value) VALUES('page_views_total',?)", ["$next"])
+    text(204, "")
+}
+
+priv fn analytics_cores() -> u64 needs { std.sys.Fs } {
+    let info = std.sys.Fs.read_text("/proc/cpuinfo") catch {
+        std.sys.IoError { .. } => "processor",
+        std.Malformed { .. } => "processor",
+    }
+    let cores: u64 = 0
+    for line in info.lines() {
+        if line.starts_with("processor") { cores = cores + 1 }
+    }
+    if cores == 0 { 1 } else { cores }
+}
+
+priv fn analytics_host() -> (str, str, str, str) needs { Native, std.sys.Fs } {
+    let load = std.sys.Fs.read_text("/proc/loadavg") catch {
+        std.sys.IoError { .. } => "0",
+        std.Malformed { .. } => "0",
+    }
+    let first = if load.is_empty() { "0" } else {
+        let parts = load.split(" ")
+        if parts.is_empty() { "0" } else { parts[0].clone() }
+    }
+    let load1 = std.num.parse_f64(first) ?? 0.0
+    let cores = analytics_cores().to_f64()
+    let pct = ((load1 / cores) * 1000.0).round() / 10.0
+    let mem = std.sys.Fs.read_text("/proc/meminfo") catch {
+        std.sys.IoError { .. } => "MemTotal: 0 kB\nMemAvailable: 0 kB",
+        std.Malformed { .. } => "MemTotal: 0 kB\nMemAvailable: 0 kB",
+    }
+    let total: u64 = 0
+    let avail: u64 = 0
+    for line in mem.lines() {
+        if line.starts_with("MemTotal:") {
+            total = std.num.parse_u64(line.replace("MemTotal:", "").replace("kB", "").trim()) ?? 0
+        }
+        if line.starts_with("MemAvailable:") {
+            avail = std.num.parse_u64(line.replace("MemAvailable:", "").replace("kB", "").trim()) ?? 0
+        }
+    }
+    let used = if total > avail { total - avail } else { 0 }
+    let used_mb = used / 1024
+    let total_mb = total / 1024
+    let used_pct = if total_mb == 0 { 0.0 } else { ((used_mb.to_f64() / total_mb.to_f64()) * 1000.0).round() / 10.0 }
+    ("$pct", "$used_mb", "$total_mb", "$used_pct")
+}
+
+priv fn analytics_viewers() -> Vec<Map<str,str>> needs { Native } {
+    analytics_prune()
+    rows("SELECT tab_id, label, lat, lng FROM presence ORDER BY last_seen DESC", [])
+}
+
+priv fn analytics_viewer_json(viewers: Vec<Map<str,str>>) -> str {
+    let json = "["
+    for i in 0..viewers.len() {
+        if i > 0 { json.push(",") }
+        let v = viewers[i]
+        json.push("""
+            {"tabId":${std.json.encode(col(v,"tab_id"))},"label":${std.json.encode(col(v,"label"))},"lat":${col(v,"lat")},"lng":${col(v,"lng")}}
+            """)
+    }
+    json.push("]")
+    json
+}
+
+priv fn analytics_viewer_list(viewers: Vec<Map<str,str>>) -> str {
+    let items = if viewers.is_empty() {
+        r#"<li class="analytics-viewer-empty">No recent HTML pageviews in the last 45s</li>"#
+    } else { "" }
+    for v in viewers {
+        let tab = col(v, "tab_id")
+        let short = if tab.len() > 8 { tab[0..8].clone() } else { tab }
+        items.push("""
+            <li class="analytics-viewer-row">
+              <span class="analytics-viewer-label">${esc(col(v,"label"))}</span>
+              <span class="analytics-viewer-tab">${esc(short)}…</span>
+            </li>
+            """)
+    }
+    """
+    <ul id="analytics-viewer-list" class="analytics-viewer-list analytics-viewer-list--playground">$items</ul>
+    """
+}
+
+priv fn analytics_kpis(viewers: u64, views: u64, users: u64, cpu: str, used: str, total: str, sse: u64) -> Vec<str> {
+    [
+        "<p id=\"analytics-kpi-viewers\" class=\"analytics-metric-value\">$viewers</p>",
+        "<p id=\"analytics-kpi-pageviews\" class=\"analytics-metric-value\">$views</p>",
+        "<p id=\"analytics-kpi-registered\" class=\"analytics-metric-value\">$users</p>",
+        "<p id=\"analytics-kpi-cpu\" class=\"analytics-metric-value\">$cpu<span class=\"analytics-metric-unit\">%</span></p>",
+        "<p id=\"analytics-kpi-memory\" class=\"analytics-metric-value\">$used MB<span class=\"analytics-metric-unit\"> / $total MB</span></p>",
+        "<p id=\"analytics-kpi-sse\" class=\"analytics-metric-value\">$sse</p>",
+    ]
+}
+
+priv fn analytics_spark(id: str, title: str, value: str, unit: str) -> str {
+    """
+    <div id="$id" class="analytics-chart-card" role="img" aria-label="${esc(title)}">
+      <div class="analytics-chart-head">
+        <span class="analytics-chart-label">${esc(title)}</span>
+        <span class="analytics-chart-value">$value${esc(unit)}</span>
+      </div>
+      <div class="analytics-chart-canvas">
+        <svg class="analytics-chart-svg" viewBox="0 0 240 48" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="analytics-spark-grad-$id" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--accent1)" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="var(--accent1)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+    </div>
+    """
+}
+
+priv fn analytics_perf_table() -> str {
+    """
+    <div id="analytics-perf-table-wrap" class="analytics-perf-wrap">
+      <table class="analytics-perf-table">
+        <caption class="visually-hidden">In-process latency percentiles</caption>
+        <thead>
+          <tr><th scope="col">Metric</th><th scope="col">n</th><th scope="col">p50</th><th scope="col">p90</th><th scope="col">p99</th></tr>
+        </thead>
+        <tbody id="analytics-perf-tbody">
+          <tr><th scope="row">Page HTML</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">API</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">Static</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">Images</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">DB query</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+          <tr><th scope="row">SSE initial</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    """
+}
+
+fn analytics_wire() -> str needs { Native, http.SseHub, std.sys.Fs } {
+    let viewers = analytics_viewers()
+    let views = analytics_lifetime()
+    let users = analytics_count("SELECT COUNT(*) AS n FROM users WHERE is_guest=0")
+    let host = analytics_host()
+    let sse = http.SseHub.subscriber_count("analytics")
+    let json = analytics_viewer_json(viewers)
+    let signals = """
+        {"analytics_page_views":$views,"analytics_registered_users":$users,"analytics_active_viewers":${viewers.len()},"analytics_cpu_load":${host.0},"analytics_machine_used_pct":${host.3},"analytics_machine_used_mb":${host.1},"analytics_machine_total_mb":${host.2},"analytics_heap_mb":0,"analytics_cart_sse":$sse,"analytics_stream_clients":$sse,"_analytics_viewers_json":${std.json.encode(json)},"analytics_stream_status":"live"}
+        """
+    let patches = analytics_kpis(viewers.len(), views, users, host.0, host.1, host.2, sse)
+    patches.push(analytics_spark("analytics-sparkline-page", "HTTP page p50", "0", " ms"))
+    patches.push(analytics_spark("analytics-sparkline-memory", "Host RAM used", host.3, "%"))
+    patches.push(analytics_spark("analytics-sparkline-sse", "SSE connections", "$sse", ""))
+    patches.push(analytics_perf_table())
+    patches.push(analytics_viewer_list(viewers))
+    patches.push("<script type=\"application/json\" id=\"analytics-viewers-json\">$json</script>")
+    let wire = datastar.patch_signals_str(signals)
+    for patch in patches {
+        wire.push(datastar.patch_elements_str(patch))
+    }
+    wire
+}
+
+fn analytics_page(r: Request) -> Page needs { Native } {
+    let viewers = analytics_viewers()
+    let views = analytics_lifetime()
+    let users = analytics_count("SELECT COUNT(*) AS n FROM users WHERE is_guest=0")
+    let json = analytics_viewer_json(viewers)
+    let nonce = esc(r.nonce)
+    let body = """
+        <div id="analytics-dashboard" class="analytics-page" data-init="@get('/analytics/stream')"
+          data-signals:analytics_page_views="$views"
+          data-signals:analytics_registered_users="$users"
+          data-signals:analytics_active_viewers="${viewers.len()}"
+          data-signals:_analytics_viewers_json="'${json.replace("\\", "\\\\").replace("'", "\\'")}'"
+          data-signals:analytics_stream_status="'connecting'"
+          data-on:datastar-fetch="const d=evt.detail; if (d.el?.id !== 'analytics-dashboard') return; if (d.type === 'retrying') $$analytics_stream_status = 'reconnecting'; else if (d.type === 'retries-failed' || d.type === 'error') $$analytics_stream_status = 'offline'; else if (d.type === 'started') $$analytics_stream_status = 'connecting';"
+          data-on:offline__window="$$analytics_stream_status = 'offline'">"
+          <header class="analytics-hero">
+            <div class="analytics-hero-copy">
+              <p class="analytics-eyebrow">Operations</p>
+              <div class="analytics-hero-title-row">
+                <h1 id="main-heading" tabindex="-1">Live analytics</h1>
+                <div id="analytics-stream-status" class="analytics-status analytics-status--connecting" role="status" aria-live="polite"
+                  data-class:analytics-status--live="$$analytics_stream_status === 'live'"
+                  data-class:analytics-status--reconnecting="$$analytics_stream_status === 'reconnecting'"
+                  data-class:analytics-status--offline="$$analytics_stream_status === 'offline'"
+                  data-class:analytics-status--connecting="$$analytics_stream_status === 'connecting'">
+                  <span class="analytics-status-dot" aria-hidden="true"></span>
+                  <span class="analytics-status-label" data-text="$$analytics_stream_status === 'live' ? 'Streaming' : $$analytics_stream_status === 'reconnecting' ? 'Reconnecting…' : $$analytics_stream_status === 'offline' ? 'Offline' : 'Connecting…'">Connecting…</span>
+                </div>
+              </div>
+              <p class="analytics-hero-lede">
+                Single-process health, traffic, and latency from an in-memory feed. Every dashboard tab
+                shares one <code>/analytics/stream</code> channel—patches arrive every few seconds.
+              </p>
+            </div>
+          </header>
+          <section class="analytics-metrics analytics-metrics--strip" aria-label="Key metrics">
+            <article class="analytics-metric analytics-metric--lead">
+              <span class="analytics-metric-kicker">Audience</span>
+              <h2 class="analytics-metric-title">Active viewers</h2>
+              <p class="analytics-metric-hint">Distinct <code>tab_id</code> cookies active in the last 45s (page loads + live SSE)</p>
+              <p id="analytics-kpi-viewers" class="analytics-metric-value">${viewers.len()}</p>
+            </article>
+            <article class="analytics-metric analytics-metric--lead">
+              <span class="analytics-metric-kicker">Traffic</span>
+              <h2 class="analytics-metric-title">Total views</h2>
+              <p class="analytics-metric-hint">All-time page loads (excludes /analytics and unused prefetches)</p>
+              <p id="analytics-kpi-pageviews" class="analytics-metric-value">$views</p>
+            </article>
+            <article class="analytics-metric analytics-metric--lead">
+              <span class="analytics-metric-kicker">Accounts</span>
+              <h2 class="analytics-metric-title">Registered users</h2>
+              <p class="analytics-metric-hint">Accounts with password (non-guest)</p>
+              <p id="analytics-kpi-registered" class="analytics-metric-value">$users</p>
+            </article>
+            <article class="analytics-metric">
+              <span class="analytics-metric-kicker">Compute</span>
+              <h2 class="analytics-metric-title">CPU load</h2>
+              <p class="analytics-metric-hint">1-minute system load, normalized per core</p>
+              <p id="analytics-kpi-cpu" class="analytics-metric-value">—</p>
+            </article>
+            <article class="analytics-metric">
+              <span class="analytics-metric-kicker">Memory</span>
+              <h2 class="analytics-metric-title">Host RAM</h2>
+              <p class="analytics-metric-hint">Used / total system memory</p>
+              <p id="analytics-kpi-memory" class="analytics-metric-value">—</p>
+            </article>
+            <article class="analytics-metric">
+              <span class="analytics-metric-kicker">Realtime</span>
+              <h2 class="analytics-metric-title">SSE connections</h2>
+              <p class="analytics-metric-hint">Cart live + dashboard</p>
+              <p id="analytics-kpi-sse" class="analytics-metric-value">—</p>
+            </article>
+          </section>
+          <div class="analytics-bento">
+            <section class="analytics-panel analytics-panel--charts" aria-labelledby="analytics-charts-heading">
+              <div class="analytics-panel-head"><div>
+                <h2 id="analytics-charts-heading">Trends</h2>
+                <p class="analytics-panel-desc">Rolling sparklines from the same buffers as health checks.</p>
+              </div></div>
+              <div class="analytics-chart-grid" aria-label="Live charts">
+                ${analytics_spark("analytics-sparkline-page", "HTTP page p50", "—", "")}
+                ${analytics_spark("analytics-sparkline-memory", "Host RAM used", "—", "")}
+                ${analytics_spark("analytics-sparkline-sse", "SSE connections", "—", "")}
+              </div>
+            </section>
+            <section class="analytics-playground" aria-labelledby="analytics-globe-heading">
+              <header class="analytics-playground-intro">
+                <p class="analytics-playground-eyebrow">Presence</p>
+                <h2 id="analytics-globe-heading">Live map</h2>
+                <p class="analytics-playground-lede">
+                  Baseline hubs and arcs into Dublin are server-driven mocks, not real locations. Live
+                  × counts reflect active tabs in the last 45s; each tab’s city is assigned
+                  deterministically from its id on the server.
+                </p>
+              </header>
+              <div class="analytics-globe-split">
+                <div class="analytics-playground-stage">
+                  <button type="button" class="analytics-globe-btn analytics-globe-reset" data-globe-zoom="reset" aria-label="Reset globe view">Reset</button>
+                  <div class="analytics-globe-glow"><div class="analytics-globe-shell">
+                    <canvas id="analytics-globe" width="512" height="512" aria-label="Interactive globe. Drag to rotate or scroll to zoom." role="img"></canvas>
+                  </div></div>
+                </div>
+                <aside class="analytics-viewers-panel" aria-labelledby="analytics-viewers-heading">
+                  <h3 id="analytics-viewers-heading" class="analytics-viewers-panel-title">Viewers</h3>
+                  <p class="analytics-viewers-panel-desc">Active HTML sessions in the last 45s; city names are server mocks keyed by tab id, not geolocation.</p>
+                  ${analytics_viewer_list(viewers)}
+                </aside>
+              </div>
+              <script type="application/json" id="analytics-viewers-json">$json</script>
+            </section>
+            <section class="analytics-panel analytics-panel--latency" aria-labelledby="analytics-perf-heading">
+              <div class="analytics-panel-head"><div>
+                <h2 id="analytics-perf-heading">Latency percentiles</h2>
+                <p class="analytics-panel-desc">In-process histograms; mirrors <code>/healthz/perf</code>.</p>
+              </div></div>
+              ${analytics_perf_table()}
+            </section>
+          </div>
+        </div>
+        <script type="module" nonce="$nonce" src="/analytics-globe.js?v=10"></script>
+        """
+    Page { title: "Analytics", body, profile: "default", status: 200, description: "Live StarMaster traffic, presence, and latency from the running Blood process." }
+}

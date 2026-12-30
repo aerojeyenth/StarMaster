@@ -17,7 +17,7 @@ function parseDurationEnv(name, fallback) {
 }
 
 export function loadConfig() {
-  const baseUrl = (__ENV.BASE_URL || "https://starmaster.89.116.33.105.sslip.io").replace(
+  const baseUrl = (__ENV.BASE_URL || "http://127.0.0.1:3344").replace(
     /\/+$/,
     "",
   );
